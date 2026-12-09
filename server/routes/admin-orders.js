@@ -213,6 +213,7 @@ r.post('/bestellingen/:id/notitie', need('bestellingen', 'aanpassen'), (req, res
 r.post('/bestellingen/:id/annuleren', need('bestellingen', 'aanpassen'), (req, res) => {
   const o = load(req, res); if (!o) return;
   db.prepare("UPDATE orders SET status = 'geannuleerd' WHERE id = ? AND status IN ('open','mislukt')").run(o.id);
+  require('../lib/referral').releaseOrder(o.id);
   log(req, 'geannuleerd', 'order', o.id); flash(req, 'Bestelling geannuleerd.'); back(res, o);
 });
 r.post('/bestellingen/:id/terugbetalen', need('terugbetalen', 'aanpassen'), async (req, res, next) => {
@@ -224,6 +225,7 @@ r.post('/bestellingen/:id/terugbetalen', need('terugbetalen', 'aanpassen'), asyn
     await payments.refund(o.stripe_payment_intent, amount);
     const full = amount === max;
     db.prepare('UPDATE orders SET refunded_cents = refunded_cents + ?, status = ? WHERE id = ?').run(amount, full || req.body.cancel ? 'terugbetaald' : o.status, o.id);
+    require('../lib/referral').onRefund(o.id);
     const vat = Math.round(amount - amount / (1 + settings.get('vat_rate') / 100));
     const cn = orders.createInvoice(o, 'creditfactuur', amount, vat);
     mail.send({ to: o.email, kind: 'terugbetaling', customer_id: o.customer_id, order_id: o.id, subject: 'Terugbetaling Ginger Gold', title: 'We hebben je geld teruggestort',

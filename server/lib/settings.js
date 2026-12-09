@@ -37,6 +37,16 @@ const DEFAULTS = {
   attribution_days: 30,
   zenvoices_email: '',
   zenvoices_auto: false,
+  // Breng een vriend (docs/referral-programma.md)
+  referral_spend_threshold_cents: 2495,
+  referral_qualify_window_months: 12,
+  reward_payout_cents: 500,
+  payout_min_rewards: 5,
+  reward_validity_months: 12,
+  payout_min_age: 18,
+  ip_retention_months: 6,
+  manual_link_window_days: 14,
+  flag_burst_threshold: 20,
 };
 
 const cache = new Map();

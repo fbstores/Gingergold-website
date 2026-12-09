@@ -353,5 +353,6 @@ r.get('/logboek', ownerOnly, (req, res) => {
 
 r.use(require('./admin-orders'));
 r.use(require('./admin-customers'));
+r.use(require('./admin-referral'));
 
 module.exports = r;

@@ -68,6 +68,7 @@ function markPaid(orderId, { paymentIntent = null, method = null } = {}) {
   if (items(orderId).some((i) => i.free_reason === 'account') && o.customer_id) db.prepare('UPDATE customers SET free_shot_available = 0 WHERE id = ?').run(o.customer_id);
   // Herkomst bij eerste bestelling vastleggen op de klant
   if (o.customer_id && o.is_first_order && o.touch) db.prepare('UPDATE customers SET last_touch = COALESCE(last_touch, ?), source = COALESCE(source, ?) WHERE id = ?').run(o.touch, o.source, o.customer_id);
+  try { require('./referral').onPaid(orderId); } catch (e) { console.error('Breng een vriend:', e); }
   const inv = createInvoice(get(orderId));
   const paid = get(orderId);
   mail.send({

@@ -119,8 +119,12 @@ function setExtra(s, its, byAdmin = null) {
 // Maak de bestelling voor een abonnementslevering en schrijf af. Draait automatisch na de besteltermijn.
 async function processDelivery(s) {
   const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(s.customer_id);
-  const q = quoteFor(s);
+  // Breng een vriend: staat "gratis flessen meesturen" aan, dan alle beschikbare beloningen erbij.
+  const referral = require('./referral');
+  const free = c.auto_add_free_bottles ? referral.available(c.id) : 0;
+  const q = free ? pricing.quote(mergeItems(items(s), extras(s)), { subscription: true, freeBottles: free }) : quoteFor(s);
   const order = orders.create({ customer: c, data: { ...c }, quote: q, deliveryDate: s.next_delivery, type: 'abonnement', subscriptionId: s.id });
+  if (free) referral.reserveForOrder(c.id, free, order.id);
   const next = delivery.nextAfterWeeks(s.next_delivery, s.frequency_weeks);
   db.prepare('UPDATE subscriptions SET next_delivery = ?, extra_next = NULL WHERE id = ?').run(next, s.id);
   try {
@@ -128,7 +132,7 @@ async function processDelivery(s) {
     db.prepare('UPDATE orders SET stripe_payment_intent = ?, payment_method = ? WHERE id = ?').run(r.id, s.payment_label, order.id);
     if (r.status === 'succeeded') orders.markPaid(order.id, { paymentIntent: r.id });
     // SEPA-incasso staat eerst op 'processing'; de webhook zet hem later op betaald.
-    else if (r.status === 'processing') db.prepare("UPDATE orders SET status = 'betaald', paid_at = CURRENT_TIMESTAMP WHERE id = ?").run(order.id) && orders.createInvoice(orders.get(order.id));
+    else if (r.status === 'processing') { db.prepare("UPDATE orders SET status = 'betaald', paid_at = CURRENT_TIMESTAMP WHERE id = ?").run(order.id); require('./referral').onPaid(order.id); orders.createInvoice(orders.get(order.id)); }
   } catch (e) {
     paymentFailed(order.id, e.message);
   }
@@ -137,6 +141,7 @@ async function processDelivery(s) {
 
 function paymentFailed(orderId, reason) {
   const o = orders.get(orderId);
+  require('./referral').releaseOrder(orderId);
   db.prepare("UPDATE orders SET status = 'mislukt', notes = COALESCE(notes || char(10), '') || ? WHERE id = ?").run('Betaling mislukt: ' + reason, orderId);
   mail.send({ to: o.email, kind: 'betaling_mislukt', customer_id: o.customer_id, order_id: o.id, subject: 'Je betaling voor Ginger Gold is niet gelukt',
     title: 'Je betaling is niet gelukt',

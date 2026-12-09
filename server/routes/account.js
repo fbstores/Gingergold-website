@@ -37,6 +37,7 @@ r.get('/account', (req, res) => {
     customer: c, subs: SUB.forCustomer(c.id), msg: req.query.ok ? decodeURIComponent(req.query.ok) : null,
     orders: db.prepare("SELECT * FROM orders WHERE customer_id = ? AND status != 'open' ORDER BY id DESC").all(c.id),
     invoices: db.prepare('SELECT i.* FROM invoices i JOIN orders o ON o.id = i.order_id WHERE o.customer_id = ?').all(c.id),
+    rewardsAvailable: require('../lib/referral').available(c.id),
   }) }));
 });
 
@@ -118,6 +119,36 @@ r.post('/account/gegevens', needLogin, (req, res) => {
   db.prepare('UPDATE customers SET first_name=?, last_name=?, street=?, house_number=?, postcode=?, city=?, phone=?, company=?, vat_number=?, newsletter=? WHERE id = ?')
     .run(d.first_name, d.last_name, d.street, d.house_number, d.postcode, d.city, d.phone, d.company, d.vat_number, d.newsletter, req.customer.id);
   res.redirect('/account?ok=' + encodeURIComponent('Je gegevens zijn opgeslagen.'));
+});
+
+// ---- Breng een vriend ----
+const referral = require('../lib/referral');
+const RV = require('../views/referral');
+function referralPage(req, res, extra = {}) {
+  const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(req.customer.id);
+  const code = referral.ensureCode(c);
+  const base = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+  const hasActiveSub = !!db.prepare("SELECT 1 FROM subscriptions WHERE customer_id = ? AND status = 'actief'").get(c.id);
+  res.send(page(req, { title: 'Breng een vriend', body: RV.accountReferral(req, { customer: c, code, link: `${base}/?ref=${code}`, sum: referral.summaryFor(c.id), hasActiveSub, msg: req.query.ok ? String(req.query.ok) : null, ...extra }) }));
+}
+r.get('/account/breng-een-vriend', (req, res) => (req.customer ? referralPage(req, res) : res.redirect('/account?next=/account/breng-een-vriend')));
+r.post('/account/breng-een-vriend/abonnement', needLogin, (req, res) => {
+  db.prepare('UPDATE customers SET auto_add_free_bottles = ? WHERE id = ?').run(req.body.on ? 1 : 0, req.customer.id);
+  res.redirect('/account/breng-een-vriend?ok=' + encodeURIComponent(req.body.on ? 'Je gratis flessen gaan mee met je volgende levering.' : 'Je gratis flessen blijven staan.'));
+});
+r.get('/account/breng-een-vriend/uitbetalen', needLogin, (req, res) => {
+  const n = referral.available(req.customer.id);
+  if (n < require('../lib/settings').get('payout_min_rewards')) return res.redirect('/account/breng-een-vriend');
+  res.send(page(req, { title: 'Uitbetalen', body: RV.payoutForm(req, { customer: req.customer, available: n }) }));
+});
+r.post('/account/breng-een-vriend/uitbetalen', needLogin, (req, res) => {
+  try {
+    referral.requestPayout(req.customer.id, req.body);
+    res.redirect('/account/breng-een-vriend?ok=' + encodeURIComponent('Je aanvraag is binnen. We maken het bedrag binnen 30 dagen over.'));
+  } catch (e) {
+    const { iban, ...rest } = req.body;
+    res.send(page(req, { title: 'Uitbetalen', body: RV.payoutForm(req, { customer: req.customer, available: referral.available(req.customer.id), values: rest, error: e.message }) }));
+  }
 });
 
 r.get('/account/factuur/:number', needLogin, (req, res) => {

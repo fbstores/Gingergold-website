@@ -138,4 +138,42 @@ CREATE TABLE IF NOT EXISTS password_resets (token TEXT PRIMARY KEY, kind TEXT NO
 CREATE TABLE IF NOT EXISTS stripe_events (id TEXT PRIMARY KEY, type TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 `);
 
+// ---- Breng een vriend (docs/referral-programma.md) ----
+db.exec(`
+CREATE TABLE IF NOT EXISTS address_keys (address_key TEXT PRIMARY KEY, first_customer_id INTEGER, first_order_id INTEGER, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS payment_fingerprints (fingerprint TEXT PRIMARY KEY, customer_id INTEGER, first_seen_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS referrals (
+  id INTEGER PRIMARY KEY, referrer_customer_id INTEGER NOT NULL, referred_customer_id INTEGER NOT NULL, first_order_id INTEGER,
+  source TEXT NOT NULL DEFAULT 'code',  -- code, link, manual
+  status TEXT NOT NULL DEFAULT 'pending', -- pending, qualifying, approved, rejected, flagged, revoked, expired
+  referred_spend_cents INTEGER NOT NULL DEFAULT 0, qualify_deadline TEXT, reject_reason TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP, decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS referrals_referrer ON referrals(referrer_customer_id);
+CREATE INDEX IF NOT EXISTS referrals_referred ON referrals(referred_customer_id);
+CREATE TABLE IF NOT EXISTS rewards (
+  id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, referral_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'available', -- available, reserved_order, reserved_payout, redeemed_bottle, paid_out, expired, revoked
+  redeemed_order_id INTEGER, payout_id INTEGER, reminder_sent INTEGER DEFAULT 0,
+  earned_at TEXT DEFAULT CURRENT_TIMESTAMP, expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rewards_customer ON rewards(customer_id);
+CREATE TABLE IF NOT EXISTS payouts (
+  id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, reward_count INTEGER NOT NULL, amount_cents INTEGER NOT NULL,
+  full_name TEXT, date_of_birth TEXT, address TEXT, iban TEXT, kvk_number TEXT,
+  status TEXT NOT NULL DEFAULT 'requested', -- requested, approved, paid, rejected
+  requested_at TEXT DEFAULT CURRENT_TIMESTAMP, paid_at TEXT, reject_reason TEXT
+);
+CREATE TABLE IF NOT EXISTS order_ip_log (order_id INTEGER, customer_id INTEGER, ip_address TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+`);
+// Nieuwe kolommen op bestaande tabellen (veilig om vaker te draaien).
+for (const [table, col, def] of [
+  ['customers', 'referral_code', 'TEXT'], ['customers', 'referral_blocked', 'INTEGER DEFAULT 0'],
+  ['customers', 'reward_debt', 'INTEGER DEFAULT 0'], ['customers', 'auto_add_free_bottles', 'INTEGER DEFAULT 0'],
+  ['orders', 'referral_code', 'TEXT'],
+]) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+}
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS customers_refcode ON customers(referral_code COLLATE NOCASE)');
+
 module.exports = db;

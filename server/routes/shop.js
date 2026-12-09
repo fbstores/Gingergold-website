@@ -5,6 +5,7 @@ const T = require('../lib/time');
 const settings = require('../lib/settings');
 const delivery = require('../lib/delivery');
 const pricing = require('../lib/pricing');
+const referral = require('../lib/referral');
 const orders = require('../lib/orders');
 const payments = require('../lib/payments');
 const mail = require('../lib/mail');
@@ -15,6 +16,14 @@ const S = require('../views/shop');
 const C = require('../views/content');
 
 const r = express.Router();
+// Vriendencode uit een deellink (?ref=CODE) onthouden, op elke pagina.
+r.use((req, res, next) => {
+  if (req.method === 'GET' && req.query.ref) {
+    const c = referral.referrerByCode(req.query.ref);
+    if (c && !c.referral_blocked && !(req.customer && req.customer.id === c.id)) req.session.ref = { code: c.referral_code, at: Date.now() };
+  }
+  next();
+});
 
 // Server-side slot op bestellen: knoppen uitzetten is niet genoeg.
 function needOrdering(req, res, next) {
@@ -62,8 +71,24 @@ function lastTouch(req) {
   const valid = t.filter((x) => Date.now() - new Date(x.at) < days * 86400000);
   return valid.length ? { ...valid[valid.length - 1], all: valid } : null;
 }
+// Breng een vriend: beschikbare gratis flessen van de ingelogde klant (standaard allemaal meenemen).
+function rewardInfo(req) {
+  const n = req.customer ? referral.available(req.customer.id) : 0;
+  const use = n > 0 && req.session.useRewards !== false;
+  return { n, use, free: use ? n : 0 };
+}
 function currentQuote(req) {
-  return pricing.quote(cartItems(req), { freeShot: !!(req.customer && req.customer.free_shot_available) });
+  return pricing.quote(cartItems(req), { freeShot: !!(req.customer && req.customer.free_shot_available), freeBottles: rewardInfo(req).free });
+}
+// Vriendencode uit een deellink (?ref=CODE) 30 dagen onthouden.
+function sessionRef(req) {
+  const r = req.session.ref;
+  return r && Date.now() - r.at < 30 * 86400000 ? r.code : '';
+}
+function checkoutOpts(req) {
+  const ri = rewardInfo(req);
+  const showRef = !(req.customer && db.prepare("SELECT 1 FROM orders WHERE customer_id = ? AND status IN ('betaald','verzonden','terugbetaald')").get(req.customer.id));
+  return { refCode: sessionRef(req), showRef, rewards: ri.n, useRewards: ri.use };
 }
 
 r.get('/bestellen', (req, res) => res.send(page(req, { title: 'Bestellen', active: '/bestellen', body: S.orderPage(req, { cart: req.session.cart || {} }) })));
@@ -93,7 +118,13 @@ r.get('/afrekenen', needOrdering, (req, res) => {
   if (!q.lines.length) return res.redirect('/bestellen');
   const next = delivery.firstOpenDay({ need: q.equiv });
   if (!next.date) return res.redirect('/winkelmand');
-  res.send(page(req, { title: 'Afrekenen', body: S.checkoutPage(req, { q, next, customer: req.customer, values: req.session.checkout || {} }) }));
+  res.send(page(req, { title: 'Afrekenen', body: S.checkoutPage(req, { q, next, customer: req.customer, values: req.session.checkout || {}, ...checkoutOpts(req) }) }));
+});
+// Vinkje "gratis flessen meenemen" aan of uit (ingevulde velden blijven bewaard).
+r.post('/afrekenen/beloningen', needOrdering, (req, res) => {
+  req.session.useRewards = !!req.body.use_rewards;
+  req.session.checkout = { ...cleanAddress(req.body), referral_code: String(req.body.referral_code || '') };
+  res.redirect('/afrekenen');
 });
 
 function cleanAddress(b) {
@@ -126,16 +157,23 @@ function upsertCustomer(d) {
 r.post('/afrekenen', needOrdering, async (req, res, next) => {
   try {
     const d = cleanAddress(req.body);
-    req.session.checkout = d;
+    req.session.checkout = { ...d, referral_code: String(req.body.referral_code || '') };
+    if (rewardInfo(req).n) req.session.useRewards = !!req.body.use_rewards;
     let q = currentQuote(req);
     if (!q.lines.length) return res.redirect('/bestellen');
     const nextDay = delivery.firstOpenDay({ need: q.equiv });
     const err = validAddress(d) || (!nextDay.date && 'Er is geen leverdag met genoeg ruimte meer.') || q.errors[0];
-    if (err) return res.send(page(req, { title: 'Afrekenen', body: S.checkoutPage(req, { q, next: nextDay, values: d, error: err }) }));
+    const rc = referral.checkCodeForCheckout(req.body.referral_code, { email: d.email, customer: req.customer });
+    const err2 = err || rc.error;
+    if (err2) return res.send(page(req, { title: 'Afrekenen', body: S.checkoutPage(req, { q, next: nextDay, values: { ...d, referral_code: String(req.body.referral_code || '') }, error: err2, customer: req.customer, ...checkoutOpts(req) }) }));
     const customer = req.customer && req.customer.email === d.email ? req.customer : upsertCustomer(d);
     if (req.customer && req.customer.email === d.email) upsertCustomer(d);
-    q = pricing.quote(cartItems(req), { freeShot: !!customer.free_shot_available });
+    const free = req.customer && req.customer.id === customer.id ? rewardInfo(req).free : 0;
+    q = pricing.quote(cartItems(req), { freeShot: !!customer.free_shot_available, freeBottles: free });
     const order = orders.create({ customer, data: d, quote: q, deliveryDate: nextDay.date, touch: lastTouch(req) });
+    if (rc.ok) db.prepare('UPDATE orders SET referral_code = ? WHERE id = ?').run(rc.referrer.referral_code, order.id);
+    if (free) referral.reserveForOrder(customer.id, free, order.id);
+    referral.logIp(order.id, customer.id, req.ip);
     const pay = await payments.checkout(req, order, q.lines);
     db.prepare('UPDATE orders SET pay_token = ?, stripe_session_id = ? WHERE id = ?').run(pay.token, pay.sessionId || null, order.id);
     req.session.lastOrder = order.id;

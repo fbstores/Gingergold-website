@@ -114,7 +114,7 @@ function addressFields(v = {}) {
     </div>`;
 }
 
-function checkoutPage(req, { q, next, values = {}, error, customer }) {
+function checkoutPage(req, { q, next, values = {}, error, customer, refCode = '', showRef = true, rewards = 0, useRewards = true }) {
   const v = { ...(customer || {}), ...values };
   return html`
 <section class="page-head"><div class="wrap narrow"><p class="eyebrow">Afrekenen</p><h1>Bijna klaar</h1><p class="muted">Bestellen kan als gast. Een account is niet nodig.</p></div></section>
@@ -131,6 +131,10 @@ function checkoutPage(req, { q, next, values = {}, error, customer }) {
         <label class="f">Btw-nummer <span class="opt">(optioneel)</span><input type="text" name="vat_number" value="${v.vat_number || ''}"></label>
       </div>
     </details>
+    ${rewards ? html`<div class="card" style="padding:14px 16px;margin:14px 0"><label class="check" style="margin:0"><input type="checkbox" name="use_rewards" value="1" ${useRewards ? raw('checked') : ''} onchange="this.form.querySelector('[name=rewards_changed]').value='1';this.form.action='/afrekenen/beloningen';this.form.submit()"> <span>Neem mijn <b>${rewards} gratis ${rewards === 1 ? 'fles' : 'flessen'}</b> mee (bedankt voor het aanbrengen!)</span></label><input type="hidden" name="rewards_changed" value=""></div>` : ''}
+    ${showRef ? html`<details ${refCode ? raw('open') : ''}><summary class="small" style="cursor:pointer;color:var(--gold-hi)">Heb je een code van een vriend?</summary>
+      <label class="f" style="margin-top:12px">Code van een vriend <span class="opt">(optioneel, alleen bij je eerste bestelling)</span><input type="text" name="referral_code" value="${values.referral_code != null ? values.referral_code : refCode}" autocomplete="off" style="text-transform:uppercase"></label>
+    </details>` : ''}
     <details><summary class="small" style="cursor:pointer;color:var(--gold-hi)">Heb je een campagnecode?</summary>
       <label class="f" style="margin-top:12px">Campagnecode <span class="opt">(geen korting, alleen zodat we weten waar je ons zag)</span><input type="text" name="campaign_code" value="${v.campaign_code || ''}"></label>
     </details>
@@ -173,7 +177,8 @@ function thanksPage(req, { order, items, customer }) {
   </form>` : html`<div class="alert ok">Dank je voor je antwoord!</div>`}
   <div class="card">
     <h3>Breng een vriend</h3>
-    <p class="muted">Ken je iemand die ook van écht pittig houdt? Binnenkort kun je vrienden uitnodigen en verdien je een gratis fles. We laten het je weten zodra het zover is.</p>
+    <p class="muted">Ken je iemand die ook van écht pittig houdt? Geef je persoonlijke code door. Bestelt je vriend voor minimaal €24,95, dan krijg jij een gratis fles.</p>
+    <a class="btn small" href="${hasAccount ? '/account/breng-een-vriend' : '/breng-een-vriend'}">${hasAccount ? 'Naar mijn code' : 'Zo werkt het'}</a>
   </div>
 </div></section>`;
 }

@@ -226,3 +226,10 @@ body.has-sticky .whatsapp { bottom: 96px; }
 .pair .bottle-img { width: auto; filter: drop-shadow(0 16px 20px rgba(0,0,0,.45)); }
 .pair .bottle-img:first-child { height: 320px; } .pair .bottle-img:last-child { height: 150px; }
 .sticky-bar .save { font-size: .78rem; font-weight: 600; color: #7fd69c; margin-top: 1px; }
+/* Breng een vriend */
+.ref-big { font-family: var(--serif); font-size: 2.2rem; margin: 4px 0 10px; letter-spacing: .04em; }
+.ref-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ref-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); margin: 8px 0 4px; overflow: hidden; }
+.ref-bar span { display: block; height: 100%; background: linear-gradient(90deg, #b8913a, #f3df9a); border-radius: 4px; }
+.ref-teaser { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; border-color: rgba(212,175,90,.5); }
+.ref-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; } .ref-counts .card { padding: 14px; } .ref-counts .ref-big { margin: 0; }

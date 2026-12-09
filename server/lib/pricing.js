@@ -21,7 +21,7 @@ function unitPrice(p, qty, subscription = false) {
 }
 
 // items: [{product_id, qty}] -> volledige berekening
-function quote(items, { subscription = false, freeShot = false } = {}) {
+function quote(items, { subscription = false, freeShot = false, freeBottles = 0 } = {}) {
   const lines = [];
   const errors = [];
   for (const it of items) {
@@ -40,8 +40,14 @@ function quote(items, { subscription = false, freeShot = false } = {}) {
     if (shot) lines.push({ product_id: shot.id, name: shot.name + ' (gratis, bedankt voor je account)', kind: 'shot', qty: 1,
       unit_cents: 0, list_unit_cents: shot.tiers[0].price, total_cents: 0, vat_rate: shot.vat_rate, bottle_equiv: shot.bottle_equiv, free_reason: 'account' });
   }
+  // Breng een vriend: gratis flessen, alleen naast minimaal één betaald product.
+  if (freeBottles > 0 && lines.some((l) => l.unit_cents > 0)) {
+    const fles = products().find((p) => p.kind === 'fles');
+    if (fles) lines.push({ product_id: fles.id, name: fles.name + ' (gratis, bedankt voor het aanbrengen!)', kind: 'fles', qty: freeBottles,
+      unit_cents: 0, list_unit_cents: fles.tiers[0].price, total_cents: 0, vat_rate: fles.vat_rate, bottle_equiv: fles.bottle_equiv * freeBottles, free_reason: 'beloning' });
+  }
   const subtotal = lines.reduce((s, l) => s + l.total_cents, 0);
-  const listTotal = lines.reduce((s, l) => s + l.list_unit_cents * l.qty, 0);
+  const listTotal = lines.filter((l) => !l.free_reason).reduce((s, l) => s + l.list_unit_cents * l.qty, 0); // gratis producten tellen niet als korting
   const shipping = lines.length ? shippingFor(lines) : { cents: 0, carrier: null };
   const total = subtotal + shipping.cents;
   const rate = settings.get('vat_rate');

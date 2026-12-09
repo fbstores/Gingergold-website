@@ -23,6 +23,7 @@ const logTable = (ev) => (ev.length ? html`<div class="scroll-x"><table class="t
   ${ev.map((e) => html`<tr><td>${T.numDateTime(e.created_at)}</td><td class="wrap">${SUB.describeEvent(e)}</td><td>${SUB.whoText(e)}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">Nog geen wijzigingen.</p>`);
 // Korte datum voor smalle tabellen op de telefoon: 09-12-26.
 const kort = (d) => { const x = T.num(d); return x ? x.slice(0, 6) + x.slice(8) : ''; };
+const R_NL = require('../lib/referral').STATUS_NL;
 const SORTS = { nr: 'c.id', naam: 'c.last_name COLLATE NOCASE', sinds: 'c.created_at', best: 'n', besteed: 'spent' };
 r.get('/klanten', need('klanten'), (req, res) => {
   const sort = SORTS[req.query.sort] ? req.query.sort : 'sinds';
@@ -58,6 +59,9 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
   const subs = db.prepare('SELECT * FROM subscriptions WHERE customer_id = ? ORDER BY id DESC').all(c.id);
   const mails = db.prepare('SELECT * FROM emails WHERE customer_id = ? ORDER BY id DESC LIMIT 50').all(c.id);
   const ev = SUB.eventsFor('s.customer_id = ?', c.id);
+  const refBy = db.prepare("SELECT r.*, a.first_name, a.last_name FROM referrals r JOIN customers a ON a.id = r.referrer_customer_id WHERE r.referred_customer_id = ?").get(c.id);
+  const refSum = db.prepare("SELECT COUNT(*) n, SUM(status = 'approved') ok FROM referrals WHERE referrer_customer_id = ?").get(c.id);
+  const rewardsAv = db.prepare("SELECT COUNT(*) n FROM rewards WHERE customer_id = ? AND status = 'available'").get(c.id).n;
   const paid = os.filter((o) => ['betaald', 'verzonden', 'terugbetaald'].includes(o.status));
   const edit = can(req.admin, 'klanten', 'aanpassen');
   res.send(adminPage(req, { title: `${c.first_name || ''} ${c.last_name || ''} · ${klantnr(c.id)}`, body: html`
@@ -82,6 +86,9 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
       <dt>Klant sinds</dt><dd>${T.num(String(c.created_at).slice(0, 10))}</dd>
       <dt>Account</dt><dd>${c.password_hash ? 'ja' : 'gast'} · nieuwsbrief ${c.newsletter ? 'ja' : 'nee'}${c.free_shot_available ? ' · gratis shot tegoed' : ''}</dd>
       <dt>Herkomst</dt><dd>${c.source || c.how_found || '–'}${c.how_found_other ? ` (${c.how_found_other})` : ''}</dd>
+      <dt>Vriendencode</dt><dd>${c.referral_code || '–'}${c.referral_blocked ? html` <span class="st st-mislukt">geblokkeerd</span>` : ''}${refSum.n ? html` · <a href="/admin/vrienden">${refSum.ok || 0} aangebracht</a>` : ''}${rewardsAv ? ` · ${rewardsAv} beloning${rewardsAv === 1 ? '' : 'en'}` : ''}
+        ${c.referral_code && can(req.admin, 'referral', 'aanpassen') ? html`<form method="post" action="/admin/vrienden/blokkeren/${c.id}" style="display:inline">${csrf(req)}${c.referral_blocked ? '' : html`<input type="hidden" name="on" value="1">`}<button class="linkbtn small">${c.referral_blocked ? 'vrijgeven' : 'blokkeren'}</button></form>` : ''}</dd>
+      ${refBy ? html`<dt>Via vriend</dt><dd><a href="/admin/klanten/${refBy.referrer_customer_id}">${refBy.first_name} ${refBy.last_name}</a> · ${R_NL[refBy.status] || refBy.status}</dd>` : ''}
       ${c.notes ? html`<dt>Notities</dt><dd>${c.notes}</dd>` : ''}
     </dl>
     <p class="small" style="margin:8px 0 0"><a href="/admin/berichten?doel=klant&klant=${c.id}">Bericht sturen</a></p>

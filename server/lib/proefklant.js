@@ -14,7 +14,7 @@ const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
   if (PROEFKLANT_VERWIJDEREN) { verwijder(); return; }
-  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); proefAboLog2(); return; }
+  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); proefAboLog2(); proefReferral(); return; }
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -41,6 +41,32 @@ function run() {
   proefAbos();
   proefAboLog();
   proefAboLog2();
+  proefReferral();
+}
+// Voorbeelden Breng een vriend (Frank 9 dec): een paar aanbrengers, zodat de admin-pagina iets laat zien.
+function proefReferral() {
+  if (settings.get('proefdata_referral')) return;
+  const R = require('./referral');
+  const c = (email) => db.prepare('SELECT * FROM customers WHERE email = ?').get(email);
+  const first = (cust) => db.prepare("SELECT * FROM orders WHERE customer_id = ? AND status IN ('betaald','verzonden') ORDER BY paid_at, id LIMIT 1").get(cust.id);
+  const plan = [
+    ['anna.deboer@gingergold.nl', 'pieter.visser@gingergold.nl', 'approved'],
+    ['anna.deboer@gingergold.nl', 'lucas.bakker@gingergold.nl', 'approved'],
+    ['sophie.jansen@gingergold.nl', 'julia.mulder@gingergold.nl', 'approved'],
+    ['emma.smit@gingergold.nl', 'marieke.vandijk@gingergold.nl', 'flagged'],
+  ];
+  db.transaction(() => {
+    for (const [from, to, status] of plan) {
+      const a = c(from), b = c(to); if (!a || !b) continue;
+      R.ensureCode(a);
+      const o = first(b); if (!o) continue;
+      const spend = o.total_cents - (o.shipping_cents || 0);
+      const id = db.prepare(`INSERT INTO referrals (referrer_customer_id, referred_customer_id, first_order_id, source, status, referred_spend_cents, qualify_deadline, created_at, decided_at, reject_reason)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`).run(a.id, b.id, o.id, 'code', status, spend, R.addMonths(String(o.paid_at).slice(0, 10), 12), o.paid_at, status === 'approved' ? o.paid_at : null, status === 'flagged' ? 'Zelfde IP-adres als aanbrenger' : null).lastInsertRowid;
+      if (status === 'approved') db.prepare('INSERT INTO rewards (customer_id, referral_id, earned_at, expires_at) VALUES (?,?,?,?)').run(a.id, id, o.paid_at, R.addMonths(String(o.paid_at).slice(0, 10), 12));
+    }
+    settings.set('proefdata_referral', true);
+  })();
 }
 // Frank (9 dec): "bij iedereen een paar wijzigingen". Extra voorbeeldregels voor alle proefabonnementen.
 function proefAboLog2() {
@@ -141,6 +167,10 @@ function verwijder() {
     db.prepare(`DELETE FROM orders WHERE customer_id IN (${q})`).run(...ids);
     db.prepare(`DELETE FROM subscription_events WHERE subscription_id IN (SELECT id FROM subscriptions WHERE customer_id IN (${q}))`).run(...ids);
     db.prepare(`DELETE FROM subscriptions WHERE customer_id IN (${q})`).run(...ids);
+    db.prepare(`DELETE FROM rewards WHERE customer_id IN (${q})`).run(...ids);
+    db.prepare(`DELETE FROM payouts WHERE customer_id IN (${q})`).run(...ids);
+    db.prepare(`DELETE FROM referrals WHERE referrer_customer_id IN (${q}) OR referred_customer_id IN (${q})`).run(...ids, ...ids);
+    db.prepare(`DELETE FROM order_ip_log WHERE customer_id IN (${q})`).run(...ids);
     db.prepare(`DELETE FROM customers WHERE id IN (${q})`).run(...ids);
     settings.set('proefklant_ids', []);
   })();
