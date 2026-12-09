@@ -81,7 +81,6 @@ r.get('/inbox', need('inbox'), (req, res) => {
     <div class="seg-tabs">${TABS.map(([k, l]) => html`<a class="${tab === k ? 'on' : ''}" href="/admin/inbox?tab=${k}">${l}${k === 'te-doen' && n.open ? ` (${n.open})` : ''}</a>`)}</div>
     <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden">Standaardantwoorden</a> <a class="btn small ghost" href="/admin/inbox/meldingen" title="Meldingen op je telefoon">🔔 Meldingen</a></div>
   </div>
-  ${voorbeeld.aantal() && can(req.admin, 'inbox', 'aanpassen') ? html`<form method="post" action="/admin/inbox/voorbeeld-weg" class="ib-voorbeeld small">${csrf(req)}<span class="muted">Er staan ${voorbeeld.aantal()} voorbeeldmails in de inbox (naar @example.com, er wordt nooit echt iets verstuurd).</span> <button class="btn small ghost" data-confirm="Zeker? Tik nog eens">Voorbeeldmails verwijderen</button></form>` : ''}
   <div class="ib-list">
     ${rows.length ? rows.map((t, i) => {
       const m = meta(t);
