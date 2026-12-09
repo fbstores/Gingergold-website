@@ -12,3 +12,5 @@ require('./lib/orders').shortenOrderNumbers();
 require('./lib/db').prepare('UPDATE subscriptions SET frequency_weeks = 4 WHERE frequency_weeks > 4').run();
 jobs.start();
 require('./lib/inbox-worker').start(); // klantmails ophalen (elke minuut)
+// Frank (9 dec): in de handtekening "GingerGold" aan elkaar. Ook een eerder opgeslagen handtekening bijwerken.
+try { const st = require('./lib/settings'); const sig = st.get('inbox_signature'); if (typeof sig === 'string' && /Bor\nGinger Gold/.test(sig)) st.set('inbox_signature', sig.replace(/Bor\nGinger Gold/, 'Bor\nGingerGold')); } catch (e) { console.error(e); }

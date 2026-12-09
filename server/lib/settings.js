@@ -56,7 +56,7 @@ const DEFAULTS = {
   // Inbox (klantmails in de admin). Wachtwoord en Claude-sleutel staan NIET hier maar apart (zie inbox.js).
   inbox_ai_enabled: true,                  // Claude stelt bij elke klantmail een antwoord voor
   inbox_auto_enabled: false,               // eerste weken uit: Frank keurt alles zelf goed
-  inbox_signature: 'Met vriendelijke groet,\nFrank van den Bor\nGinger Gold',
+  inbox_signature: 'Met vriendelijke groet,\nFrank van den Bor\nGingerGold',
 };
 
 const cache = new Map();
