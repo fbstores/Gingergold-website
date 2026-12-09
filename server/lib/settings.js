@@ -11,7 +11,7 @@ const DEFAULTS = {
   cutoff_hour: 12,                         // ...12:00
   capacity_per_day: 25,                    // in flessen-equivalent (1 fles = 300 ml, 1 shot = 0,1)
   show_remaining: false,                   // "Nog 12 flessen voor deze woensdag"
-  prelaunch_orders_allowed: true,          // in pre-launch al bestellen voor de eerste leverdag
+  prelaunch_orders_allowed: false,         // in pre-launch al bestellen voor de eerste leverdag
   // Verzendkosten (voorlopig, Frank bepaalt nog)
   shipping_cents: 695,                     // Trunkrs: flessen en grotere bestellingen
   shipping_shots_cents: 395,               // PostNL brievenbuspakje: alleen shots

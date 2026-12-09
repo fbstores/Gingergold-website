@@ -16,6 +16,16 @@ const C = require('../views/content');
 
 const r = express.Router();
 
+// Server-side slot op bestellen: knoppen uitzetten is niet genoeg.
+function needOrdering(req, res, next) {
+  if (delivery.orderingOpen()) return next();
+  res.redirect(303, '/#wachtlijst');
+}
+function needPayments(req, res, next) {
+  if (payments.available) return next();
+  res.redirect(303, '/');
+}
+
 r.get('/', (req, res) => res.send(page(req, { body: P.home(req) })));
 
 for (const [path, fn, title, active] of [
@@ -58,7 +68,7 @@ function currentQuote(req) {
 
 r.get('/bestellen', (req, res) => res.send(page(req, { title: 'Bestellen', active: '/bestellen', body: S.orderPage(req, { cart: req.session.cart || {} }) })));
 
-r.post('/winkelmand', (req, res) => {
+r.post('/winkelmand', needOrdering, (req, res) => {
   const cart = {};
   for (const p of pricing.products()) {
     const q = Math.max(0, Math.min(500, Math.floor(Number(req.body[`qty_${p.id}`]) || 0)));
@@ -78,7 +88,7 @@ r.get('/winkelmand', (req, res) => {
   res.send(page(req, { title: 'Winkelmand', body: S.cartPage(req, { q, next }) }));
 });
 
-r.get('/afrekenen', (req, res) => {
+r.get('/afrekenen', needOrdering, (req, res) => {
   const q = currentQuote(req);
   if (!q.lines.length) return res.redirect('/bestellen');
   const next = delivery.firstOpenDay({ need: q.equiv });
@@ -113,7 +123,7 @@ function upsertCustomer(d) {
   return db.prepare('SELECT * FROM customers WHERE id = ?').get(c.id);
 }
 
-r.post('/afrekenen', async (req, res, next) => {
+r.post('/afrekenen', needOrdering, async (req, res, next) => {
   try {
     const d = cleanAddress(req.body);
     req.session.checkout = d;
@@ -134,7 +144,7 @@ r.post('/afrekenen', async (req, res, next) => {
 });
 
 // Betaallink (handmatige bestelling vanuit de admin).
-r.get('/betalen/:id', async (req, res, next) => {
+r.get('/betalen/:id', needPayments, async (req, res, next) => {
   try {
     const o = orders.get(req.params.id);
     if (!o || !o.pay_token || o.pay_token !== req.query.t) return res.redirect('/');

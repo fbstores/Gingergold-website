@@ -104,3 +104,30 @@ test('nergens "biologisch" of "bio" op de pagina\'s (zolang de instelling uit st
     }
   } finally { server.close(); }
 });
+
+test('bestellen is server-side dicht in pre-launch (tenzij aangezet)', async () => {
+  settings.set('delivery_status', 'prelaunch');
+  settings.set('prelaunch_orders_allowed', false);
+  assert.strictEqual(delivery.orderingOpen(), false);
+  const app = require('../server/app');
+  const server = app.listen(0);
+  const port = server.address().port;
+  try {
+    for (const p of ['/afrekenen', '/abonnement/bevestigen']) {
+      const r = await fetch(`http://127.0.0.1:${port}${p}`, { redirect: 'manual' });
+      assert.strictEqual(r.status, 303, p);
+      assert.strictEqual(r.headers.get('location'), '/#wachtlijst', p);
+    }
+    settings.set('prelaunch_orders_allowed', true);
+    assert.strictEqual(delivery.orderingOpen(), true);
+  } finally { server.close(); settings.set('prelaunch_orders_allowed', false); }
+});
+
+test('in productie zonder betaalsleutel staat nagebootst betalen uit', () => {
+  const { execFileSync } = require('child_process');
+  const run = (env) => execFileSync(process.execPath, ['-e', "process.stdout.write(require('./server/lib/payments').mode)"],
+    { cwd: path.join(__dirname, '..'), env: { ...process.env, STRIPE_SECRET_KEY: '', DATABASE_FILE: path.join(tmp, 'p.sqlite'), ...env } }).toString();
+  assert.strictEqual(run({ NODE_ENV: 'production', DEMO_PAYMENTS: '' }), 'uit');
+  assert.strictEqual(run({ NODE_ENV: 'production', DEMO_PAYMENTS: '1' }), 'demo');
+  assert.strictEqual(run({ NODE_ENV: 'development', DEMO_PAYMENTS: '' }), 'demo');
+});

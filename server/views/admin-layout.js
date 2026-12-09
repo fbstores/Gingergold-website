@@ -32,7 +32,7 @@ function adminPage(req, { title, body, wide = false }) {
 <title>${title} · Admin Ginger Gold</title><meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/site.css?v=3"><link rel="stylesheet" href="/css/admin.css?v=2"></head>
 <body class="admin">
-${payments.mode !== 'live' ? html`<div class="testbar">Testomgeving · betalingen ${payments.mode === 'demo' ? 'nagebootst (Stripe nog niet gekoppeld)' : 'in Stripe-testmodus'}</div>` : ''}
+${payments.mode !== 'live' ? html`<div class="testbar">Testomgeving · betalingen ${payments.mode === 'uit' ? 'staan UIT (nog geen betaalprovider), bestellen is dicht' : payments.mode === 'demo' ? 'nagebootst (Stripe nog niet gekoppeld)' : 'in Stripe-testmodus'}</div>` : ''}
 <div class="a-shell">
   ${u ? html`<aside class="a-side">
     <a class="brand" href="/admin">${logo}<span class="gold">Admin</span></a>

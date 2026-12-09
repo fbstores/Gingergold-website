@@ -96,7 +96,13 @@ function bannerInfo() {
   const next = firstOpenDay();
   return { status, next, pauseUntil: settings.get('pause_until'), firstDate: settings.get('first_delivery_date'),
     remaining: next.date ? remaining(next.date) : 0, showRemaining: settings.get('show_remaining'),
-    orderingOpen: status !== 'prelaunch' || settings.get('prelaunch_orders_allowed') };
+    orderingOpen: orderingOpen() };
 }
 
-module.exports = { isDeliveryDay, cutoff, cutoffPassed, cutoffText, capacity, used, remaining, firstOpenDay, upcoming, nextAfterWeeks, bannerInfo };
+// Mag er nu besteld worden? Pre-launch alleen als dat in de admin aan staat, en nooit zonder betaalmogelijkheid.
+function orderingOpen() {
+  const status = settings.get('delivery_status');
+  return require('./payments').available && (status !== 'prelaunch' || !!settings.get('prelaunch_orders_allowed'));
+}
+
+module.exports = { isDeliveryDay, cutoff, cutoffPassed, cutoffText, capacity, used, remaining, firstOpenDay, upcoming, nextAfterWeeks, bannerInfo, orderingOpen };

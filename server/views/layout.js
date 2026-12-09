@@ -53,7 +53,7 @@ function page(req, { title, description, body, active = '', bare = false }) {
 <meta property="og:image" content="/img/logo.svg">
 </head>
 <body>
-${payments.mode !== 'live' ? html`<div class="testbar">Testversie · betalingen zijn ${payments.mode === 'demo' ? 'nagebootst' : 'in Stripe-testmodus'}, er wordt niets afgeschreven</div>` : ''}
+${payments.mode === 'demo' || payments.mode === 'test' ? html`<div class="testbar">Testversie · betalingen zijn ${payments.mode === 'demo' ? 'nagebootst' : 'in Stripe-testmodus'}, er wordt niets afgeschreven</div>` : ''}
 ${topbar()}
 <header class="header">
   <div class="wrap">
