@@ -126,7 +126,7 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
   const nodig = /\[VUL IN/i.test(t.draft || '') || !!(m && m.needs_frank);
   const zegForm = ai.ready() ? html`<form method="post" action="/admin/inbox/${t.id}/voorstel" class="form ib-again ${/\[VUL IN/i.test(t.draft || '') || (m && m.needs_frank) ? 'nodig' : ''}">${csrf(req)}
       <label class="f">Zeg het tegen Claude
-        <textarea name="instruction" rows="2" placeholder="Bijv.: nee, cadeauverpakking doen we niet. Of: korter. Of: zeg dat het donderdag wordt."></textarea></label>
+        <textarea name="instruction" rows="6" placeholder="Bijv.: nee, cadeauverpakking doen we niet. Of: korter. Of: zeg dat het donderdag wordt."></textarea></label>
       <button type="button" class="btn small ghost" data-mic hidden>🎤 Inspreken</button>
       <label class="check"><input type="checkbox" name="onthoud" value="1" checked> <span>Onthoud dit, zodat Claude het de volgende keer zelf weet</span></label>
       <button class="btn small">Herschrijf het antwoord</button></form>` : '';
