@@ -99,11 +99,11 @@ p { margin: 0 0 1em; }
 .hero .lead { font-size: 1.15rem; max-width: 34em; }
 .hero .tagline { font-family: var(--serif); font-style: italic; font-size: 1.3rem; color: var(--cream); margin-bottom: 28px; }
 .hero .actions { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
-.hero-visual { position: relative; display: grid; place-items: center; min-height: 420px; }
-.hero-visual .glow { position: absolute; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, rgba(212, 175, 90, .25), transparent 65%); }
-.hero-visual .bottle-big { position: relative; height: 440px; width: auto; filter: drop-shadow(0 30px 40px rgba(0, 0, 0, .5)); }
-.hero-visual .bottle-small { position: absolute; height: 170px; right: 18%; bottom: 10px; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .5)); }
-@media (max-width: 800px) { .hero .grid2 { grid-template-columns: 1fr; } .hero { padding: 28px 0 48px; } .hero-visual { min-height: 320px; order: -1; } .hero-visual { min-height: 300px; } .hero-visual .bottle-big { height: 290px; } .hero-visual .bottle-small { height: 115px; right: 18%; } .hero-visual .glow { width: 280px; height: 280px; } }
+.hero-visual { position: relative; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px; }
+.hero-visual .glow { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle, rgba(212, 175, 90, .25), transparent 65%); }
+.hero-visual .bottle-big { position: relative; height: 460px; width: auto; filter: drop-shadow(0 30px 40px rgba(0, 0, 0, .5)); }
+.hero-visual .bottle-small { position: relative; height: 216px; width: auto; margin-left: -18px; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, .5)); }
+@media (max-width: 800px) { .hero .grid2 { grid-template-columns: 1fr; } .hero { padding: 28px 0 48px; } .hero-visual { order: -1; } .hero-visual .bottle-big { height: 300px; } .hero-visual .bottle-small { height: 141px; } .hero-visual .glow { width: 280px; height: 280px; } }
 .next-delivery { text-align: left; display: inline-flex; gap: 12px; align-items: center; border: 1px solid var(--line); background: rgba(10, 31, 22, .6); border-radius: var(--radius); padding: 12px 16px; margin-top: 26px; font-size: .92rem; }
 .next-delivery .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 4px rgba(212, 175, 90, .2); flex: none; }
 
@@ -129,7 +129,8 @@ p { margin: 0 0 1em; }
 .product { background: var(--green-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; display: grid; grid-template-columns: 120px 1fr; gap: 24px; align-items: start; }
 .section.black .product { background: var(--ink-2); border-color: var(--ink-line); }
 .product .pic { display: grid; place-items: center; height: 220px; }
-.product .pic svg { height: 100%; width: auto; }
+.product .pic svg, .product .pic img { height: 100%; width: auto; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(0,0,0,.45)); }
+.bottle-img { display: block; height: auto; }
 .product h3 { font-size: 1.6rem; margin-bottom: 4px; }
 .product .price { font-family: var(--serif); font-size: 1.7rem; color: var(--gold-hi); }
 .product .price small { font-family: var(--sans); font-size: .8rem; color: var(--muted); }
@@ -220,3 +221,7 @@ details.faq div { padding-top: 10px; color: var(--cream); }
 body.has-sticky { padding-bottom: 84px; }
 body.has-sticky .whatsapp { bottom: 96px; }
 @media (max-width: 600px) { .whatsapp { width: 50px; height: 50px; right: 14px; bottom: 14px; } .whatsapp svg { width: 26px; height: 26px; } .sticky-bar .btn { padding: 14px 18px; } }
+
+.pair { display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
+.pair .bottle-img { width: auto; filter: drop-shadow(0 16px 20px rgba(0,0,0,.45)); }
+.pair .bottle-img:first-child { height: 320px; } .pair .bottle-img:last-child { height: 150px; }

@@ -43,7 +43,7 @@ function ingredients() {
     <p class="muted">Staan op het etiket. We laten ze nog in een laboratorium controleren; daarna zetten we ze ook hier.</p>
   </div>
   <div class="card black center" style="position:sticky;top:90px">
-    <div style="height:340px;display:flex;justify-content:center;align-items:flex-end;gap:16px">${bottle('fles')}<div style="height:140px">${bottle('shot')}</div></div>
+    <div class="pair">${bottle('fles')}${bottle('shot')}</div>
     <div class="ratio" style="margin:24px auto 0"><div class="ratio-bar"><span></span><span></span></div><div class="ratio-legend"><span>90% gember</span><span>10% citroen</span></div></div>
   </div>
 </div></section>`;
