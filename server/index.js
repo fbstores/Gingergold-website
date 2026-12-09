@@ -15,3 +15,5 @@ require('./lib/inbox-worker').start(); // alleen actief met een TransIP-mailbox 
 require('./lib/smtp-in').start(); // klantmails ontvangen op onze eigen server (poort 25 -> 2525)
 // Frank (9 dec): merknaam overal aan elkaar, "GingerGold". Ook eerder opgeslagen teksten bijwerken.
 try { const st = require('./lib/settings'); for (const k of ['inbox_signature', 'company_line', 'banner_text']) { const v = st.get(k); if (typeof v === 'string' && /Ginger\sGold/.test(v)) st.set(k, v.replace(/Ginger\sGold/g, 'GingerGold')); } } catch (e) { console.error(e); }
+// Frank (9 dec): woensdaglevering bestellen tot dinsdag 23:59 (eenmalig omzetten, daarna aanpasbaar in de leverkalender).
+try { const st = require('./lib/settings'); if (!st.get('cutoff_dinsdag_2359')) { st.set('cutoff_days_before', 1); st.set('cutoff_hour', 24); st.set('cutoff_dinsdag_2359', true); } } catch (e) { console.error(e); }

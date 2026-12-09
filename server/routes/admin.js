@@ -184,7 +184,7 @@ r.get('/leveren', need('instellingen', 'aanpassen'), (req, res) => {
     <div class="choices">${[1, 2, 3, 4, 5, 6, 0].map((n) => html`<label><input type="checkbox" name="delivery_weekdays" value="${n}" ${s.delivery_weekdays.includes(n) ? raw('checked') : ''}><span>${T.DAYS[n]}</span></label>`)}</div>
     <div class="two">
       <label class="f">Bestellen tot … dagen vóór de leverdag<input type="number" min="0" max="7" name="cutoff_days_before" value="${s.cutoff_days_before}"></label>
-      <label class="f">… om (uur)<input type="number" min="0" max="23" name="cutoff_hour" value="${s.cutoff_hour}"></label>
+      <label class="f">… tot (uur, 24 = 23:59)<input type="number" min="0" max="24" name="cutoff_hour" value="${s.cutoff_hour}"></label>
     </div>
     <h2 style="margin-top:12px">Capaciteit</h2>
     <label class="f">Maximum per leverdag (flessen-equivalent; 1 shot = 0,1 fles)<input type="number" step="0.5" min="0" name="capacity_per_day" value="${s.capacity_per_day}"></label>
@@ -210,7 +210,7 @@ r.post('/leveren', need('instellingen', 'aanpassen'), (req, res) => {
     delivery_status: st, first_delivery_date: b.first_delivery_date || '', pause_until: b.pause_until || '',
     prelaunch_orders_allowed: !!b.prelaunch_orders_allowed, show_remaining: !!b.show_remaining,
     delivery_weekdays: [].concat(b.delivery_weekdays || []).map(Number).filter((n) => n >= 0 && n <= 6),
-    cutoff_days_before: Math.max(0, Math.min(7, Number(b.cutoff_days_before) || 0)), cutoff_hour: Math.max(0, Math.min(23, Number(b.cutoff_hour) || 0)),
+    cutoff_days_before: Math.max(0, Math.min(7, Number(b.cutoff_days_before) || 0)), cutoff_hour: Math.max(0, Math.min(24, Number(b.cutoff_hour) || 0)),
     capacity_per_day: Math.max(0, Number(b.capacity_per_day) || 0),
   };
   if (!changes.delivery_weekdays.length) changes.delivery_weekdays = [3];

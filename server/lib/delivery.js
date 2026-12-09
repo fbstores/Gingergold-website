@@ -17,15 +17,23 @@ function isDeliveryDay(date) {
 function cutoff(date) {
   return { date: T.addDays(date, -settings.get('cutoff_days_before')), hour: settings.get('cutoff_hour') };
 }
+// Uur 24 = einde van de dag (23:59). Frank 9 dec: woensdaglevering bestellen tot dinsdag 23:59.
 function cutoffPassed(date, now = new Date()) {
   const n = T.nowParts(now);
   const c = cutoff(date);
   if (n.date !== c.date) return n.date > c.date;
   return n.hour >= c.hour;
 }
+const hourText = (h) => (Number(h) >= 24 ? '23:59' : `${String(h).padStart(2, '0')}:00`);
 function cutoffText(date) {
   const c = cutoff(date);
-  return `${T.nice(c.date)} ${String(c.hour).padStart(2, '0')}:00`;
+  return `${T.nice(c.date)} ${hourText(c.hour)}`;
+}
+// Algemene regel voor teksten, bijv. "dinsdag 23:59" (voor de eerste leverdag van de week).
+function cutoffRule() {
+  const wd = (settings.get('delivery_weekdays') || [3])[0];
+  const day = ((wd - Number(settings.get('cutoff_days_before'))) % 7 + 7) % 7;
+  return `${T.DAYS[day].toLowerCase()} ${hourText(settings.get('cutoff_hour'))}`;
 }
 
 function capacity(date) {
@@ -105,4 +113,4 @@ function orderingOpen() {
   return require('./payments').available && (status !== 'prelaunch' || !!settings.get('prelaunch_orders_allowed'));
 }
 
-module.exports = { isDeliveryDay, cutoff, cutoffPassed, cutoffText, capacity, used, remaining, firstOpenDay, upcoming, nextAfterWeeks, bannerInfo, orderingOpen };
+module.exports = { isDeliveryDay, cutoff, cutoffPassed, cutoffText, cutoffRule, hourText, capacity, used, remaining, firstOpenDay, upcoming, nextAfterWeeks, bannerInfo, orderingOpen };

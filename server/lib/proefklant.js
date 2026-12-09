@@ -232,7 +232,7 @@ function renumber() {
   db.transaction(() => rows.forEach((r, i) => up.run(`${yy}${String(i + 1).padStart(4, '0')}`, r.id)))();
 }
 
-// Leverdag bij een betaaldatum: eerstvolgende woensdag waarvan de besteltermijn (maandag) nog niet voorbij is.
+// Leverdag bij een betaaldatum: eerstvolgende woensdag waarvan de besteltermijn nog niet voorbij is.
 function deliveryFor(paidDate) {
   let d = T.addDays(paidDate, 2);
   while (T.weekday(d) !== 3) d = T.addDays(d, 1);

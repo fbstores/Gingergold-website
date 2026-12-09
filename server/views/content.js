@@ -52,7 +52,7 @@ function ingredients() {
 const FAQ = [
   ['Bestellen en leveren', [
     ['Wanneer wordt er geleverd?', 'We zijn net begonnen. Daarom persen en versturen we voorlopig één keer per week, op woensdag. Zo is alles altijd vers. Bovenaan de site zie je de eerstvolgende leverdag en tot wanneer je daarvoor kunt bestellen.'],
-    ['Tot wanneer kan ik bestellen?', 'Voor de levering van woensdag kun je bestellen tot maandag 12:00. Daarna gaat je bestelling mee met de woensdag erna.'],
+    ['Tot wanneer kan ik bestellen?', 'Voor de levering van woensdag kun je bestellen tot {cutoff}. Daarna gaat je bestelling mee met de woensdag erna.'],
     ['Waarom is een leverdag soms uitverkocht?', 'We persen alles zelf, vers op de dag van verzending. Op één dag kunnen we maar een bepaald aantal flessen maken. Is een woensdag vol, dan bestel je gewoon voor de woensdag erna.'],
     ['Wat zijn de verzendkosten?', 'De verzendkosten zie je in je winkelmand voordat je betaalt. Flessen versturen we met Trunkrs, kleine bestellingen met alleen shots met PostNL als brievenbuspakje.'],
     ['Wat als ik niet thuis ben?', 'Je krijgt een track-and-trace-code, zodat je ziet wanneer je pakket komt. De bezorger probeert het bij de buren of maakt een nieuwe afspraak. Zet je pakket daarna zo snel mogelijk in de koelkast.'],
@@ -79,7 +79,7 @@ function faq() {
   return html`${head('Veelgestelde vragen', raw('Vragen? <span class="gold">Antwoorden.</span>'), 'Staat je vraag er niet bij? Stuur ons een WhatsApp of mail.')}
 <section class="section tight"><div class="wrap narrow">
   ${FAQ.map(([group, qs]) => html`<h2 style="margin-top:40px;font-size:1.5rem;color:var(--gold-hi)">${group}</h2>
-    ${qs.map(([q, a]) => html`<details class="faq"><summary>${q}</summary><div>${a}</div></details>`)}`)}
+    ${qs.map(([q, a]) => html`<details class="faq"><summary>${q}</summary><div>${a.replace('{cutoff}', require('../lib/delivery').cutoffRule())}</div></details>`)}`)}
   <h2 style="margin-top:40px;font-size:1.5rem;color:var(--gold-hi)">Breng een vriend</h2>
   ${faqFromDoc(section(doc, '4. Veelgestelde vragen'))}
 </div></section>`;

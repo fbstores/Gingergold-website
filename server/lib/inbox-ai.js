@@ -38,7 +38,7 @@ function shopFacts() {
 
 # Nu (stand van de webshop)
 - ${status}
-- Leverdag: ${(s.delivery_weekdays || []).map((d) => ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'][d]).join(', ')}. Bestellen kan tot ${s.cutoff_days_before} dagen ervoor, ${s.cutoff_hour}:00 uur.
+- Leverdag: ${(s.delivery_weekdays || []).map((d) => ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'][d]).join(', ')}. Bestellen en wijzigen kan tot ${require('./delivery').cutoffRule()} voor de levering van die week.
 - Verzendkosten: ${euro(s.shipping_cents)} (flessen, Trunkrs); alleen shots (tot ${s.shipping_shots_max}): ${euro(s.shipping_shots_cents)} (PostNL brievenbus).
 - Prijzen (incl. btw):
 ${prods}

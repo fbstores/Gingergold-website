@@ -7,8 +7,8 @@ const DEFAULTS = {
   first_delivery_date: '2027-01-06',      // eerste leverdag (pre-launch)
   pause_until: '',                         // bij pauze: weer leveren vanaf
   delivery_weekdays: [3],                  // 3 = woensdag
-  cutoff_days_before: 2,                   // bestellen tot maandag...
-  cutoff_hour: 12,                         // ...12:00
+  cutoff_days_before: 1,                   // bestellen tot dinsdag...
+  cutoff_hour: 24,                         // ...23:59 (24 = einde van de dag). Frank 9 dec.
   capacity_per_day: 25,                    // in flessen-equivalent (1 fles = 300 ml, 1 shot = 0,1)
   show_remaining: false,                   // "Nog 12 flessen voor deze woensdag"
   prelaunch_orders_allowed: false,         // in pre-launch al bestellen voor de eerste leverdag

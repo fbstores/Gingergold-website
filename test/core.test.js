@@ -36,12 +36,14 @@ test('totaal, btw en verzendkosten', () => {
   assert.strictEqual(qs.carrier, 'PostNL');
 });
 
-test('besteltermijn: woensdag-levering sluit maandag 12:00 (Nederlandse tijd)', () => {
+test('besteltermijn: woensdag-levering sluit dinsdag 23:59 (Nederlandse tijd)', () => {
   settings.set('delivery_status', 'open');
   const wed = '2027-01-13';
-  assert.strictEqual(delivery.cutoffPassed(wed, new Date('2027-01-11T10:59:00Z')), false); // ma 11:59 NL
-  assert.strictEqual(delivery.cutoffPassed(wed, new Date('2027-01-11T11:00:00Z')), true); // ma 12:00 NL
-  const next = delivery.firstOpenDay({ now: new Date('2027-01-11T11:30:00Z') });
+  assert.strictEqual(delivery.cutoffPassed(wed, new Date('2027-01-12T22:59:00Z')), false); // di 23:59 NL
+  assert.strictEqual(delivery.cutoffPassed(wed, new Date('2027-01-12T23:00:00Z')), true); // wo 00:00 NL
+  assert.strictEqual(delivery.cutoffText(wed).endsWith('23:59'), true);
+  assert.strictEqual(delivery.cutoffRule(), 'dinsdag 23:59');
+  const next = delivery.firstOpenDay({ now: new Date('2027-01-12T23:30:00Z') });
   assert.strictEqual(next.date, '2027-01-20');
 });
 
