@@ -24,7 +24,7 @@ const DEFAULTS = {
   tiktok_url: 'https://www.tiktok.com/',
   company_line: 'Ginger Gold is een handelsnaam van FB Stores B.V., gevestigd in Baarn',
   kvk: '90236513',
-  btw: '[btw-nummer]',
+  btw: 'NL865251496B01',
   address: '[adres]',
   // Teksten
   banner_text: '',
@@ -41,7 +41,7 @@ const DEFAULTS = {
 
 const cache = new Map();
 // Oude plaatshouders in een bestaande database vervangen door de echte waarde (alleen als er nog een plaatshouder staat).
-for (const [key, old] of [['kvk', '[KvK-nummer]']]) {
+for (const [key, old] of [['kvk', '[KvK-nummer]'], ['btw', '[btw-nummer]']]) {
   db.prepare('UPDATE settings SET value = ? WHERE key = ? AND value = ?').run(JSON.stringify(DEFAULTS[key]), key, JSON.stringify(old));
 }
 function get(key) {
