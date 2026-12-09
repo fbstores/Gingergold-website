@@ -110,3 +110,9 @@ body.admin { background: var(--green-deep); font-size: 15px; }
   .kv { grid-template-columns: 110px 1fr; font-size: .85rem; }
   input, select, textarea { font-size: 16px; }
 }
+
+/* Inklapbaar zoekblok */
+.zoekbox { margin-bottom: 10px; }
+.zoekbox > summary { list-style: none; display: flex; gap: 8px; align-items: center; cursor: pointer; margin-bottom: 8px; }
+.zoekbox > summary::-webkit-details-marker { display: none; }
+.zoekbox[open] > summary .btn:first-child { background: var(--green-3); }

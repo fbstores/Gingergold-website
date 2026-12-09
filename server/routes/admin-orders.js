@@ -40,15 +40,18 @@ r.get('/bestellingen', need('bestellingen'), (req, res) => {
   res.send(adminPage(req, { title: 'Bestellingen', body: html`
   <div class="panel dash">${periodNav(P, '/admin/bestellingen', keep)}
     <p class="small" style="margin:0"><b>${rows.length}</b> bestellingen · betaald <b>${euro(sum)}</b></p></div>
+  <details class="zoekbox" ${[q.zoek, q.status, q.leverdag, q.type, q.bron].some(Boolean) ? raw('open') : ''}>
+  <summary><span class="btn small ghost">🔍 Zoeken${[q.zoek, q.status, q.leverdag, q.type, q.bron].some(Boolean) ? ' (filter actief)' : ''}</span>
+    ${can(req.admin, 'bestellingen', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/bestellingen/nieuw">+ Handmatige bestelling</a>` : ''}</summary>
   <form class="filters">${P.per !== 'alles' ? html`<input type="hidden" name="periode" value="${P.per}"><input type="hidden" name="dag" value="${P.day}">` : ''}
     <input name="zoek" placeholder="Zoek naam, e-mail, postcode, order- of klantnr" value="${q.zoek || ''}">
     <select name="status"><option value="">Alle statussen</option>${STATUSES.map((s) => html`<option ${q.status === s ? raw('selected') : ''}>${s}</option>`)}</select>
     <select name="leverdag"><option value="">Alle leverdagen</option>${days.map((d) => html`<option value="${d.d}" ${q.leverdag === d.d ? raw('selected') : ''}>${T.nice(d.d)}</option>`)}</select>
     <select name="type"><option value="">Los + abonnement</option><option value="los" ${q.type === 'los' ? raw('selected') : ''}>Los</option><option value="abonnement" ${q.type === 'abonnement' ? raw('selected') : ''}>Abonnement</option></select>
     <input name="bron" placeholder="Bron / campagne" value="${q.bron || ''}">
-    <button class="btn small">Filter</button>
-    ${can(req.admin, 'bestellingen', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/bestellingen/nieuw">+ Handmatige bestelling</a>` : ''}
-  </form>
+    <button class="btn small">Zoek</button>
+    ${[q.zoek, q.status, q.leverdag, q.type, q.bron].some(Boolean) ? html`<a class="small" href="/admin/bestellingen${P.per !== 'alles' ? `?periode=${P.per}&dag=${P.day}` : ''}">Wissen</a>` : ''}
+  </form></details>
   <div class="panel show-m mlist">${rows.map((o) => html`<a class="mrow" href="/admin/bestellingen/${o.id}"><span class="m-main">${o.first_name} ${o.last_name} <span class="muted">${klantnr(o.customer_id)} · ${o.number}</span><br><span class="small">${itemsText(o.id)} · ${T.nice(o.delivery_date, false)}</span></span><span class="m-amt">${euro(o.total_cents)}<br>${statusBadge(o.status)}</span></a>`)}${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>
   <div class="panel scroll-x hide-m"><table class="table"><thead><tr><th>Nummer</th><th>Klant</th><th>Inhoud</th><th>Leverdag</th><th>Bedrag</th><th>Status</th><th>Bron</th></tr></thead><tbody>
   ${rows.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a>${o.type === 'abonnement' ? html`<br><span class="small muted">abonnement</span>` : ''}</td>
