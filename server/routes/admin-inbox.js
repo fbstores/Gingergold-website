@@ -47,6 +47,16 @@ const pushBox = (req) => html`<div class="panel ib-push" data-push data-key="${p
   <p class="small muted" data-push-ios hidden>Op een iPhone: tik eerst onderin op het deel-icoon en kies <b>Zet op beginscherm</b>. Open de admin daarna via het icoon en tik hier opnieuw.</p>
 </div>`;
 
+// Tijd zoals Gmail: vandaag alleen de tijd, anders de datum (dd-mm, of dd-mm-jj in een ander jaar).
+function kortTijd(iso) {
+  const full = T.numDateTime(iso); // dd-mm-jjjj uu:mm
+  if (!full) return '';
+  const [d, tijd] = full.split(' ');
+  const vandaag = T.num(T.today());
+  if (d === vandaag) return tijd;
+  return d.slice(6) === vandaag.slice(6) ? d.slice(0, 5) : d.slice(0, 6) + d.slice(8);
+}
+
 // ---- Lijst ----
 const TABS = [['te-doen', 'Te doen'], ['beantwoord', 'Beantwoord'], ['overig', 'Overig'], ['alles', 'Alles']];
 r.get('/inbox', need('inbox'), (req, res) => {
@@ -74,17 +84,20 @@ r.get('/inbox', need('inbox'), (req, res) => {
   <div class="ib-list">
     ${rows.length ? rows.map((t, i) => {
       const m = meta(t);
-      const label = t.status === 'open'
-        ? (t.draft_status === 'klaar' ? (m && m.needs_frank ? html`<span class="badge warn">kijk even mee</span>` : html`<span class="badge ok">antwoord klaar</span>`) : t.draft_status === 'bezig' ? html`<span class="badge">Claude schrijft…</span>` : html`<span class="badge">nieuw</span>`)
-        : t.status === 'beantwoord' ? html`<span class="badge">${t.last_auto ? 'automatisch beantwoord' : 'beantwoord'}</span>` : html`<span class="badge">${t.kind === 'klant' ? 'gearchiveerd' : t.kind}</span>`;
+      // Compact zoals Gmail: afzender + tijd, daaronder onderwerp met begin van de tekst (één regel), klein label.
+      const tag = t.status === 'open'
+        ? (t.draft_status === 'klaar' ? (m && m.needs_frank ? html`<span class="ib-tag warn">kijk mee</span>` : html`<span class="ib-tag ok">antwoord klaar</span>`) : t.draft_status === 'bezig' ? html`<span class="ib-tag">Claude schrijft…</span>` : '')
+        : t.status === 'beantwoord' ? (tab === 'beantwoord' && !t.last_auto ? '' : html`<span class="ib-tag">${t.last_auto ? 'automatisch' : 'beantwoord'}</span>`)
+        : html`<span class="ib-tag">${t.kind === 'klant' ? 'gearchiveerd' : t.kind}</span>`;
       const kop = rows.some((x) => x.unread) && rows.some((x) => !x.unread)
         ? (i === 0 && t.unread ? html`<h3 class="ib-kop">Ongelezen</h3>` : !t.unread && (i === 0 || rows[i - 1].unread) ? html`<h3 class="ib-kop">Gelezen</h3>` : '')
         : '';
+      const snip = String(splitQuoted(t.last_text)[0]).replace(/\s+/g, ' ').trim().slice(0, 160);
       return html`${kop}<a class="ib-row ${t.unread ? 'unread' : 'read'}" href="/admin/inbox/${t.id}">
-        <div class="ib-l1"><span class="ib-naam">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}${t.name || t.email}</span><span class="small muted">${T.numDateTime(t.last_at)}</span></div>
-        <div class="ib-l2">${t.subject}${t.source === 'contactformulier' ? html` <span class="small muted">(contactformulier)</span>` : t.source === 'voorbeeld' ? html` <span class="small muted">(voorbeeld)</span>` : ''}</div>
-        <div class="ib-l3 small muted">${String(splitQuoted(t.last_text)[0]).slice(0, 140)}</div>
-        <div>${label}</div></a>`;
+        <span class="ib-from">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}<span class="ib-naam">${t.name || t.email}</span></span>
+        <span class="ib-tekst"><span class="ib-sub">${t.subject}</span><span class="ib-snip"> – ${snip}</span></span>
+        <span class="ib-tags">${t.source === 'contactformulier' ? html`<span class="ib-tag">formulier</span>` : ''}${tag}</span>
+        <span class="ib-tijd" title="${T.numDateTime(t.last_at)}">${kortTijd(t.last_at)}</span></a>`;
     }) : html`<p class="muted">${tab === 'te-doen' ? 'Niets te doen. Alle mails zijn beantwoord.' : 'Geen mails.'}</p>`}
   </div>` }));
 });
