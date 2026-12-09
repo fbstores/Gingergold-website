@@ -3,6 +3,6 @@
 const { html } = require('../lib/html');
 function bottle(kind = 'fles', cls = '') {
   const shot = kind === 'shot';
-  return html`<img class="bottle-img ${cls}" src="/img/producten/${shot ? 'shot-30ml' : 'fles-300ml'}.webp" alt="Ginger Gold ${shot ? 'shot 30 ml' : 'fles 300 ml'}" width="${shot ? 569 : 495}" height="${shot ? 1048 : 1039}" loading="lazy" decoding="async">`;
+  return html`<img class="bottle-img ${cls}" src="/img/producten/${shot ? 'shot-30ml' : 'fles-300ml'}.webp?v=2" alt="Ginger Gold ${shot ? 'shot 30 ml' : 'fles 300 ml'}" width="${shot ? 569 : 495}" height="${shot ? 1067 : 1052}" loading="lazy" decoding="async">`;
 }
 module.exports = { bottle };

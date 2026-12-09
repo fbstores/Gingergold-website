@@ -1,6 +1,6 @@
 import sys; sys.path.insert(0, '/tmp/mock')
 from masks import bottle_mask, cap_mask
-from PIL import Image, ImageFilter
+from PIL import Image, ImageFilter, ImageDraw
 import numpy as np
 
 def smooth_cap(m, cut=None):
@@ -16,7 +16,50 @@ def smooth_cap(m, cut=None):
         out[y, max(l, l0):min(r, r0) + 1] = 1
     return out[top:bot + 1], top, bot
 
-def make(bottle_path, cap_crop, cap_cut, label_path, fill_y, cap_w, cap_bottom, label_top, label_h, pad_top, out):
+
+def cap_cutout(path, cap_w, warm=(1.0, 0.95, 0.80), squash=None):
+    im = Image.open(path).convert('RGB')
+    a = np.asarray(im.convert('HSV')).astype(int)
+    sat = (a[..., 1] > 28) & (a[..., 2] > 60)
+    H, W = sat.shape
+    cols = [x for x in range(W) if sat[:, x].sum() > H * 0.25]
+    xl, xr = cols[0] + 3, cols[-1] - 3
+    xs = np.arange(xl, xr + 1)
+    tops = np.array([np.nonzero(sat[:, x])[0].min() for x in xs], float)
+    bots = np.array([np.nonzero(sat[:, x])[0].max() for x in xs], float)
+    # gladde ellips-achtige curves (2e-graads fit) voor boven- en onderrand
+    u = (xs - (xl + xr) / 2) / ((xr - xl) / 2)
+    tops = (tops + tops[::-1]) / 2; bots = (bots + bots[::-1]) / 2
+    e = np.abs(u) > 0.9
+    Tc, Te = tops.min(), max(tops[e].mean(), tops.min() + (xr - xl) * 0.05)
+    Bc, Be = bots.max(), bots[e].mean()
+    Be = min(Be, Bc - (xr - xl) * 0.045)
+    cu = np.sqrt(np.clip(1 - u ** 2, 0, 1))
+    T = Tc + (Te - Tc) * (1 - cu); B = Be + (Bc - Be) * cu - 2
+    m = np.zeros((H, W), float)
+    Y = np.arange(H)[:, None]
+    m[:, xl:xr + 1] = np.clip(Y - T[None, :] + 0.5, 0, 1) * np.clip(B[None, :] - Y + 0.5, 0, 1)
+    im = im.crop((xl, 0, xr + 1, int(B.max()) + 2)); m = m[:int(B.max()) + 2, xl:xr + 1]
+    top = int(T.min()); im = im.crop((0, top, im.width, im.height)); m = m[top:]
+    if squash:  # bovenvlak minder van bovenaf gezien (zelfde ooghoogte als de fles)
+        k, f = squash; k -= top
+        A = np.asarray(im).astype(float)
+        n = int(k * f)
+        src_rows = np.concatenate([k - (n - np.arange(n)) / f, np.arange(k, A.shape[0])])
+        idx = np.clip(np.round(src_rows).astype(int), 0, A.shape[0] - 1)
+        im = Image.fromarray(A[idx].astype(np.uint8)); m = m[idx]
+    ch = int(im.height * cap_w / im.width)
+    im = im.resize((cap_w, ch), Image.LANCZOS)
+    ca = np.asarray(im).astype(float) * warm
+    ca = 128 + (ca - 128) * 1.12
+    # randen iets donkerder (ronde dop)
+    t = np.linspace(-1, 1, cap_w)[None, :, None]
+    ca = ca * (0.80 + 0.20 * np.sqrt(np.clip(1 - t ** 2, 0, 1)))
+    im = Image.fromarray(ca.clip(0, 255).astype(np.uint8))
+    mi = Image.fromarray((m * 255).astype(np.uint8)).resize((cap_w, ch), Image.LANCZOS)
+    return im, mi
+
+def make(bottle_path, cap_crop, squash, label_path, fill_y, cap_w, cap_bottom, label_top, label_h, pad_top, out):
     src = Image.open(bottle_path).convert('RGB')
     W, H = src.size
     m = bottle_mask(bottle_path).astype(float)
@@ -54,7 +97,7 @@ def make(bottle_path, cap_crop, cap_cut, label_path, fill_y, cap_w, cap_bottom, 
     rgba[juice, 3] = 0.97
     # meniscus
     men = (np.abs(Y - fill_y) <= 2) & (m > 0)
-    rgba[men, :3] = [250, 214, 120]; rgba[men, 3] = 1
+    rgba[men, :3] = rgba[men, :3] * 0.5 + np.array([240, 200, 110]) * 0.5
     # etiket rond de fles (cilinder-vervorming)
     lab = Image.open(label_path).convert('RGB')
     lw = int(np.pi * r)
@@ -80,32 +123,30 @@ def make(bottle_path, cap_crop, cap_cut, label_path, fill_y, cap_w, cap_bottom, 
     rgba[..., :3] = rgba[..., :3] + (255 - rgba[..., :3]) * win[..., None]
     rgba[..., 3] = np.maximum(rgba[..., 3], win * 0.9)
     img = Image.fromarray(rgba.clip(0, 255).astype(np.uint8) if False else np.dstack([rgba[..., :3].clip(0, 255), (rgba[..., 3] * 255).clip(0, 255)]).astype(np.uint8), 'RGBA')
-    # dop uit de echte foto
-    capimg = Image.open(cap_crop).convert('RGB')
-    cm, top, bot = smooth_cap(cap_mask(cap_crop), cap_cut)
-    capimg = capimg.crop((0, top, capimg.width, bot + 1))
-    xs = np.nonzero(cm.any(0))[0]
-    capimg = capimg.crop((xs[0], 0, xs[-1] + 1, capimg.height)); cm = cm[:, xs[0]:xs[-1] + 1]
-    ch = int(capimg.height * cap_w / capimg.width)
-    capimg = capimg.resize((cap_w, ch), Image.LANCZOS)
-    # warmer goud
-    ca = np.asarray(capimg).astype(float); ca = ca * [1.0, 0.92, 0.68]; ca = 128 + (ca - 128) * 1.25
-    capimg = Image.fromarray(ca.clip(0, 255).astype(np.uint8))
-    cmi = Image.fromarray((cm * 255).astype(np.uint8)).resize((cap_w, ch), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.8))
+    # dop uit de echte foto: silhouet per kolom (bovenkant + ronde onderrand), zachte randen
+    from drawcap import draw_cap
+    capr = draw_cap(cap_w, int(cap_w * squash[0]), **squash[1]); capimg = capr
+    ch = capimg.height
     canvas = Image.new('RGBA', (W + 120, H + pad_top + 60), (0, 0, 0, 0))
     sh = Image.new('L', canvas.size, 0)
-    from PIL import ImageDraw
     ImageDraw.Draw(sh).ellipse((60 + cx - r * 1.05, pad_top + rows[-1] - 14, 60 + cx + r * 1.05, pad_top + rows[-1] + 22), fill=150)
     sh = sh.filter(ImageFilter.GaussianBlur(14))
     shadow = Image.new('RGBA', canvas.size, (0, 0, 0, 255)); shadow.putalpha(sh)
     canvas.alpha_composite(shadow)
     canvas.alpha_composite(img, (60, pad_top))
-    capr = capimg.convert('RGBA'); capr.putalpha(cmi)
-    # dop: iets meer contrast en een glanslijn
-    canvas.alpha_composite(capr, (60 + int(cx - cap_w / 2), pad_top + cap_bottom - ch))
+    x0 = 60 + int(cx - cap_w / 2); y0 = pad_top + cap_bottom - ch
+    # schaduw van de dop op het glas eronder
+    sh2 = Image.new('L', canvas.size, 0)
+    ImageDraw.Draw(sh2).ellipse((x0 + cap_w * 0.06, y0 + ch - cap_w * 0.10, x0 + cap_w * 0.94, y0 + ch + cap_w * 0.07), fill=110)
+    sh2 = sh2.filter(ImageFilter.GaussianBlur(cap_w * 0.03))
+    sa = np.asarray(sh2).astype(float) / 255 * (np.asarray(canvas)[..., 3] / 255)
+    shadow2 = Image.new('RGBA', canvas.size, (40, 25, 0, 255)); shadow2.putalpha(Image.fromarray((sa * 255).astype(np.uint8)))
+    canvas.alpha_composite(shadow2)
+    canvas.alpha_composite(capr, (x0, y0))
     bb = canvas.getbbox(); canvas = canvas.crop(bb)
     canvas.save(out)
     print(out, canvas.size)
 
-make('/mnt/user-data/uploads/828dd25f-18213639.jpg', 'cap300.png', 296, 'label300.png', fill_y=250, cap_w=206, cap_bottom=182, label_top=500, label_h=330, pad_top=40, out='fles-300ml.png')
-make('/mnt/user-data/uploads/32cef05e-18215559.jpg', 'capshot.png', 318, 'labelshot.png', fill_y=395, cap_w=404, cap_bottom=345, label_top=520, label_h=330, pad_top=60, out='shot-30ml.png')
+
+make('/mnt/user-data/uploads/828dd25f-18213639.jpg', None, (0.63, dict(e_frac=0.07, rib_end=0.26, grooves=(0.40, 0.50), ring=0.86)), 'label300.png', fill_y=200, cap_w=205, cap_bottom=163, label_top=500, label_h=330, pad_top=40, out='v4-fles-300ml.png')
+make('/mnt/user-data/uploads/32cef05e-18215559.jpg', None, (0.84, dict(e_frac=0.16, rib_end=0.36, grooves=(0.52, 0.62), ring=0.88)), 'labelshot.png', fill_y=372, cap_w=420, cap_bottom=366, label_top=520, label_h=330, pad_top=60, out='v4-shot-30ml.png')
