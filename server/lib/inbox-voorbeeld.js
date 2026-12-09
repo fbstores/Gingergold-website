@@ -30,6 +30,11 @@ const MAILS = [
 ];
 
 function run() {
+  // Eenmalig (9 dec): oude voorstellen bij voorbeeldmails weggooien, die gingen over "geen echte klant".
+  if (!settings.get('inbox_voorbeeld_herdraft')) {
+    db.prepare("UPDATE inbox_threads SET draft = NULL, draft_meta = NULL, draft_status = 'geen' WHERE source = 'voorbeeld' AND status = 'open'").run();
+    settings.set('inbox_voorbeeld_herdraft', new Date().toISOString());
+  }
   if (settings.get('inbox_voorbeeld_gedaan')) return 0;
   const sig = settings.get('inbox_signature') || '';
   const insT = db.prepare(`INSERT INTO inbox_threads (email, name, subject, source, kind, status, unread, last_in_at, last_at, created_at)

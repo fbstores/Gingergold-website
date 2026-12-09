@@ -71,13 +71,23 @@ async function handle({ threadId, kind }) {
   });
 }
 
+// Zet voor open klantmails zonder voorstel alvast een voorstel klaar, zodat Frank niet hoeft te wachten
+// als hij een mail opent (Frank 9 dec). Maximaal 10 per minuut, nieuwste eerst.
+async function prefill(max = 10) {
+  if (!ai.ready()) return 0;
+  const rows = db.prepare("SELECT id FROM inbox_threads WHERE kind = 'klant' AND status = 'open' AND draft_status = 'geen' ORDER BY last_at DESC LIMIT ?").all(max);
+  await Promise.all(rows.map((r) => ai.draft(r.id)));
+  return rows.length;
+}
+
 async function run() {
   if (busy) return; busy = true;
   try { await fetchMail(); lastError = null; } catch (e) { lastError = String(e.message || e); console.error('Inbox ophalen mislukt:', lastError); }
+  try { await prefill(); } catch (e) { console.error('Inbox: voorstellen klaarzetten mislukt', e.message); }
   lastRun = new Date().toISOString();
   busy = false;
 }
-function start() { setTimeout(run, 8000); setInterval(run, 60000).unref(); }
+function start() { setTimeout(run, 3000); setInterval(run, 60000).unref(); }
 const status = () => ({ lastRun, lastError });
 
-module.exports = { start, run, handle, status, fetchMail };
+module.exports = { start, run, handle, status, fetchMail, prefill };

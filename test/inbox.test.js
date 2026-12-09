@@ -139,3 +139,16 @@ test('voorbeeldmails: 20 stuks, 5 beantwoord, antwoorden gaan nooit echt de deur
   assert.strictEqual(vb.verwijder(), 20);
   assert.strictEqual(db.prepare("SELECT COUNT(*) n FROM inbox_messages m WHERE NOT EXISTS (SELECT 1 FROM inbox_threads t WHERE t.id = m.thread_id)").get().n, 0);
 });
+
+test('voorstellen worden alvast klaargezet voor open mails zonder voorstel; voorbeeldmail ziet eruit als echte klant', async () => {
+  next = { reply: 'Hoi Anna,\n\nTwee weken in de koelkast.', topic: 'houdbaarheid', question_summary: 'houdbaar?', match: 'nieuw', knowledge_id: null, needs_frank: false, reason: '' };
+  const a = inbox.storeIncoming({ from: 'vb@example.com', name: 'Anna', subject: 'Houdbaar?', text: 'Hoe lang?', messageId: '<pf1@x>' });
+  db.prepare("UPDATE inbox_threads SET source = 'voorbeeld' WHERE id = ?").run(a.threadId);
+  const n0 = calls.length;
+  const n = await worker.prefill(50);
+  assert.ok(n >= 1);
+  assert.strictEqual(db.prepare('SELECT draft_status FROM inbox_threads WHERE id = ?').get(a.threadId).draft_status, 'klaar');
+  const prompt = calls.slice(n0).map((c) => c.messages[0].content).find((c) => c.includes('Hoe lang?'));
+  assert.ok(prompt && !/example\.com|voorbeeld/.test(prompt), 'geen hint dat het een voorbeeld is');
+  assert.strictEqual(await worker.prefill(50), 0, 'niet nog een keer');
+});
