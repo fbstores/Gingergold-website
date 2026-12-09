@@ -47,7 +47,7 @@ function describeEvent(e) {
   }
 }
 function whoText(e) { return e.by_admin === 0 ? 'systeem' : e.admin_name ? `admin (${e.admin_name})` : e.by_admin ? 'admin' : 'klant'; }
-const eventsFor = (where, arg) => db.prepare(`SELECT e.*, a.name admin_name FROM subscription_events e LEFT JOIN admin_users a ON a.id = e.by_admin JOIN subscriptions s ON s.id = e.subscription_id WHERE ${where} ORDER BY e.id DESC`).all(arg);
+const eventsFor = (where, arg) => db.prepare(`SELECT e.*, a.name admin_name FROM subscription_events e LEFT JOIN admin_users a ON a.id = e.by_admin JOIN subscriptions s ON s.id = e.subscription_id WHERE ${where} ORDER BY e.created_at DESC, e.id DESC`).all(arg);
 function freqText(w) { return w === 1 ? 'elke week' : `elke ${w} weken`; }
 function canChange(s) { return s.next_delivery && !delivery.cutoffPassed(s.next_delivery); }
 function quoteFor(s, withExtras = true) {

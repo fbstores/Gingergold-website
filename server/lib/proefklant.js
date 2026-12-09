@@ -14,7 +14,7 @@ const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
   if (PROEFKLANT_VERWIJDEREN) { verwijder(); return; }
-  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); return; }
+  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); proefAboLog2(); return; }
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -40,6 +40,47 @@ function run() {
   zonderTest();
   proefAbos();
   proefAboLog();
+  proefAboLog2();
+}
+// Frank (9 dec): "bij iedereen een paar wijzigingen". Extra voorbeeldregels voor alle proefabonnementen.
+function proefAboLog2() {
+  if (settings.get('proefdata_abolog2')) return;
+  const sub = (email) => db.prepare("SELECT s.* FROM subscriptions s JOIN customers c ON c.id = s.customer_id WHERE c.email = ? AND s.stripe_payment_method = 'proefdata'").get(email);
+  const ins = db.prepare('INSERT INTO subscription_events (subscription_id, type, data, by_admin, created_at) VALUES (?,?,?,?,?)');
+  const ps = pricing.products(); const F = ps.find((p) => p.kind === 'fles').id; const S = ps.find((p) => p.kind === 'shot').id;
+  const D = (n) => { let d = T.addDays(T.today(), n); while (T.weekday(d) !== 3) d = T.addDays(d, 1); return d; }; // leverdagen op woensdag
+  const at = (days, time) => `${T.addDays(T.today(), -days)} ${time}`;
+  const plan = {
+    'anna.deboer@gingergold.nl': [
+      [14, '07:55:00', 'extra', { items: [{ product_id: S, qty: 3 }], for: D(-12) }],
+      [11, '18:20:00', 'verschoven', { from: D(-5), to: D(-2) }],
+      [2, '22:10:00', 'gewijzigd', { items: [{ product_id: F, qty: 1 }], frequency: 2, old_items: [{ product_id: F, qty: 1 }], old_frequency: 3 }],
+    ],
+    'emma.smit@gingergold.nl': [
+      [12, '12:03:00', 'gewijzigd', { items: [{ product_id: S, qty: 6 }], frequency: 1, old_items: [{ product_id: S, qty: 3 }], old_frequency: 1 }],
+      [8, '07:12:00', 'gepauzeerd', { until: T.addDays(T.today(), -6), skipped: D(-7) }],
+      [6, '07:00:00', 'hervat', { next: D(-2) }, 0],
+      [1, '20:44:00', 'extra', { items: [{ product_id: F, qty: 1 }], for: D(5) }],
+    ],
+    'thomas.bos@gingergold.nl': [
+      [4, '09:30:00', 'verschoven', { from: D(2), to: D(9) }],
+      [3, '10:05:00', 'gewijzigd', { items: [{ product_id: F, qty: 2 }], frequency: 3, old_items: [{ product_id: F, qty: 1 }], old_frequency: 3 }, 1],
+    ],
+    'sophie.jansen@gingergold.nl': [
+      [16, '19:22:00', 'gestart', { first_delivery: D(-14) }],
+      [10, '08:01:00', 'overgeslagen', { from: D(-7), to: D(7) }],
+      [7, '21:37:00', 'gewijzigd', { items: [{ product_id: F, qty: 2 }], frequency: 2, old_items: [{ product_id: F, qty: 3 }], old_frequency: 2 }],
+      [2, '13:15:00', 'verschoven', { from: D(7), to: D(14), reason: 'leverkalender' }, 0],
+    ],
+    'daan.meijer@gingergold.nl': [
+      [10, '17:50:00', 'gewijzigd', { items: [{ product_id: F, qty: 1 }], frequency: 3, old_items: [{ product_id: F, qty: 1 }, { product_id: S, qty: 3 }], old_frequency: 2 }],
+      [6, '06:45:00', 'overgeslagen', { from: D(-5), to: D(16) }],
+    ],
+  };
+  db.transaction(() => {
+    for (const [email, evs] of Object.entries(plan)) { const s = sub(email); if (!s) continue; for (const [d, t, type, data, by] of evs) ins.run(s.id, type, JSON.stringify(data), by === undefined ? null : by, at(d, t)); }
+    settings.set('proefdata_abolog2', true);
+  })();
 }
 // Voorbeeldregels in de wijzigingslog van de proefabonnementen, zodat Frank ziet hoe het eruitziet.
 function proefAboLog() {
