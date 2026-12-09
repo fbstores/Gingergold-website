@@ -45,7 +45,7 @@ function capacity(date) {
 function used(date, { excludeOrderId = null } = {}) {
   const orders = db.prepare(`SELECT COALESCE(SUM(oi.qty * CASE oi.kind WHEN 'shot' THEN 0.1 ELSE 1 END), 0) AS u
     FROM order_items oi JOIN orders o ON o.id = oi.order_id
-    WHERE o.delivery_date = ? AND o.id IS NOT ? AND (o.status IN ('betaald','verzonden')
+    WHERE o.delivery_date = ? AND o.id IS NOT ? AND o.test_mode = 0 AND (o.status IN ('betaald','verzonden')
       OR (o.status = 'open' AND o.created_at > datetime('now', '-1 hour')))`).get(date, excludeOrderId).u;
   // Abonnementen die voor deze dag gepland staan maar nog geen bestelling hebben.
   let subs = 0;
@@ -109,6 +109,7 @@ function bannerInfo() {
 
 // Mag er nu besteld worden? Pre-launch alleen als dat in de admin aan staat, en nooit zonder betaalmogelijkheid.
 function orderingOpen() {
+  if (require('./testmode').on()) return true; // beheerder in testmodus mag altijd (test)bestellen
   const status = settings.get('delivery_status');
   return require('./payments').available && (status !== 'prelaunch' || !!settings.get('prelaunch_orders_allowed'));
 }

@@ -39,6 +39,7 @@ r.get('/bestellingen', need('bestellingen'), (req, res) => {
   if (q.zoek) { where.push('(number LIKE ? OR email LIKE ? OR last_name LIKE ? OR first_name LIKE ? OR postcode LIKE ? OR customer_id = ?)'); const z = `%${q.zoek}%`; args.push(z, z, z, z, z, klantIdFromQuery(q.zoek) || -1); }
   if (q.bron) { where.push('(source LIKE ? OR campaign_code LIKE ? OR how_found LIKE ?)'); const z = `%${q.bron}%`; args.push(z, z, z); }
   const rows = db.prepare(`SELECT *, (SELECT COUNT(*) FROM subscriptions s WHERE s.customer_id = orders.customer_id AND s.status IN ('actief','gepauzeerd')) subs FROM orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${OSORTS[sort]} ${dir === 'op' ? 'ASC' : 'DESC'}, id DESC LIMIT 300`).all(...args);
+  const nTest = db.prepare("SELECT COUNT(*) n FROM orders WHERE test_mode = 1").get().n;
   const days = db.prepare('SELECT DISTINCT delivery_date d FROM orders ORDER BY d DESC LIMIT 30').all();
   const keep = { zoek: q.zoek, status: q.status, leverdag: q.leverdag, type: q.type, bron: q.bron, sort: q.sort, dir: q.dir };
   // Kolomkop = sorteerknop (net als bij Klanten); nog een keer tikken draait om.
@@ -64,12 +65,13 @@ r.get('/bestellingen', need('bestellingen'), (req, res) => {
     ${[q.zoek, q.status, q.leverdag, q.type, q.bron].some(Boolean) ? html`<a class="small" href="/admin/bestellingen${P.per !== 'alles' ? `?periode=${P.per}&dag=${P.day}` : ''}">Wissen</a>` : ''}
   </form></details>
   <p class="small muted abo-legend"><span class="abo-dot"></span>= abonnee</p>
+  ${nTest && can(req.admin, 'bestellingen', 'aanpassen') ? html`<form method="post" action="/admin/bestellingen/test-verwijderen" class="small" onsubmit="return confirm('Alle ${nTest} testbestellingen verwijderen?')">${csrf(req)}<span class="muted">${nTest} testbestelling${nTest === 1 ? '' : 'en'} (testmodus).</span> <button class="btn small ghost">Verwijder testbestellingen</button></form>` : ''}
   <div class="panel scroll-x show-m klist-p"><table class="table tight klist olist-t"><thead><tr>${th('nr', 'Nr')}${th('naam', 'Naam')}<th class="r">Fl/Sh</th>${th('lever', 'Lever')}${th('bedrag', 'Bedrag', 'r')}${th('status', 'Status')}</tr></thead><tbody>
-  ${rows.map((o) => html`<tr><td><a class="nrlink" href="/admin/bestellingen/${o.id}">${o.number}</a></td><td class="nm"><a href="/admin/bestellingen/${o.id}">${o.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${o.first_name} ${o.last_name}</a></td><td class="r">${itemsShort(o.id)}</td><td>${T.num(o.delivery_date).slice(0, 6) + T.num(o.delivery_date).slice(8)}</td><td class="r">${euro(o.total_cents)}</td><td><span class="st st-${o.status}">${o.status}</span></td></tr>`)}
+  ${rows.map((o) => html`<tr><td><a class="nrlink" href="/admin/bestellingen/${o.id}">${o.number}</a></td><td class="nm"><a href="/admin/bestellingen/${o.id}">${o.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${o.first_name} ${o.last_name}</a></td><td class="r">${itemsShort(o.id)}</td><td>${T.num(o.delivery_date).slice(0, 6) + T.num(o.delivery_date).slice(8)}</td><td class="r">${euro(o.total_cents)}</td><td>${o.test_mode ? html`<span class="st st-mislukt" title="testbestelling (${o.status})">test</span>` : html`<span class="st st-${o.status}">${o.status}</span>`}</td></tr>`)}
   </tbody></table>${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>
   <div class="panel scroll-x hide-m"><table class="table"><thead><tr>${th('nr', 'Nr')}${th('naam', 'Klant')}<th>Inhoud</th>${th('lever', 'Leverdag')}${th('bedrag', 'Bedrag')}${th('status', 'Status')}<th>Bron</th></tr></thead><tbody>
   ${rows.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a>${o.type === 'abonnement' ? html`<br><span class="small muted">abonnement</span>` : ''}</td>
-    <td>${o.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${o.first_name} ${o.last_name}<br><span class="small muted">${klantnr(o.customer_id)} · ${o.postcode} ${o.city}</span></td><td class="small">${itemsText(o.id)}</td><td>${T.num(o.delivery_date)}</td><td>${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td>
+    <td>${o.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${o.first_name} ${o.last_name}<br><span class="small muted">${klantnr(o.customer_id)} · ${o.postcode} ${o.city}</span></td><td class="small">${itemsText(o.id)}</td><td>${T.num(o.delivery_date)}</td><td>${euro(o.total_cents)}</td><td>${statusBadge(o.status)}${o.test_mode ? html` <span class="st st-mislukt">test</span>` : ''}</td>
     <td class="small muted">${[o.source, o.campaign_code, o.how_found].filter(Boolean).join(' · ')}</td></tr>`)}
   </tbody></table>${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>` }));
 });
@@ -87,6 +89,24 @@ r.get('/bestellingen/nieuw', need('bestellingen', 'aanpassen'), (req, res) => {
     <label class="check"><input type="checkbox" name="paid" value="1"> <span>Al betaald (bijv. contant of Tikkie): direct op betaald zetten</span></label>
     <button class="btn">Bestelling aanmaken</button></form>` }));
 });
+// Testbestellingen (testmodus beheerder) in één keer weg, met hun facturen en testabonnementen.
+r.post('/bestellingen/test-verwijderen', need('bestellingen', 'aanpassen'), (req, res) => {
+  const n = db.transaction(() => {
+    const subs = db.prepare("SELECT DISTINCT subscription_id id FROM orders WHERE test_mode = 1 AND subscription_id IS NOT NULL").all().map((x) => x.id);
+    for (const t of ['invoices', 'order_items', 'order_ip_log']) db.prepare(`DELETE FROM ${t} WHERE order_id IN (SELECT id FROM orders WHERE test_mode = 1)`).run();
+    db.prepare('UPDATE emails SET order_id = NULL WHERE order_id IN (SELECT id FROM orders WHERE test_mode = 1)').run();
+    const k = db.prepare('DELETE FROM orders WHERE test_mode = 1').run().changes;
+    for (const id of subs) if (!db.prepare('SELECT 1 FROM orders WHERE subscription_id = ?').get(id)) {
+      db.prepare('DELETE FROM subscription_events WHERE subscription_id = ?').run(id);
+      db.prepare('DELETE FROM subscriptions WHERE id = ?').run(id);
+    }
+    return k;
+  })();
+  log(req, 'testbestellingen verwijderd', 'order', n);
+  flash(req, `${n} testbestelling${n === 1 ? '' : 'en'} verwijderd.`);
+  res.redirect('/admin/bestellingen');
+});
+
 r.post('/bestellingen/nieuw', need('bestellingen', 'aanpassen'), (req, res) => {
   const { cleanAddress, validAddress, upsertCustomer } = require('./shop').helpers;
   const d = cleanAddress(req.body);
@@ -243,13 +263,13 @@ r.post('/bestellingen/:id/bevestiging', need('bestellingen', 'aanpassen'), (req,
 
 // ---- Pakdag ----
 function dayOrders(date) {
-  return db.prepare("SELECT * FROM orders WHERE delivery_date = ? AND status IN ('betaald','verzonden') ORDER BY postcode").all(date);
+  return db.prepare("SELECT * FROM orders WHERE test_mode = 0 AND delivery_date = ? AND status IN ('betaald','verzonden') ORDER BY postcode").all(date);
 }
 r.get('/pakdag', need('pakdag'), (req, res) => {
   const upcoming = delivery.upcoming(6);
-  const recent = db.prepare("SELECT DISTINCT delivery_date d FROM orders WHERE delivery_date < ? AND status IN ('betaald','verzonden') ORDER BY d DESC LIMIT 6").all(T.today()).map((x) => x.d);
+  const recent = db.prepare("SELECT DISTINCT delivery_date d FROM orders WHERE test_mode = 0 AND delivery_date < ? AND status IN ('betaald','verzonden') ORDER BY d DESC LIMIT 6").all(T.today()).map((x) => x.d);
   // Ook leverdagen met bestellingen die (nog) niet in de leverkalender staan, bijv. tijdens pre-launch.
-  const withOrders = db.prepare("SELECT DISTINCT delivery_date d FROM orders WHERE delivery_date >= ? AND status IN ('betaald','verzonden') ORDER BY d LIMIT 12").all(T.today()).map((x) => x.d);
+  const withOrders = db.prepare("SELECT DISTINCT delivery_date d FROM orders WHERE test_mode = 0 AND delivery_date >= ? AND status IN ('betaald','verzonden') ORDER BY d LIMIT 12").all(T.today()).map((x) => x.d);
   const todayHas = withOrders.includes(T.today());
   const firstCandidate = [withOrders[0], upcoming[0] && upcoming[0].date].filter(Boolean).sort()[0];
   const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : (todayHas || (delivery.isDeliveryDay(T.today()) && !withOrders.length) ? T.today() : firstCandidate);

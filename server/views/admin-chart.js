@@ -31,7 +31,7 @@ function chartPanel(query, keep) {
     back = String(Number(yr) - 1); fwd = Number(yr) < Number(today.slice(0, 4)) ? String(Number(yr) + 1) : null;
     label = yr;
   } else if (mode === 'alles') {
-    const first = (db.prepare("SELECT MIN(date(paid_at)) d FROM orders WHERE status IN ('betaald','verzonden')").get().d || today).slice(0, 7);
+    const first = (db.prepare("SELECT MIN(date(paid_at)) d FROM orders WHERE test_mode = 0 AND status IN ('betaald','verzonden')").get().d || today).slice(0, 7);
     let ym = thisYm; for (let i = 0; i < 11; i++) ym = T.addDays(ym + '-01', -1).slice(0, 7); // minstens 12 maanden
     from = (first < ym ? first : ym) + '-01'; to = today;
     label = `Sinds ${monthName(first).toLowerCase()}`;
@@ -43,8 +43,8 @@ function chartPanel(query, keep) {
   }
   // Staven: per dag, of per maand bij Jaar en Alles.
   const keyExpr = perMonth ? "strftime('%Y-%m', paid_at)" : 'date(paid_at)';
-  const rev = Object.fromEntries(db.prepare(`SELECT ${keyExpr} d, COALESCE(SUM(ROUND((total_cents - COALESCE(shipping_cents,0)) / 1.09)),0) v, COUNT(*) n, SUM(is_first_order) nc FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ? GROUP BY d`).all(from, to).map((r) => [r.d, r]));
-  const bot = Object.fromEntries(db.prepare(`SELECT ${keyExpr.replace('paid_at', 'o.paid_at')} d, SUM(CASE WHEN oi.kind='fles' THEN oi.qty ELSE 0 END) b FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.status IN ('betaald','verzonden') AND date(o.paid_at) BETWEEN ? AND ? GROUP BY d`).all(from, to).map((r) => [r.d, r.b]));
+  const rev = Object.fromEntries(db.prepare(`SELECT ${keyExpr} d, COALESCE(SUM(ROUND((total_cents - COALESCE(shipping_cents,0)) / 1.09)),0) v, COUNT(*) n, SUM(is_first_order) nc FROM orders WHERE test_mode = 0 AND status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ? GROUP BY d`).all(from, to).map((r) => [r.d, r]));
+  const bot = Object.fromEntries(db.prepare(`SELECT ${keyExpr.replace('paid_at', 'o.paid_at')} d, SUM(CASE WHEN oi.kind='fles' THEN oi.qty ELSE 0 END) b FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.test_mode = 0 AND o.status IN ('betaald','verzonden') AND date(o.paid_at) BETWEEN ? AND ? GROUP BY d`).all(from, to).map((r) => [r.d, r.b]));
   const days = [];
   if (perMonth) { const endYm = mode === 'jaar' ? to.slice(0, 7) : thisYm; for (let m = from.slice(0, 7); m <= endYm; m = firstOfNext(m)) days.push(m); }
   else for (let d = from; d <= to; d = T.addDays(d, 1)) days.push(d);

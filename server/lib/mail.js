@@ -54,8 +54,8 @@ function trustpilotFor(kind, orderId) {
   if (!orderId || !settings.get('trustpilot_on') || kind !== settings.get('trustpilot_moment')) return null;
   const bcc = String(settings.get('trustpilot_bcc') || '').trim();
   if (!/^[^\s@]+@invite\.trustpilot\.com$/i.test(bcc)) return null;
-  const o = db.prepare('SELECT number, email, first_name, last_name FROM orders WHERE id = ?').get(orderId);
-  if (!o || !o.email) return null;
+  const o = db.prepare('SELECT number, email, first_name, last_name, test_mode FROM orders WHERE id = ?').get(orderId);
+  if (!o || !o.email || o.test_mode) return null;
   const data = JSON.stringify({ recipientName: [o.first_name, o.last_name].filter(Boolean).join(' '), recipientEmail: o.email, referenceId: String(o.number) }).replace(/</g, '\\u003c');
   return { bcc, snippet: `<script type="application/json+trustpilot">${data}</script>` };
 }

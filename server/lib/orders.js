@@ -44,6 +44,7 @@ function create({ customer, data, quote, deliveryDate, type = 'los', subscriptio
       customer && customer.password_hash ? 0 : 1);
     const ins = db.prepare('INSERT INTO order_items (order_id, product_id, name, kind, qty, unit_cents, list_unit_cents, vat_rate, free_reason) VALUES (?,?,?,?,?,?,?,?,?)');
     for (const l of quote.lines) ins.run(r.lastInsertRowid, l.product_id, l.name, l.kind, l.qty, l.unit_cents, l.list_unit_cents, l.vat_rate, l.free_reason);
+    if (require('./testmode').on()) db.prepare("UPDATE orders SET test_mode = 1, source = 'test', notes = 'TESTBESTELLING (testmodus beheerder), niet leveren' WHERE id = ?").run(r.lastInsertRowid);
     return r.lastInsertRowid;
   });
   return get(tx());
@@ -53,7 +54,9 @@ const get = (id) => db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
 const items = (id) => db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(id);
 
 function createInvoice(order, type = 'factuur', total = order.total_cents, vat = order.vat_cents) {
-  const number = nextNumber(type === 'factuur' ? 'F' : 'C', 'invoices', 'number');
+  // Testbestellingen krijgen een eigen reeks (T/TC), zodat de echte factuurnummers zonder gaten doorlopen.
+  const pre = (type === 'factuur' ? 'F' : 'C');
+  const number = nextNumber(order.test_mode ? 'T' + (pre === 'F' ? '' : 'C') : pre, 'invoices', 'number');
   db.prepare('INSERT INTO invoices (number, order_id, type, total_cents, vat_cents) VALUES (?,?,?,?,?)').run(number, order.id, type, total, vat);
   return number;
 }

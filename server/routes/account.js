@@ -20,7 +20,7 @@ const shopHelpers = () => require('./shop').helpers;
 const r = express.Router();
 const validEmail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 const safeNext = (n) => (typeof n === 'string' && /^\/[a-z0-9/-]*$/i.test(n) ? n : '/account');
-function login(req, customerId) { const keep = { cart: req.session.cart, pendingSub: req.session.pendingSub, touches: req.session.touches }; req.regenerate(); req.session = { ...keep, csrf: crypto.randomBytes(16).toString('hex'), customerId }; }
+function login(req, customerId) { const keep = { cart: req.session.cart, pendingSub: req.session.pendingSub, touches: req.session.touches, adminId: req.session.adminId }; req.regenerate(); req.session = { ...keep, csrf: crypto.randomBytes(16).toString('hex'), customerId }; }
 const needLogin = (req, res, next) => (req.customer ? next() : res.redirect('/account'));
 const needOrdering = (req, res, next) => (delivery.orderingOpen() ? next() : res.redirect(303, '/#wachtlijst'));
 

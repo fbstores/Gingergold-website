@@ -6,8 +6,9 @@ const stripe = key ? require('stripe')(key) : null;
 // Nagebootst betalen mag alleen buiten productie, of als DEMO_PAYMENTS=1 expliciet in .env staat.
 // Zonder sleutel en zonder die instelling staat betalen 'uit': dan kan niemand bestellen.
 const demoAllowed = process.env.DEMO_PAYMENTS === '1' || (process.env.NODE_ENV !== 'production' && process.env.DEMO_PAYMENTS !== '0');
-const mode = key ? (key.startsWith('sk_live') ? 'live' : 'test') : demoAllowed ? 'demo' : 'uit';
-const available = mode !== 'uit';
+// Testmodus (ingelogde beheerder) geeft ook zonder sleutel een nagebootste betaling.
+const testmode = require('./testmode');
+const modeNow = () => (key ? (key.startsWith('sk_live') ? 'live' : 'test') : demoAllowed || testmode.on() ? 'demo' : 'uit');
 
 function baseUrl(req) {
   return process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
@@ -15,7 +16,7 @@ function baseUrl(req) {
 
 // Losse bestelling of eerste abonnementslevering afrekenen.
 async function checkout(req, order, lines, { saveForLater = false, customer = null } = {}) {
-  if (!available) throw new Error('Betalen staat uit (geen betaalprovider gekoppeld).');
+  if (modeNow() === 'uit') throw new Error('Betalen staat uit (geen betaalprovider gekoppeld).');
   const token = crypto.randomBytes(16).toString('hex');
   if (!stripe) return { url: `/betalen/demo/${order.id}?t=${token}`, token };
   const items = lines.filter((l) => l.unit_cents > 0).map((l) => ({
@@ -55,7 +56,8 @@ async function sessionDetails(sessionId) {
 
 // Abonnementslevering automatisch afschrijven.
 async function chargeSaved({ customerId, paymentMethod, amount, orderId, description }) {
-  if (!available) throw new Error('Betalen staat uit (geen betaalprovider gekoppeld).');
+  if (!stripe && String(paymentMethod || '').startsWith('demo')) return { status: 'succeeded', id: 'demo_' + orderId };
+  if (modeNow() === 'uit') throw new Error('Betalen staat uit (geen betaalprovider gekoppeld).');
   if (!stripe) return { status: 'succeeded', id: 'demo_' + orderId };
   const pi = await stripe.paymentIntents.create({
     amount, currency: 'eur', customer: customerId, payment_method: paymentMethod, off_session: true, confirm: true,
@@ -73,4 +75,5 @@ function webhookEvent(rawBody, signature) {
   return stripe.webhooks.constructEvent(rawBody, signature, process.env.STRIPE_WEBHOOK_SECRET);
 }
 
-module.exports = { stripe, mode, available, checkout, sessionDetails, chargeSaved, refund, webhookEvent };
+module.exports = { stripe, checkout, sessionDetails, chargeSaved, refund, webhookEvent,
+  get mode() { return modeNow(); }, get available() { return modeNow() !== 'uit'; } };
