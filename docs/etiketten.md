@@ -17,7 +17,7 @@
   - Voedingswaardetabel per 100 ml en per 30 ml – **eigen berekende waarden** (zie hieronder).
   - Gekoeld bewaren · Goed schudden
   - Ten minste houdbaar tot: [datum] (voorbeeld 21-01-2027)
-  - Lot: [nummer] (voorbeeld GG-270107)
+  - Lot: [nummer] (voorbeeld L270107 = JJMMDD van de persdatum)
   - Ginger Gold, 3742 AP 18, Baarn
   - Bestel op **gingergold.nl**
 - Tekst en tabel zijn iets verkleind zodat alles op het etiket past.

@@ -41,7 +41,7 @@
 - [x] **Achteretiketten** voor fles en shot gemaakt (Niimbot), met eigen berekende voedingswaarden (zie `etiketten.md`).
 - [ ] **Verplichte etiketgegevens laten checken** bij de NVWA (adres met alleen postcode + huisnummer, voedingstabel op 30 ml).
 - [ ] **Etiketten bestellen** voor 30 ml en 300 ml voorkant (bedrijf van de bordjes, ca. 4 cent per stuk).
-- [ ] **Batchnummer vastleggen:** formaat (bijv. `GG-260107` = persdatum). Houdbaarheidsdatum = persdatum + het aantal dagen dat door de houdbaarheidstest is onderbouwd. In de admin instelbaar.
+- [ ] **Batchnummer vastleggen:** formaat (bijv. `L260107` = L + JJMMDD van de persdatum). Houdbaarheidsdatum = persdatum + het aantal dagen dat door de houdbaarheidstest is onderbouwd. In de admin instelbaar.
 - [ ] **Inkoopbonnen bewaren** van gember en citroen (Hoeve Raafstein), met aankoopdatum bij de batch. Elke nieuwe partij gember even proeven (land van herkomst kan wisselen).
 - [ ] **Skal bellen:** kan de bio-certificering al op de huidige locatie starten?
 

@@ -241,7 +241,7 @@ r.get('/pakdag', need('pakdag'), (req, res) => {
   const gGinger = settings.get('ginger_g_per_bottle'), gLemon = settings.get('lemon_g_per_bottle');
   const batch = db.prepare('SELECT * FROM batches WHERE press_date = ?').get(date);
   const edit = can(req.admin, 'pakdag', 'aanpassen');
-  const code = 'GG-' + date.slice(2).replace(/-/g, '');
+  const code = 'L' + date.slice(2).replace(/-/g, ''); // Frank (9 dec): L + JJMMDD (persdatum), bv. L261209
   res.send(adminPage(req, { title: `Pakdag ${T.num(date)}`, body: html`
   <form class="filters no-print"><select name="date" onchange="this.form.submit()">${[...new Set([date, ...withOrders, ...upcoming.map((u) => u.date), ...recent])].sort().map((d) => html`<option value="${d}" ${d === date ? raw('selected') : ''}>${T.num(d)}</option>`)}</select>
     <a class="btn small ghost" href="/admin/pakdag/print?date=${date}" target="_blank">Paklijsten printen</a></form>

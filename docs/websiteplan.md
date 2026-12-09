@@ -320,7 +320,7 @@ Frank wil in de admin **alles kunnen inzien en alles kunnen aanpassen**, zonder 
 - Let op: dit is voor service, niet voor reclame. Reclame/nieuws alleen via de nieuwsbrief in Mailchimp naar mensen met toestemming.
 
 **Batches (traceerbaarheid)**
-- Per persdag een **batch** aanmaken: batchnummer (bijv. `GG-260107` = persdatum), persdatum, houdbaarheidsdatum (persdatum + 31 dagen, aanpasbaar), aantallen flessen en shots, optioneel notities (bijv. herkomst/leverancier van de gember en citroenen, partijnummer van de inkoop).
+- Per persdag een **batch** aanmaken: batchnummer (bijv. `L260107` = L + JJMMDD van de persdatum), persdatum, houdbaarheidsdatum (persdatum + 31 dagen, aanpasbaar), aantallen flessen en shots, optioneel notities (bijv. herkomst/leverancier van de gember en citroenen, partijnummer van de inkoop).
 - Elke bestelling die op een leverdag wordt verstuurd, wordt automatisch aan de batch van die dag gekoppeld (handmatig aan te passen als er uit twee batches wordt geleverd).
 - Batchnummer en houdbaarheidsdatum op de paklijst, zodat Frank ze met de inkjet-handprinter op de flessen kan zetten.
 - Per batch zien: welke klanten, welke bestellingen, hoeveel flessen en shots.
