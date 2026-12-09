@@ -124,12 +124,14 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
   const mayEdit = can(req.admin, 'inbox', 'aanpassen');
   const bezig = t.draft_status === 'bezig';
   const nodig = /\[VUL IN/i.test(t.draft || '') || !!(m && m.needs_frank);
-  const zegForm = ai.ready() ? html`<form method="post" action="/admin/inbox/${t.id}/voorstel" class="form ib-again ${/\[VUL IN/i.test(t.draft || '') || (m && m.needs_frank) ? 'nodig' : ''}">${csrf(req)}
-      <label class="f">Zeg het tegen Claude
-        <textarea name="instruction" rows="2" placeholder="Bijv.: nee, cadeauverpakking doen we niet. Of: korter. Of: zeg dat het donderdag wordt."></textarea></label>
-      <button type="button" class="btn small ghost" data-mic hidden>🎤 Inspreken</button>
-      <label class="check"><input type="checkbox" name="onthoud" value="1" checked> <span>Onthoud dit, zodat Claude het de volgende keer zelf weet</span></label>
-      <button class="btn small">Herschrijf het antwoord</button></form>` : '';
+  const zegForm = ai.ready() ? html`<form method="post" action="/admin/inbox/${t.id}/voorstel" class="ib-zeg ${nodig ? 'nodig' : ''}">${csrf(req)}
+      <label class="ib-zeg-kop" for="zeg-${t.id}">Zeg het tegen Claude</label>
+      <textarea id="zeg-${t.id}" name="instruction" rows="6" placeholder="Bijv.: nee, cadeauverpakking doen we niet. Of: korter. Of: zeg dat het donderdag wordt."></textarea>
+      <div class="ib-zeg-acties">
+        <button type="button" class="btn small ghost" data-mic hidden>🎤 Inspreken</button>
+        <label class="ib-zeg-onthoud" title="Claude onthoudt dit en weet het de volgende keer zelf"><input type="checkbox" name="onthoud" value="1" checked> Onthouden</label>
+        <button class="btn small">Herschrijf het antwoord</button>
+      </div></form>` : '';
   const text = t.draft || (t.draft_status === 'mislukt' || !ai.ready() ? 'Hoi' + (t.name ? ' ' + t.name.split(' ')[0] : '') + ',\n\n\n\n' + settings.get('inbox_signature') : '');
   res.send(adminPage(req, { title: t.subject, body: html`
   ${bezig ? raw('<meta http-equiv="refresh" content="4">') : ''}
@@ -143,7 +145,7 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
       const [main, quoted] = splitQuoted(x.body_text);
       const att = x.attachments ? JSON.parse(x.attachments) : [];
       return html`<div class="ib-msg ${x.direction}">
-        <div class="small muted">${x.direction === 'in' ? (x.from_name || x.from_email) : x.auto ? 'Automatisch antwoord (Claude)' : 'GingerGold'} · ${T.numDateTime(x.created_at)}${x.status === 'mislukt' ? html` · <span class="badge warn">niet verstuurd</span> ${x.error}` : ''}</div>
+        <div class="small muted"><b class="ib-lbl">${x.direction === 'in' ? 'Bericht:' : 'Antwoord:'}</b> ${x.direction === 'in' ? (x.from_name || x.from_email) : x.auto ? 'automatisch (Claude)' : 'GingerGold'} · ${T.numDateTime(x.created_at)}${x.status === 'mislukt' ? html` · <span class="badge warn">niet verstuurd</span> ${x.error}` : ''}</div>
         <div class="ib-body">${main}</div>
         ${quoted ? html`<details class="small muted"><summary>Eerdere tekst</summary><div class="ib-body">${quoted}</div></details>` : ''}
         ${att.length ? html`<div class="small">${att.map((a) => a.file ? html`<a class="badge" href="/admin/inbox/bijlage/${x.id}/${encodeURIComponent(a.file)}">📎 ${a.name}</a> ` : html`<span class="badge">${a.name} (te groot)</span> `)}</div>` : ''}

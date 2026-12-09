@@ -87,7 +87,9 @@ async function run() {
   lastRun = new Date().toISOString();
   busy = false;
 }
-function start() { setTimeout(run, 3000); setInterval(run, 60000).unref(); }
+function start() {
+  // Na een herstart kan een voorstel op 'bezig' blijven hangen: opnieuw laten maken.
+  try { db.prepare("UPDATE inbox_threads SET draft_status = 'geen' WHERE draft_status = 'bezig'").run(); } catch (e) { console.error(e); } setTimeout(run, 3000); setInterval(run, 60000).unref(); }
 const status = () => ({ lastRun, lastError });
 
 module.exports = { start, run, handle, status, fetchMail, prefill };

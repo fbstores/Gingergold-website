@@ -203,11 +203,9 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .ib-reply textarea { min-height: 260px; font-family: var(--sans); line-height: 1.5; }
 .ib-btns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .ib-btns form { margin: 0; }
-.ib-again { display: flex; gap: 8px; margin-top: 12px; }
-.ib-again input { flex: 1; }
 .ib-push { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .ib-push p { margin: 0; flex: 1 1 220px; }
-@media (max-width: 700px) { .ib-msg { max-width: 100%; } .ib-again { flex-direction: column; } }
+@media (max-width: 700px) { .ib-msg { max-width: 100%; } }
 /* Filterknoppen in de inbox: tekst altijd binnen de knop (Frank 9 dec) */
 .ib-top .seg-tabs { flex: 1 1 auto; flex-wrap: wrap; margin: 0; }
 .ib-top .seg-tabs a { flex: 0 0 auto; min-width: max-content; padding: 8px 14px; }
@@ -229,9 +227,15 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .ib-zoek input { width: 100%; border-radius: 999px; padding: 10px 16px; background: var(--green-2); color: var(--cream); border: 1px solid var(--line); font: inherit; -webkit-appearance: none; appearance: none; }
 .ib-n { font-size: 12px; color: #9d9783; font-weight: 400; flex: 0 0 auto; }
 .ib-re { font-size: 11px; color: var(--gold); white-space: nowrap; flex: 0 0 auto; }
-.ib-again.nodig { border: 1px solid var(--gold); border-radius: var(--radius); padding: 10px 12px; background: rgba(212, 175, 90, .08); }
-.ib-again textarea { width: 100%; }
 .ib-feiten { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .ib-feiten li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
-.ib-again textarea { min-height: 64px; height: 64px; }
-.ib-again.nodig { margin-bottom: 12px; }
+[data-mic].rec { border-color: #e0605a; color: #ff8f88; }
+.ib-lbl { color: var(--gold); font-weight: 700; }
+.ib-zeg { display: block; margin: 12px 0; }
+.ib-zeg.nodig { border: 1px solid var(--gold); border-radius: var(--radius); padding: 12px; background: rgba(212, 175, 90, .08); }
+.ib-zeg-kop { display: block; font-weight: 700; margin-bottom: 6px; }
+.ib-zeg textarea { display: block; width: 100%; box-sizing: border-box; min-height: 150px; font-size: 16px; resize: vertical; }
+.ib-zeg-acties { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+.ib-zeg-acties .btn:last-child { margin-left: auto; }
+.ib-zeg-onthoud { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.ib-zeg-onthoud input { width: 18px; height: 18px; margin: 0; }
