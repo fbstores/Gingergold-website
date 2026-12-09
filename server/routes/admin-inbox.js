@@ -143,7 +143,7 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
       const [main, quoted] = splitQuoted(x.body_text);
       const att = x.attachments ? JSON.parse(x.attachments) : [];
       return html`<div class="ib-msg ${x.direction}">
-        <div class="small muted">${x.direction === 'in' ? (x.from_name || x.from_email) : x.auto ? 'Automatisch antwoord (Claude)' : 'GingerGold'} · ${T.numDateTime(x.created_at)}${x.status === 'mislukt' ? html` · <span class="badge warn">niet verstuurd</span> ${x.error}` : ''}</div>
+        <div class="small muted"><b class="ib-lbl">${x.direction === 'in' ? 'Bericht:' : 'Antwoord:'}</b> ${x.direction === 'in' ? (x.from_name || x.from_email) : x.auto ? 'automatisch (Claude)' : 'GingerGold'} · ${T.numDateTime(x.created_at)}${x.status === 'mislukt' ? html` · <span class="badge warn">niet verstuurd</span> ${x.error}` : ''}</div>
         <div class="ib-body">${main}</div>
         ${quoted ? html`<details class="small muted"><summary>Eerdere tekst</summary><div class="ib-body">${quoted}</div></details>` : ''}
         ${att.length ? html`<div class="small">${att.map((a) => a.file ? html`<a class="badge" href="/admin/inbox/bijlage/${x.id}/${encodeURIComponent(a.file)}">📎 ${a.name}</a> ` : html`<span class="badge">${a.name} (te groot)</span> `)}</div>` : ''}
