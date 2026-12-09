@@ -40,7 +40,7 @@ function subscribePage(req, { values = {}, error } = {}) {
     <div class="products">${ps.map((p) => S.productBlock(p, sel[p.id] || 0, { sub: true }))}</div>
     <h2 style="margin-top:48px">2. Hoe vaak?</h2>
     ${freqChoices(values.frequency || 2)}
-    <p class="small muted" style="margin-top:12px">Bezorging op woensdag. Wijzigen kan tot ${require('../lib/delivery').cutoffRule()} voor elke levering. Je eerste levering betaal je met iDEAL of creditcard; daarna schrijven we elke levering automatisch af.</p>
+    <p class="small muted" style="margin-top:12px">We persen en versturen op woensdag. Wijzigen kan tot ${require('../lib/delivery').cutoffRule()} voor elke levering. Je eerste levering betaal je met iDEAL of creditcard; daarna schrijven we elke levering automatisch af.</p>
     <p class="small muted">Voor een abonnement heb je een account nodig. Heb je er nog geen? Die maak je in de volgende stap aan.</p>
     <div class="sticky-bar">
       <div class="wrap">

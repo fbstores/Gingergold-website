@@ -30,7 +30,7 @@ function run() {
     const oid = db.prepare(`INSERT INTO orders (number, customer_id, type, status, delivery_date, email, first_name, last_name, street, house_number, postcode, city,
       subtotal_cents, list_total_cents, discount_cents, shipping_cents, total_cents, vat_cents, carrier, payment_method, paid_at, is_first_order, guest, notes, source, created_at)
       VALUES ('TEST-0001', ?, 'los', 'betaald', '2026-12-16', ?, 'Proefklant', '(TEST)', 'Teststraat', '1', '3741 AA', 'Baarn',
-      ?, ?, 0, ?, ?, ?, 'Trunkrs', 'Test (niet betaald)', '2026-12-08 13:05:00', 1, 1, 'TESTBESTELLING, niet leveren', 'test', '2026-12-08 13:00:00')`)
+      ?, ?, 0, ?, ?, ?, 'PostNL', 'Test (niet betaald)', '2026-12-08 13:05:00', 1, 1, 'TESTBESTELLING, niet leveren', 'test', '2026-12-08 13:00:00')`)
       .run(c.id, EMAIL, unit, unit, ship, total, Math.round(total - total / 1.09)).lastInsertRowid;
     db.prepare('INSERT INTO order_items (order_id, product_id, name, kind, qty, unit_cents, list_unit_cents) VALUES (?,?,?,?,1,?,?)').run(oid, fles.id, fles.name, 'fles', unit, unit);
     settings.set('proefklant_2026_12_08', true);

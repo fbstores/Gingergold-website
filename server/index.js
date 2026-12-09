@@ -18,3 +18,5 @@ require('./lib/smtp-in').start(); // klantmails ontvangen op onze eigen server (
 try { const st = require('./lib/settings'); for (const k of ['inbox_signature', 'company_line', 'banner_text']) { const v = st.get(k); if (typeof v === 'string' && /Ginger\sGold/.test(v)) st.set(k, v.replace(/Ginger\sGold/g, 'GingerGold')); } } catch (e) { console.error(e); }
 // Frank (9 dec): woensdaglevering bestellen tot dinsdag 23:59 (eenmalig omzetten, daarna aanpasbaar in de leverkalender).
 try { const st = require('./lib/settings'); if (!st.get('cutoff_dinsdag_2359')) { st.set('cutoff_days_before', 1); st.set('cutoff_hour', 24); st.set('cutoff_dinsdag_2359', true); } } catch (e) { console.error(e); }
+// Frank (9 dec): voorlopig PostNL in plaats van Trunkrs, ook voor bestaande (voorbeeld)bestellingen.
+try { const st = require('./lib/settings'); if (!st.get('carrier_postnl_9dec')) { require('./lib/db').prepare("UPDATE orders SET carrier = 'PostNL' WHERE carrier = 'Trunkrs'").run(); st.set('carrier_postnl_9dec', true); } } catch (e) { console.error(e); }

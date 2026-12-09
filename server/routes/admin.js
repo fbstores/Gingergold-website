@@ -269,7 +269,8 @@ r.post('/producten/:id', need('instellingen', 'aanpassen'), (req, res) => {
 
 // ---- Algemene instellingen ----
 const GENERAL = [
-  ['shipping_cents', 'Verzendkosten flessen / grote bestelling (Trunkrs), €', 'euro'],
+  ['shipping_cents', 'Verzendkosten flessen / grote bestelling, €', 'euro'],
+  ['carrier_bottles', 'Vervoerder voor flessen (bijv. PostNL of Trunkrs)', 'text'],
   ['shipping_shots_cents', 'Verzendkosten alleen shots (PostNL brievenbuspakje), €', 'euro'],
   ['shipping_shots_max', 'Maximaal aantal shots in een brievenbuspakje', 'number'],
   ['vat_rate', 'Btw-tarief (%)', 'number'],

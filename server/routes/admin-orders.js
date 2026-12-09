@@ -286,7 +286,7 @@ r.get('/pakdag', need('pakdag'), (req, res) => {
     <td>${o.status === 'verzonden' ? html`<span class="badge ok">verzonden</span> <span class="small">${o.tracking_code || ''}</span>` : edit ? html`<form class="inline" method="post" action="/admin/bestellingen/${o.id}/verzonden">${csrf(req)}<input type="hidden" name="notify" value="1"><input name="tracking" placeholder="track & trace" style="width:130px;padding:6px"> <button class="btn small">Verzonden</button></form>` : 'nog niet'}</td></tr>`)}
   </tbody></table>
   ${edit && os.some((o) => o.status === 'betaald') ? html`<form method="post" action="/admin/pakdag/alles-verzonden" style="margin-top:12px">${csrf(req)}<input type="hidden" name="date" value="${date}"><button class="btn small ghost" data-confirm="Zeker? Iedereen krijgt een mail">Alles op verzonden zetten (zonder track-and-trace)</button></form>` : ''}
-  <p class="small muted" style="margin-top:10px">Verzendlabels in één keer aanmaken via Trunkrs en PostNL komt zodra je zakelijke accounts er zijn.</p></div>` }));
+  <p class="small muted" style="margin-top:10px">Verzendlabels in één keer aanmaken via ${settings.get('carrier_bottles') || 'PostNL'} komt zodra je zakelijke accounts er zijn.</p></div>` }));
 });
 r.post('/pakdag/koppel', need('pakdag', 'aanpassen'), (req, res) => {
   const b = db.prepare('SELECT * FROM batches WHERE press_date = ?').get(req.body.date);
