@@ -164,7 +164,7 @@ p { margin: 0 0 1em; }
 @media (max-width: 560px) { .form .two, .form .three { grid-template-columns: 1fr; } }
 label.f { display: grid; gap: 6px; font-size: .85rem; font-weight: 600; color: var(--cream); }
 label.f span.opt { font-weight: 400; color: var(--muted); }
-input:not([type]), input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=date], select, textarea {
+input:not([type]), input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=date], input[type=url], select, textarea {
   width: 100%; font: inherit; color: var(--cream); background: var(--green-deep); border: 1px solid var(--line); border-radius: 3px; padding: 12px 14px; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1px; border-color: transparent; }
 textarea { min-height: 120px; resize: vertical; }
@@ -233,3 +233,12 @@ body.has-sticky .whatsapp { bottom: 96px; }
 .ref-bar span { display: block; height: 100%; background: linear-gradient(90deg, #b8913a, #f3df9a); border-radius: 4px; }
 .ref-teaser { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; border-color: rgba(212,175,90,.5); }
 .ref-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0; } .ref-counts .card { padding: 14px; } .ref-counts .ref-big { margin: 0; }
+
+/* #GingerGoldChallenge */
+.ch-steps { padding-left: 20px; line-height: 1.7; margin: 0 0 12px; }
+.ch-video { margin: 0; }
+.ch-video video { width: 100%; max-height: 560px; border-radius: 14px; background: #000; border: 1px solid rgba(212,175,55,.35); display: block; }
+.ch-video figcaption { margin-top: 8px; text-align: center; }
+.ch-link { border: 1px solid rgba(212,175,55,.35); border-radius: 14px; padding: 32px; text-align: center; }
+input[type=file] { font: inherit; font-size: .85rem; color: var(--muted); }
+input[type=file]::file-selector-button { font: inherit; font-weight: 600; margin-right: 10px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--gold-lo); background: transparent; color: var(--gold); cursor: pointer; }

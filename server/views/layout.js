@@ -48,7 +48,7 @@ function page(req, { title, description, body, active = '', bare = false }) {
 <meta name="theme-color" content="#0f2a20">
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/PlayfairDisplay.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=5">
+<link rel="stylesheet" href="/css/site.css?v=6">
 <meta property="og:title" content="${fullTitle}">
 <meta property="og:image" content="/img/logo.svg">
 </head>
@@ -82,7 +82,7 @@ ${body}
       </div>
       <div>
         <p class="eyebrow">Winkel</p>
-        <a href="/bestellen">Bestellen</a><a href="/abonnement">Abonnement</a><a href="/breng-een-vriend">Breng een vriend</a><a href="/account">Mijn account</a>
+        <a href="/bestellen">Bestellen</a><a href="/abonnement">Abonnement</a><a href="/breng-een-vriend">Breng een vriend</a><a href="/challenge">#GingerGoldChallenge</a><a href="/account">Mijn account</a>
       </div>
       <div>
         <p class="eyebrow">Ginger Gold</p>

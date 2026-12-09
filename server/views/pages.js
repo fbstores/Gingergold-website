@@ -5,6 +5,8 @@ const settings = require('../lib/settings');
 const delivery = require('../lib/delivery');
 const pricing = require('../lib/pricing');
 const { bottle } = require('./bottle');
+const CH = require('../lib/challenge');
+const { featuredBlock } = require('./challenge');
 
 function nextDeliveryBox() {
   const b = delivery.bannerInfo();
@@ -66,10 +68,11 @@ function home(req) {
       <h2>Je bent gewaarschuwd.</h2>
       <p>Geen water, geen suiker, geen appelsap om het zachter te maken. Alleen vers geperste gember en hele citroenen, schil en al. Dat proef je. Meestal na een halve seconde.</p>
       <p class="muted">Ginger Gold is niet voor iedereen. Het is voor mensen die van écht pittig houden.</p>
+      ${settings.get('challenge_open') ? html`<p><a class="btn ghost" href="/challenge">Durf jij het? Doe mee aan de #GingerGoldChallenge</a></p>` : ''}
     </div>
-    <div class="video-ph" role="img" aria-label="Plek voor het filmpje">
+    ${CH.featured() ? featuredBlock(CH.featured()) : html`<div class="video-ph" role="img" aria-label="Plek voor het filmpje">
       <div><span class="placeholder-note">Plek voor filmpje</span><br>Hier komt het filmpje van mensen<br>die schrikken van de eerste slok.</div>
-    </div>
+    </div>`}
   </div>
 </section>
 

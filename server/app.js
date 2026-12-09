@@ -60,6 +60,7 @@ app.use((req, res, next) => {
 });
 
 app.use(session.csrfCheck);
+app.use(require('./routes/challenge'));
 app.use(require('./routes/shop'));
 app.use(require('./routes/account'));
 app.use('/admin', require('./routes/admin'));

@@ -3,7 +3,9 @@ try { process.loadEnvFile(require('path').join(__dirname, '..', '.env')); } catc
 const app = require('./app');
 const jobs = require('./lib/jobs');
 const port = Number(process.env.PORT || 3000);
-app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Ginger Gold draait op http://localhost:${port}`));
+const server = app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Ginger Gold draait op http://localhost:${port}`));
+// Ruim de tijd voor het uploaden van een filmpje (challenge) via een trage verbinding.
+server.requestTimeout = 15 * 60000;
 require('./lib/proefklant').run();
 require('./lib/orders').shortenOrderNumbers();
 // Frank (9 dec): geen abonnementen langer dan elke 4 weken.

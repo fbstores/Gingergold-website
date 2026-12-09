@@ -47,6 +47,12 @@ const DEFAULTS = {
   ip_retention_months: 6,
   manual_link_window_days: 14,
   flag_burst_threshold: 20,
+  // #GingerGoldChallenge (Frank 9 dec: 3 winnaars per maand, aanpasbaar)
+  challenge_open: true,
+  challenge_winners_per_month: 3,
+  challenge_max_mb: 100,
+  challenge_max_total_gb: 10,
+  challenge_keep_months: 3,
 };
 
 const cache = new Map();

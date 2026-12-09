@@ -15,6 +15,7 @@ const SECTIONS = [
   ['rapportages', 'Omzet en rapportages', ['zien']],
   ['facturen', 'Facturen en kwartaal-export', ['zien']],
   ['referral', 'Referral en uitbetalingen', ['zien', 'aanpassen']],
+  ['challenge', 'Challenge: filmpjes en winnaars', ['zien', 'aanpassen']],
   ['bureaus', 'Marketingbureaus', ['zien', 'aanpassen']],
   ['lijsten', 'Wachtlijst, proefreacties en contactberichten', ['zien']],
   ['instellingen', 'Instellingen (prijzen, leverkalender, capaciteit, koppelingen)', ['aanpassen']],

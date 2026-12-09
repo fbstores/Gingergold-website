@@ -165,6 +165,15 @@ CREATE TABLE IF NOT EXISTS payouts (
   requested_at TEXT DEFAULT CURRENT_TIMESTAMP, paid_at TEXT, reject_reason TEXT
 );
 CREATE TABLE IF NOT EXISTS order_ip_log (order_id INTEGER, customer_id INTEGER, ip_address TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+-- #GingerGoldChallenge: inzendingen (filmpje als bestand of als link). Frank kiest elke maand de winnaars.
+CREATE TABLE IF NOT EXISTS challenge_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, month TEXT NOT NULL,
+  name TEXT NOT NULL, email TEXT NOT NULL, handle TEXT, message TEXT, link TEXT,
+  file TEXT, file_size INTEGER, mime TEXT, ip_address TEXT,
+  status TEXT NOT NULL DEFAULT 'nieuw', featured INTEGER DEFAULT 0, decided_at TEXT,
+  winner_mail_at TEXT, prize_sent_at TEXT, note TEXT, file_deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS challenge_month ON challenge_entries (month, status);
 `);
 // Nieuwe kolommen op bestaande tabellen (veilig om vaker te draaien).
 for (const [table, col, def] of [

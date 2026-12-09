@@ -50,7 +50,9 @@ function middleware(req, res, next) {
 
 function csrfCheck(req, res, next) {
   if (req.method !== 'POST') return next();
-  const token = (req.body && req.body._csrf) || req.headers['x-csrf-token'];
+  // Bij een upload (multipart) wordt de body pas later gelezen: dan staat de sleutel in het adres.
+  const multipart = /^multipart\/form-data/i.test(req.headers['content-type'] || '');
+  const token = (req.body && req.body._csrf) || req.headers['x-csrf-token'] || (multipart ? req.query._csrf : null);
   if (token && token === req.session.csrf) return next();
   res.status(403).send('Deze pagina was verlopen. Ga terug, ververs de pagina en probeer het opnieuw.');
 }
