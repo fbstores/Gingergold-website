@@ -104,3 +104,22 @@ test('bijlagen worden bewaard', () => {
   const a = JSON.parse(db.prepare('SELECT attachments FROM inbox_messages WHERE id = ?').get(r.messageId).attachments)[0];
   assert.ok(fs.existsSync(inbox.attachmentPath(r.messageId, a.file)));
 });
+
+test('eigen mailserver: neemt mail voor gingergold.nl aan, weigert doorsturen naar anderen', async () => {
+  const smtpIn = require('../server/lib/smtp-in');
+  const srv = smtpIn.start(0);
+  await new Promise((r) => (srv.server.listening ? r() : srv.server.once('listening', r)));
+  const port = srv.server.address().port;
+  const nodemailer = require('nodemailer');
+  const t = nodemailer.createTransport({ host: '127.0.0.1', port, secure: false, ignoreTLS: true });
+  await t.sendMail({ from: 'Trustpilot <noreply@trustpilot.com>', to: 'info@gingergold.nl', subject: 'Bevestig je domein', text: 'Code 123456' });
+  await new Promise((r) => setTimeout(r, 100));
+  const th = db.prepare("SELECT * FROM inbox_threads WHERE subject = 'Bevestig je domein'").get();
+  assert.ok(th, 'mail staat in de inbox');
+  assert.strictEqual(th.kind, 'automatisch'); // noreply-afzender: onder Overig, maar wel zichtbaar
+  await assert.rejects(t.sendMail({ from: 'x@spam.com', to: 'iemand@gmail.com', subject: 'relay', text: 'x' }), /Relay|550/);
+  await t.sendMail({ from: 'nep@gingergold.nl', to: 'info@gingergold.nl', subject: 'nep', text: 'x' });
+  await new Promise((r) => setTimeout(r, 100));
+  assert.strictEqual(db.prepare("SELECT kind FROM inbox_threads WHERE subject = 'nep'").get().kind, 'spam');
+  await smtpIn.stop();
+});

@@ -51,13 +51,17 @@ function config() {
   const address = secret('INBOX_EMAIL', 'inbox_email') || 'info@gingergold.nl';
   return {
     address,
-    password: secret('INBOX_PASSWORD', 'inbox_password'),
+    password: secret('INBOX_PASSWORD', 'inbox_password'), // alleen bij een TransIP-mailbox (IMAP); standaard niet nodig
     imapHost: process.env.INBOX_IMAP_HOST || 'imap.transip.email',
+    // Versturen via de gratis Mailservice van de TransIP-VPS (Frank 9 dec), anders via de mailbox.
+    relayUser: secret('MAILSERVICE_USER', 'mailservice_user'),
+    relayPassword: secret('MAILSERVICE_PASSWORD', 'mailservice_password'),
+    relayHost: process.env.MAILSERVICE_HOST || 'vps.transip.email',
     smtpHost: process.env.INBOX_SMTP_HOST || 'smtp.transip.email',
     anthropicKey: secret('ANTHROPIC_API_KEY', 'anthropic_api_key'),
   };
 }
-const mailReady = () => Boolean(config().password);
+const sendReady = () => { const c = config(); return Boolean((c.relayUser && c.relayPassword) || c.password); };
 
 const normSubject = (s) => String(s || '').replace(/^\s*((re|aw|antw|fw|fwd|wg|doorst)\s*(\[\d+\])?\s*:\s*)+/i, '').trim().toLowerCase();
 
@@ -135,9 +139,10 @@ let transportOverride = null;
 function transport() {
   if (transportOverride) return transportOverride;
   const c = config();
-  if (!c.password) return null;
   const nodemailer = require('nodemailer');
-  return nodemailer.createTransport({ host: c.smtpHost, port: 465, secure: true, auth: { user: c.address, pass: c.password } });
+  if (c.relayUser && c.relayPassword) return nodemailer.createTransport({ host: c.relayHost, port: 587, secure: false, requireTLS: true, auth: { user: c.relayUser, pass: c.relayPassword } });
+  if (c.password) return nodemailer.createTransport({ host: c.smtpHost, port: 465, secure: true, auth: { user: c.address, pass: c.password } });
+  return null;
 }
 function setTransport(t) { transportOverride = t; }
 
@@ -164,7 +169,7 @@ async function reply(threadId, text, { adminUserId = null, auto = false, knowled
   const id = Number(ins.lastInsertRowid);
   const tr = transport();
   try {
-    if (!tr) throw new Error('De mailbox is nog niet gekoppeld (wachtwoord ontbreekt).');
+    if (!tr) throw new Error('Versturen is nog niet gekoppeld (Mailservice-gegevens ontbreken).');
     await tr.sendMail({
       from: { name: 'Ginger Gold', address: c.address }, to: t.email, subject, text: body + (t.source === 'mail' ? quote(last) : ''),
       messageId, inReplyTo: last && last.message_id ? last.message_id : undefined, references: allRefs.length ? allRefs : undefined,
@@ -231,4 +236,4 @@ function counts() {
     FROM inbox_threads`).get();
 }
 
-module.exports = { config, mailReady, storeIncoming, fromContactForm, reply, remember, knowledge, autoDecision, similarity, core, classify, counts, setTransport, transport, attachmentPath, normSubject, ATTACH_DIR };
+module.exports = { config, sendReady, storeIncoming, fromContactForm, reply, remember, knowledge, autoDecision, similarity, core, classify, counts, setTransport, transport, attachmentPath, normSubject, ATTACH_DIR };
