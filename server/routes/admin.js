@@ -34,7 +34,7 @@ r.post('/eerste-beheerder', (req, res) => {
   res.redirect('/admin/inloggen');
 });
 
-r.get('/inloggen', (req, res) => res.send(adminPage(req, { title: 'Inloggen', body: html`<form class="form panel" method="post" action="/admin/inloggen" style="max-width:420px">${csrf(req)}
+r.get('/inloggen', (req, res) => res.send(adminPage(req, { title: 'Inloggen', body: html`<form class="form panel" method="post" action="/admin/inloggen">${csrf(req)}
   ${req.query.fout ? html`<div class="alert error">E-mailadres of wachtwoord klopt niet.</div>` : ''}
   <label class="f">E-mailadres<input type="email" name="email" required autocomplete="username"></label>
   <label class="f">Wachtwoord<input type="password" name="password" required autocomplete="current-password"></label>

@@ -44,3 +44,14 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 @media print { .a-side, .no-print, .testbar { display: none !important; } body.admin { background: #fff; color: #000; } .a-shell { display: block; } .panel { border: 0; background: #fff; color: #000; page-break-after: always; } .table td, .table th { color: #000; border-color: #999; } }
 @media (max-width: 600px) { .kpis { grid-template-columns: 1fr 1fr; } .kpi .v { font-size: 1.4rem; } .a-title { font-size: 1.5rem; } .panel { padding: 14px; } }
 .a-shell > * { min-width: 0; }
+
+/* Inlogpagina beheer: gecentreerde kaart */
+.a-shell.no-side { display: block; }
+.a-main.a-login { max-width: 420px; width: 100%; margin: 9vh auto 40px; padding: 0 18px; }
+.a-login-logo { display: flex; flex-direction: column; align-items: center; gap: 10px; text-decoration: none; margin-bottom: 18px; }
+.a-login-logo svg { width: 64px; height: auto; }
+.a-login-logo span { font-family: 'Playfair Display', serif; font-size: 1.5rem; }
+.a-login .a-title { text-align: center; font-size: 1.3rem; margin-bottom: 18px; }
+.a-login form.panel { width: 100%; padding: 26px; }
+.a-login form input { width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 1rem; }
+.a-login form .btn { width: 100%; margin-top: 6px; }
