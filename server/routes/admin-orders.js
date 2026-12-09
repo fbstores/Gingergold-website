@@ -46,16 +46,16 @@ r.get('/bestellingen', need('bestellingen'), (req, res) => {
   <form class="filters">${P.per !== 'alles' ? html`<input type="hidden" name="periode" value="${P.per}"><input type="hidden" name="dag" value="${P.day}">` : ''}
     <input name="zoek" placeholder="Zoek naam, e-mail, postcode, order- of klantnr" value="${q.zoek || ''}">
     <select name="status"><option value="">Alle statussen</option>${STATUSES.map((s) => html`<option ${q.status === s ? raw('selected') : ''}>${s}</option>`)}</select>
-    <select name="leverdag"><option value="">Alle leverdagen</option>${days.map((d) => html`<option value="${d.d}" ${q.leverdag === d.d ? raw('selected') : ''}>${T.nice(d.d)}</option>`)}</select>
+    <select name="leverdag"><option value="">Alle leverdagen</option>${days.map((d) => html`<option value="${d.d}" ${q.leverdag === d.d ? raw('selected') : ''}>${T.num(d.d)}</option>`)}</select>
     <select name="type"><option value="">Los + abonnement</option><option value="los" ${q.type === 'los' ? raw('selected') : ''}>Los</option><option value="abonnement" ${q.type === 'abonnement' ? raw('selected') : ''}>Abonnement</option></select>
     <input name="bron" placeholder="Bron / campagne" value="${q.bron || ''}">
     <button class="btn small">Zoek</button>
     ${[q.zoek, q.status, q.leverdag, q.type, q.bron].some(Boolean) ? html`<a class="small" href="/admin/bestellingen${P.per !== 'alles' ? `?periode=${P.per}&dag=${P.day}` : ''}">Wissen</a>` : ''}
   </form></details>
-  <div class="panel show-m mlist">${rows.map((o) => html`<a class="mrow" href="/admin/bestellingen/${o.id}"><span class="m-main">${o.first_name} ${o.last_name} <span class="muted">${klantnr(o.customer_id)} · ${o.number}</span><br><span class="small">${itemsText(o.id)} · ${T.nice(o.delivery_date, false)}</span></span><span class="m-amt">${euro(o.total_cents)}<br>${statusBadge(o.status)}</span></a>`)}${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>
+  <div class="panel show-m mlist">${rows.map((o) => html`<a class="mrow" href="/admin/bestellingen/${o.id}"><span class="m-main">${o.first_name} ${o.last_name} <span class="muted">${klantnr(o.customer_id)} · ${o.number}</span><br><span class="small">${itemsText(o.id)} · ${T.num(o.delivery_date)}</span></span><span class="m-amt">${euro(o.total_cents)}<br>${statusBadge(o.status)}</span></a>`)}${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>
   <div class="panel scroll-x hide-m"><table class="table"><thead><tr><th>Nummer</th><th>Klant</th><th>Inhoud</th><th>Leverdag</th><th>Bedrag</th><th>Status</th><th>Bron</th></tr></thead><tbody>
   ${rows.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a>${o.type === 'abonnement' ? html`<br><span class="small muted">abonnement</span>` : ''}</td>
-    <td>${o.first_name} ${o.last_name}<br><span class="small muted">${klantnr(o.customer_id)} · ${o.postcode} ${o.city}</span></td><td class="small">${itemsText(o.id)}</td><td>${T.nice(o.delivery_date)}</td><td>${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td>
+    <td>${o.first_name} ${o.last_name}<br><span class="small muted">${klantnr(o.customer_id)} · ${o.postcode} ${o.city}</span></td><td class="small">${itemsText(o.id)}</td><td>${T.num(o.delivery_date)}</td><td>${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td>
     <td class="small muted">${[o.source, o.campaign_code, o.how_found].filter(Boolean).join(' · ')}</td></tr>`)}
   </tbody></table>${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>` }));
 });
@@ -69,7 +69,7 @@ r.get('/bestellingen/nieuw', need('bestellingen', 'aanpassen'), (req, res) => {
     <div class="two"><label class="f">Voornaam<input name="first_name" required></label><label class="f">Achternaam<input name="last_name" required></label></div>
     <div class="two"><label class="f">Straat<input name="street" required></label><label class="f">Huisnummer<input name="house_number" required></label></div>
     <div class="two"><label class="f">Postcode<input name="postcode" required></label><label class="f">Plaats<input name="city" required></label></div>
-    <div class="two"><label class="f">Telefoon<input name="phone"></label><label class="f">Leverdag<select name="date">${delivery.upcoming(8).map((d) => html`<option value="${d.date}">${T.nice(d.date)} (nog ${d.remaining})</option>`)}</select></label></div>
+    <div class="two"><label class="f">Telefoon<input name="phone"></label><label class="f">Leverdag<select name="date">${delivery.upcoming(8).map((d) => html`<option value="${d.date}">${T.num(d.date)} (nog ${d.remaining})</option>`)}</select></label></div>
     <label class="check"><input type="checkbox" name="paid" value="1"> <span>Al betaald (bijv. contant of Tikkie): direct op betaald zetten</span></label>
     <button class="btn">Bestelling aanmaken</button></form>` }));
 });
@@ -102,14 +102,14 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
   res.send(adminPage(req, { title: `Bestelling ${o.number}`, body: html`
   <div class="cols2">
     <div class="panel"><h2>Overzicht ${statusBadge(o.status)}</h2>
-      <dl class="kv"><dt>Leverdag</dt><dd>${T.nice(o.delivery_date)}</dd><dt>Type</dt><dd>${o.type}${o.subscription_id ? html` · <a href="/admin/abonnementen/${o.subscription_id}">abonnement</a>` : ''}</dd>
+      <dl class="kv"><dt>Leverdag</dt><dd>${T.num(o.delivery_date)}</dd><dt>Type</dt><dd>${o.type}${o.subscription_id ? html` · <a href="/admin/abonnementen/${o.subscription_id}">abonnement</a>` : ''}</dd>
       <dt>Klant</dt><dd>${o.customer_id ? html`<a href="/admin/klanten/${o.customer_id}">${o.first_name} ${o.last_name}</a> <span class="muted">(klantnr ${klantnr(o.customer_id)})</span>` : `${o.first_name} ${o.last_name}`}${o.company ? html`<br>${o.company} ${o.vat_number || ''}` : ''}</dd>
       <dt>E-mail</dt><dd>${contact(req, o.email)}</dd><dt>Telefoon</dt><dd>${contact(req, o.phone || '–')}</dd>
       <dt>Adres</dt><dd>${contact(req, `${o.street} ${o.house_number}`)}<br>${o.postcode} ${o.city}</dd>
-      <dt>Betaling</dt><dd>${o.paid_at ? `${T.niceDateTime(o.paid_at)} · ${o.payment_method || ''}` : 'nog niet betaald'}${o.stripe_payment_intent ? html`<br><span class="small muted">${o.stripe_payment_intent}</span>` : ''}${o.refunded_cents ? html`<br>Terugbetaald: ${euro(o.refunded_cents)}` : ''}</dd>
+      <dt>Betaling</dt><dd>${o.paid_at ? `${T.numDateTime(o.paid_at)} · ${o.payment_method || ''}` : 'nog niet betaald'}${o.stripe_payment_intent ? html`<br><span class="small muted">${o.stripe_payment_intent}</span>` : ''}${o.refunded_cents ? html`<br>Terugbetaald: ${euro(o.refunded_cents)}` : ''}</dd>
       <dt>Batch</dt><dd>${batch ? html`<a href="/admin/batches/${batch.id}">${batch.code}</a>` : '–'}</dd>
-      <dt>Verzending</dt><dd>${o.carrier || ''} ${o.tracking_code ? `· ${o.tracking_code}` : ''} ${o.shipped_at ? `· verzonden ${T.niceDateTime(o.shipped_at)}` : ''}</dd>
-      <dt>Herkomst</dt><dd>${[o.source, o.campaign_code, o.how_found].filter(Boolean).join(' · ') || '–'}${o.is_first_order ? ' · eerste bestelling' : ''}${o.guest ? ' · gast' : ''}</dd>
+      <dt>Verzending</dt><dd>${o.carrier || ''} ${o.tracking_code ? `· ${o.tracking_code}` : ''} ${o.shipped_at ? `· verzonden ${T.numDateTime(o.shipped_at)}` : ''}</dd>
+      <dt>Herkomst</dt><dd>${[o.source, o.campaign_code, o.how_found, o.is_first_order ? 'eerste bestelling' : '', o.guest ? 'gast' : ''].filter(Boolean).join(' · ') || '–'}</dd>
       <dt>Facturen</dt><dd>${invs.map((i) => html`<a href="/admin/facturen/${i.number}" target="_blank">${i.number}</a> `)}</dd></dl>
       ${o.status === 'open' && o.pay_token ? html`<p class="small" style="margin-top:12px">Betaallink voor de klant:<br><input readonly value="${base}/betalen/${o.id}?t=${o.pay_token}" onclick="this.select()"></p>` : ''}
     </div>
@@ -123,7 +123,7 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
   </div>
   ${edit ? html`<div class="cols2">
     <form class="panel form" method="post" action="/admin/bestellingen/${o.id}/leverdag">${csrf(req)}<h2>Leverdag verzetten</h2>
-      <select name="date">${delivery.upcoming(10).map((d) => html`<option value="${d.date}" ${d.date === o.delivery_date ? raw('selected') : ''}>${T.nice(d.date)} (nog ${d.remaining})</option>`)}</select>
+      <select name="date">${delivery.upcoming(10).map((d) => html`<option value="${d.date}" ${d.date === o.delivery_date ? raw('selected') : ''}>${T.num(d.date)} (nog ${d.remaining})</option>`)}</select>
       <label class="check"><input type="checkbox" name="notify" value="1" checked> <span>Klant mailen</span></label><button class="btn small">Verzetten</button></form>
     <form class="panel form" method="post" action="/admin/bestellingen/${o.id}/verzonden">${csrf(req)}<h2>Verzending</h2>
       <label class="f">Track-and-trace-code<input name="tracking" value="${o.tracking_code || ''}"></label>
@@ -143,7 +143,7 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
       <form method="post" action="/admin/bestellingen/${o.id}/bevestiging" style="margin-top:12px">${csrf(req)}<button class="linkbtn">Orderbevestiging opnieuw mailen</button></form>
     </div>
   </div>` : ''}
-  <div class="panel"><h2>Verstuurde e-mails</h2>${mails.length ? mails.map((m) => html`<p class="small">${T.niceDateTime(m.created_at)} · ${m.subject} · <span class="muted">${m.status}</span></p>`) : html`<p class="muted small">Nog geen.</p>`}</div>` }));
+  <div class="panel"><h2>Verstuurde e-mails</h2>${mails.length ? mails.map((m) => html`<p class="small">${T.numDateTime(m.created_at)} · ${m.subject} · <span class="muted">${m.status}</span></p>`) : html`<p class="muted small">Nog geen.</p>`}</div>` }));
 });
 
 const back = (res, o) => res.redirect(`/admin/bestellingen/${o.id}`);
@@ -185,7 +185,7 @@ r.post('/bestellingen/:id/gratis', need('bestellingen', 'aanpassen'), (req, res)
 });
 r.post('/bestellingen/:id/notitie', need('bestellingen', 'aanpassen'), (req, res) => {
   const o = load(req, res); if (!o) return;
-  const note = `${T.niceDateTime(new Date().toISOString())} ${req.admin.name}: ${String(req.body.note || '').slice(0, 2000)}`;
+  const note = `${T.numDateTime(new Date().toISOString())} ${req.admin.name}: ${String(req.body.note || '').slice(0, 2000)}`;
   db.prepare("UPDATE orders SET notes = COALESCE(notes || char(10), '') || ? WHERE id = ?").run(note, o.id);
   back(res, o);
 });
@@ -242,8 +242,8 @@ r.get('/pakdag', need('pakdag'), (req, res) => {
   const batch = db.prepare('SELECT * FROM batches WHERE press_date = ?').get(date);
   const edit = can(req.admin, 'pakdag', 'aanpassen');
   const code = 'GG-' + date.slice(2).replace(/-/g, '');
-  res.send(adminPage(req, { title: `Pakdag ${T.nice(date)}`, body: html`
-  <form class="filters no-print"><select name="date" onchange="this.form.submit()">${[...new Set([date, ...withOrders, ...upcoming.map((u) => u.date), ...recent])].sort().map((d) => html`<option value="${d}" ${d === date ? raw('selected') : ''}>${T.nice(d)}</option>`)}</select>
+  res.send(adminPage(req, { title: `Pakdag ${T.num(date)}`, body: html`
+  <form class="filters no-print"><select name="date" onchange="this.form.submit()">${[...new Set([date, ...withOrders, ...upcoming.map((u) => u.date), ...recent])].sort().map((d) => html`<option value="${d}" ${d === date ? raw('selected') : ''}>${T.num(d)}</option>`)}</select>
     <a class="btn small ghost" href="/admin/pakdag/print?date=${date}" target="_blank">Paklijsten printen</a></form>
   <div class="panel"><h2>Productielijst</h2>
     <div class="kpis"><div class="kpi"><div class="l">Flessen 300 ml</div><div class="v">${bottles}</div></div><div class="kpi"><div class="l">Shots 30 ml</div><div class="v">${shots}</div></div>
@@ -251,7 +251,7 @@ r.get('/pakdag', need('pakdag'), (req, res) => {
     <p class="small muted">Inclusief ${free} gratis exemplaren. ${os.length} bestellingen. ${pendingSubs.length ? html`<b>Let op:</b> ${pendingSubs.length} abonnement(en) worden na de besteltermijn (${delivery.cutoffText(date)}) nog automatisch toegevoegd.` : ''}</p>
   </div>
   <div class="panel"><h2>Batch</h2>
-    ${batch ? html`<p>Batch <a href="/admin/batches/${batch.id}"><b>${batch.code}</b></a> · THT ${T.nice(batch.best_before, false)} · ${db.prepare('SELECT COUNT(*) n FROM orders WHERE batch_id = ?').get(batch.id).n} bestellingen gekoppeld</p>
+    ${batch ? html`<p>Batch <a href="/admin/batches/${batch.id}"><b>${batch.code}</b></a> · THT ${T.num(batch.best_before)} · ${db.prepare('SELECT COUNT(*) n FROM orders WHERE batch_id = ?').get(batch.id).n} bestellingen gekoppeld</p>
       ${edit ? html`<form method="post" action="/admin/pakdag/koppel">${csrf(req)}<input type="hidden" name="date" value="${date}"><button class="btn small">Alle bestellingen van deze dag aan ${batch.code} koppelen</button></form>` : ''}`
     : edit ? html`<form class="form" method="post" action="/admin/batches">${csrf(req)}<input type="hidden" name="press_date" value="${date}"><input type="hidden" name="back" value="/admin/pakdag?date=${date}">
       <div class="two"><label class="f">Batchnummer<input name="code" value="${code}"></label><label class="f">Houdbaar tot<input type="date" name="best_before" value="${T.addDays(date, settings.get('best_before_days'))}"></label></div>
@@ -279,18 +279,18 @@ r.get('/pakdag/print', need('pakdag'), (req, res) => {
   const date = req.query.date;
   const os = dayOrders(date);
   const batch = db.prepare('SELECT * FROM batches WHERE press_date = ?').get(date);
-  res.send(adminPage(req, { title: `Paklijsten ${T.nice(date)}`, body: html`<p class="no-print"><button class="btn small" onclick="window.print()">Printen</button></p>
+  res.send(adminPage(req, { title: `Paklijsten ${T.num(date)}`, body: html`<p class="no-print"><button class="btn small" onclick="window.print()">Printen</button></p>
   ${os.map((o) => html`<div class="panel"><h2>${o.number} · ${o.first_name} ${o.last_name}</h2>
     <p>${o.street} ${o.house_number}<br>${o.postcode} ${o.city}${o.phone ? html`<br>${o.phone}` : ''}</p>
     <table class="table">${orders.items(o.id).map((i) => html`<tr><td style="font-size:1.2rem"><b>${i.qty}×</b></td><td>${i.name}</td></tr>`)}</table>
-    <p class="small">Vervoerder: ${o.carrier} · Batch: <b>${batch ? batch.code : '________'}</b> · THT: <b>${batch ? T.nice(batch.best_before, false) : '________'}</b></p></div>`)}` }));
+    <p class="small">Vervoerder: ${o.carrier} · Batch: <b>${batch ? batch.code : '________'}</b> · THT: <b>${batch ? T.num(batch.best_before) : '________'}</b></p></div>`)}` }));
 });
 
 // ---- Batches ----
 r.get('/batches', need('batches'), (req, res) => {
   const rows = db.prepare('SELECT b.*, (SELECT COUNT(*) FROM orders o WHERE o.batch_id = b.id) n FROM batches b ORDER BY press_date DESC').all();
   res.send(adminPage(req, { title: 'Batches', body: html`<div class="panel scroll-x"><table class="table"><thead><tr><th>Batch</th><th>Persdatum</th><th>Houdbaar tot</th><th>Bestellingen</th><th>Notities</th></tr></thead><tbody>
-    ${rows.map((b) => html`<tr><td><a href="/admin/batches/${b.id}">${b.code}</a></td><td>${T.nice(b.press_date)}</td><td>${T.nice(b.best_before, false)}</td><td>${b.n}</td><td class="wrap small muted">${b.notes || ''}</td></tr>`)}
+    ${rows.map((b) => html`<tr><td><a href="/admin/batches/${b.id}">${b.code}</a></td><td>${T.num(b.press_date)}</td><td>${T.num(b.best_before)}</td><td>${b.n}</td><td class="wrap small muted">${b.notes || ''}</td></tr>`)}
   </tbody></table>${!rows.length ? html`<p class="muted">Nog geen batches. Maak er een aan vanuit de pakdag.</p>` : ''}</div>` }));
 });
 r.post('/batches', need('batches', 'aanpassen'), (req, res) => {
@@ -313,7 +313,7 @@ r.get('/batches/:id', need('batches'), (req, res) => {
   res.send(adminPage(req, { title: `Batch ${b.code}`, body: html`
   <div class="cols2">
     <form class="panel form" method="post" action="/admin/batches/${b.id}">${csrf(req)}<h2>Gegevens</h2>
-      <dl class="kv"><dt>Persdatum</dt><dd>${T.nice(b.press_date)}</dd><dt>Verstuurd</dt><dd>${sum('fles')} flessen, ${sum('shot')} shots, ${os.length} bestellingen</dd></dl>
+      <dl class="kv"><dt>Persdatum</dt><dd>${T.num(b.press_date)}</dd><dt>Verstuurd</dt><dd>${sum('fles')} flessen, ${sum('shot')} shots, ${os.length} bestellingen</dd></dl>
       <div class="two"><label class="f">Houdbaar tot<input type="date" name="best_before" value="${b.best_before}"></label><label class="f">pH<input name="ph" value="${b.ph || ''}"></label></div>
       <div class="two"><label class="f">Geperste flessen<input type="number" name="bottles" value="${b.bottles}"></label><label class="f">Geperste shots<input type="number" name="shots" value="${b.shots}"></label></div>
       <label class="f">Temperatuur koelkast (°C)<input name="temperature" value="${b.temperature || ''}"></label>
@@ -350,7 +350,7 @@ r.get('/facturen', need('facturen'), (req, res) => {
     <div class="row-actions">${[1, 2, 3, 4].map((q) => html`<a class="btn small ghost" href="/admin/facturen/export?jaar=${y}&kwartaal=${q}">Q${q} ${y}</a>`)}</div>
     <p class="small muted" style="margin-top:8px">Eén regel per factuur, met totaalregel en samenvatting per btw-tarief. Opent in Excel.</p></div>
   <div class="panel scroll-x"><h2>Alle facturen</h2><table class="table"><thead><tr><th>Nummer</th><th>Datum</th><th>Bestelling</th><th>Klant</th><th>Bedrag</th><th>Zenvoices</th></tr></thead><tbody>
-  ${rows.map((i) => html`<tr><td><a href="/admin/facturen/${i.number}" target="_blank">${i.number}</a>${i.type === 'creditfactuur' ? html` <span class="badge warn">credit</span>` : ''}</td><td>${T.niceDateTime(i.issued_at)}</td><td>${i.onr}</td><td>${i.company || `${i.first_name} ${i.last_name}`}</td><td>${euro((i.type === 'creditfactuur' ? -1 : 1) * i.total_cents)}</td><td class="small muted">${i.zenvoices_sent_at ? 'verstuurd' : 'nog niet'}</td></tr>`)}
+  ${rows.map((i) => html`<tr><td><a href="/admin/facturen/${i.number}" target="_blank">${i.number}</a>${i.type === 'creditfactuur' ? html` <span class="badge warn">credit</span>` : ''}</td><td>${T.numDateTime(i.issued_at)}</td><td>${i.onr}</td><td>${i.company || `${i.first_name} ${i.last_name}`}</td><td>${euro((i.type === 'creditfactuur' ? -1 : 1) * i.total_cents)}</td><td class="small muted">${i.zenvoices_sent_at ? 'verstuurd' : 'nog niet'}</td></tr>`)}
   </tbody></table><p class="small muted">Automatisch naar Zenvoices sturen (als pdf) wordt aangezet zodra je boekhouder het aanleveradres heeft gegeven.</p></div>` }));
 });
 r.get('/facturen/export', need('facturen'), (req, res) => {
@@ -367,7 +367,7 @@ r.get('/facturen/export', need('facturen'), (req, res) => {
     const ship = x.itype === 'creditfactuur' ? 0 : Math.round(x.shipping_cents / (1 + rate / 100));
     const prod = total - vat - ship;
     tot = { prod: tot.prod + prod, ship: tot.ship + ship, disc: tot.disc + (s > 0 ? x.discount_cents : 0), vat: tot.vat + vat, total: tot.total + total };
-    return [T.nice(x.issued_at.slice(0, 10), false), x.inr, x.onr, x.delivery_date, `${x.first_name} ${x.last_name}`, x.company || '', `${x.street} ${x.house_number}`, x.postcode, x.city, x.country, x.email, x.vat_number || '',
+    return [T.num(x.issued_at.slice(0, 10)), x.inr, x.onr, x.delivery_date, `${x.first_name} ${x.last_name}`, x.company || '', `${x.street} ${x.house_number}`, x.postcode, x.city, x.country, x.email, x.vat_number || '',
       e(prod), e(ship), e(s > 0 ? x.discount_cents : 0), rate === 9 ? e(vat) : '0,00', rate === 21 ? e(vat) : '0,00', e(total), x.payment_method || '', x.stripe_payment_intent || '', x.paid_at ? x.paid_at.slice(0, 10) : '',
       x.itype === 'creditfactuur' ? 'creditfactuur' : x.type === 'abonnement' ? 'abonnement' : 'bestelling'];
   });

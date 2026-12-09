@@ -24,11 +24,11 @@ function period(query, { allowAll = false, def = 'dag' } = {}) {
   if (per === 'dag') {
     from = to = day; prevFrom = prevTo = T.addDays(day, -7);
     back = T.addDays(day, -1); fwd = T.addDays(day, 1);
-    label = day === realToday ? 'Vandaag' : T.nice(day);
+    label = day === realToday ? 'Vandaag' : T.num(day);
   } else if (per === 'week') {
     from = T.addDays(day, -wd); to = T.addDays(from, 6); prevFrom = T.addDays(from, -7); prevTo = T.addDays(to, -7);
     back = T.addDays(from, -7); fwd = T.addDays(from, 7);
-    label = `Week ${T.nice(from, false)} – ${T.nice(to, false)}`;
+    label = `Week ${T.num(from)} – ${T.num(to)}`;
   } else if (per === 'maand') {
     from = day.slice(0, 8) + '01';
     const nm = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 1)).toISOString().slice(0, 10);

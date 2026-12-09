@@ -27,7 +27,7 @@ function chartPanel(query, keep) {
     const end = /^\d{4}-\d{2}-\d{2}$/.test(query.ge || '') && query.ge <= today ? query.ge : today;
     to = end; from = T.addDays(end, -29);
     back = T.addDays(end, -30); fwd = end < today ? (T.addDays(end, 30) > today ? today : T.addDays(end, 30)) : null;
-    label = `${T.nice(from, false)} – ${T.nice(to, false)}`;
+    label = `${T.num(from)} – ${T.num(to)}`;
   }
   const rev = Object.fromEntries(db.prepare(`SELECT date(paid_at) d, COALESCE(SUM(ROUND((total_cents - COALESCE(shipping_cents,0)) / 1.09)),0) v, COUNT(*) n, SUM(is_first_order) nc FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ? GROUP BY d`).all(from, to).map((r) => [r.d, r]));
   const bot = Object.fromEntries(db.prepare(`SELECT date(o.paid_at) d, SUM(CASE WHEN oi.kind='fles' THEN oi.qty ELSE 0 END) b FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.status IN ('betaald','verzonden') AND date(o.paid_at) BETWEEN ? AND ? GROUP BY d`).all(from, to).map((r) => [r.d, r.b]));
@@ -45,7 +45,7 @@ function chartPanel(query, keep) {
   const fmt = (v) => (what === 'omzet' ? (v >= 1000 ? `€${(v / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })}k` : `€${Math.round(v)}`) : String(Math.round(v * 10) / 10));
   const ticks = [0, max / 3, (2 * max) / 3, max];
   const tip = (d) => { const r = rev[d] || { v: 0, n: 0, nc: 0 }; const b = bot[d] || 0;
-    return `${T.nice(d)}\nOmzet ${euro(r.v)}\n${r.n} ${r.n === 1 ? 'bestelling' : 'bestellingen'} · ${b} ${b === 1 ? 'fles' : 'flessen'}\n${r.nc || 0} ${r.nc === 1 ? 'nieuwe klant' : 'nieuwe klanten'}`; };
+    return `${T.num(d)}\nOmzet ${euro(r.v)}\n${r.n} ${r.n === 1 ? 'bestelling' : 'bestellingen'} · ${b} ${b === 1 ? 'fles' : 'flessen'}\n${r.nc || 0} ${r.nc === 1 ? 'nieuwe klant' : 'nieuwe klanten'}`; };
   const bars = days.map((d, i) => {
     const v = vals[i]; const x = i * bw + gap / 2; const w = Math.max(1, bw - gap); const yy = y(v); const h = top + ph - yy;
     const r = Math.min(3, w / 2, h);
@@ -54,7 +54,7 @@ function chartPanel(query, keep) {
   }).join('');
   const grid = ticks.map((t) => `<line x1="0" x2="${pw}" y1="${y(t)}" y2="${y(t)}" class="grid"/><text x="${W - 2}" y="${y(t) + 3.5}" class="ax" text-anchor="end">${fmt(t)}</text>`).join('');
   const xl = days.map((d, i) => (mode === 'maand' ? [7, 14, 21, 28].includes(Number(d.slice(8))) : (days.length - 1 - i) % 7 === 0)
-    ? `<text x="${i * bw + bw / 2}" y="${H - 6}" class="ax" text-anchor="middle">${Number(d.slice(8))}${mode === '30' ? ' ' + T.MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3) : ''}</text>` : '').join('');
+    ? `<text x="${i * bw + bw / 2}" y="${H - 6}" class="ax" text-anchor="middle">${mode === '30' ? d.slice(8) + '-' + d.slice(5, 7) : Number(d.slice(8))}</text>` : '').join('');
   const svg = `<svg viewBox="0 0 ${W} ${H}" data-w="${W}" data-pw="${pw}" data-top="${top}" class="gg-chart" role="img" aria-label="Staafgrafiek ${what} per dag, ${label}">${grid}${bars}${xl}</svg>`;
   const qs = (o) => '/admin?' + new URLSearchParams(Object.entries({ ...keep, g: mode, gw: what, gm: query.gm, ge: query.ge, ...o }).filter(([, v]) => v != null && v !== '')) + '#grafiek';
   const nav = (dir) => (mode === 'maand' ? { gm: dir } : { ge: dir });

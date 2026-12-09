@@ -24,5 +24,17 @@ function niceDateTime(iso) {
   const d = new Date(iso.includes('T') || iso.includes('Z') ? iso : iso.replace(' ', 'T') + 'Z');
   return d.toLocaleString('nl-NL', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
+// Admin (Frank 9 dec): datums alleen in cijfers, dd-mm-jjjj.
+function num(d) {
+  if (!d) return '';
+  const [y, m, dd] = String(d).slice(0, 10).split('-');
+  return `${dd}-${m}-${y}`;
+}
+function numDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso.includes('T') || iso.includes('Z') ? iso : iso.replace(' ', 'T') + 'Z');
+  const p = nowParts(d);
+  return num(p.date) + ' ' + d.toLocaleTimeString('nl-NL', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+}
 const diffDays = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 86400000);
-module.exports = { TZ, nowParts, today, addDays, weekday, DAYS, MONTHS, nice, niceDateTime, diffDays };
+module.exports = { TZ, nowParts, today, addDays, weekday, DAYS, MONTHS, nice, niceDateTime, num, numDateTime, diffDays };

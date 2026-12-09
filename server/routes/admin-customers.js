@@ -31,7 +31,7 @@ r.get('/klanten', need('klanten'), (req, res) => {
   <p class="small muted show-m legend"><span class="abo-dot"></span>= abonnee</p>
   <div class="panel show-m mlist">${rows.map((c) => html`<a class="mrow" href="/admin/klanten/${c.id}"><span class="m-id">${klantnr(c.id)}</span><span class="m-main">${c.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${c.first_name || ''} ${c.last_name || ''}<span class="muted"> · ${c.city || ''}</span></span><span class="m-amt">${c.n}× · ${euro(c.spent)}</span></a>`)}${!rows.length ? html`<p class="muted">Geen klanten gevonden.</p>` : ''}</div>
   <div class="panel scroll-x hide-m"><table class="table"><thead><tr><th>Klantnr</th><th>Naam</th><th>E-mail</th><th>Plaats</th><th>Bestellingen</th><th>Besteed</th><th>Abonnee</th><th>Account</th><th>Bron</th><th>Klant sinds</th></tr></thead><tbody>
-  ${rows.map((c) => html`<tr><td>${klantnr(c.id)}</td><td><a href="/admin/klanten/${c.id}">${c.first_name || ''} ${c.last_name || ''}</a></td><td>${contact(req, c.email)}</td><td>${c.city || ''}</td><td>${c.n}</td><td>${euro(c.spent)}</td><td>${c.subs ? 'Ja' : 'Nee'}</td><td>${c.password_hash ? 'ja' : 'gast'}</td><td class="small muted">${c.source || c.how_found || ''}</td><td>${T.niceDateTime(c.created_at)}</td></tr>`)}
+  ${rows.map((c) => html`<tr><td>${klantnr(c.id)}</td><td><a href="/admin/klanten/${c.id}">${c.first_name || ''} ${c.last_name || ''}</a></td><td>${contact(req, c.email)}</td><td>${c.city || ''}</td><td>${c.n}</td><td>${euro(c.spent)}</td><td>${c.subs ? 'Ja' : 'Nee'}</td><td>${c.password_hash ? 'ja' : 'gast'}</td><td class="small muted">${c.source || c.how_found || ''}</td><td>${T.numDateTime(c.created_at)}</td></tr>`)}
   </tbody></table></div>` }));
 });
 
@@ -62,7 +62,7 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
     <dl class="kv compact">
       <dt>Besteed</dt><dd>${euro(paid.reduce((t, o) => t + o.total_cents - o.refunded_cents, 0))} · ${paid.length} ${paid.length === 1 ? 'bestelling' : 'bestellingen'}</dd>
       <dt>Abonnee</dt><dd>${subs.some((x) => x.status === 'actief') ? 'Ja' : 'Nee'}</dd>
-      <dt>Klant sinds</dt><dd>${T.nice(String(c.created_at).slice(0, 10), false)}</dd>
+      <dt>Klant sinds</dt><dd>${T.num(String(c.created_at).slice(0, 10))}</dd>
       <dt>Account</dt><dd>${c.password_hash ? 'ja' : 'gast'} · nieuwsbrief ${c.newsletter ? 'ja' : 'nee'}${c.free_shot_available ? ' · gratis shot tegoed' : ''}</dd>
       <dt>Herkomst</dt><dd>${c.source || c.how_found || '–'}${c.how_found_other ? ` (${c.how_found_other})` : ''}</dd>
       ${c.notes ? html`<dt>Notities</dt><dd>${c.notes}</dd>` : ''}
@@ -71,11 +71,11 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
   </div>`}
   <div>
     <div>
-      <div class="panel"><h2>Abonnementen</h2>${subs.length ? subs.map((s) => html`<p><a href="/admin/abonnementen/${s.id}">${SUB.freqText(s.frequency_weeks)}</a> ${statusBadge(s.status)} <span class="small muted">${itemsText(SUB.items(s))}${s.next_delivery && s.status === 'actief' ? ` · volgende ${T.nice(s.next_delivery)}` : ''}</span></p>`) : html`<p class="muted">Geen.</p>`}</div>
+      <div class="panel"><h2>Abonnementen</h2>${subs.length ? subs.map((s) => html`<p><a href="/admin/abonnementen/${s.id}">${SUB.freqText(s.frequency_weeks)}</a> ${statusBadge(s.status)} <span class="small muted">${itemsText(SUB.items(s))}${s.next_delivery && s.status === 'actief' ? ` · volgende ${T.num(s.next_delivery)}` : ''}</span></p>`) : html`<p class="muted">Geen.</p>`}</div>
       <div class="panel"><h2>Bestellingen</h2>${os.length ? html`<div class="scroll-x"><table class="table tight"><thead><tr><th>Nummer</th><th>Betaald</th><th>Levering</th><th class="r">Bedrag</th><th>Status</th></tr></thead><tbody>
-        ${os.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a></td><td>${o.paid_at ? T.nice(String(o.paid_at).slice(0, 10), false) : '–'}</td><td>${T.nice(o.delivery_date, false)}</td><td class="r">${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td></tr>`)}
+        ${os.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a></td><td>${o.paid_at ? T.num(String(o.paid_at).slice(0, 10)) : '–'}</td><td>${T.num(o.delivery_date)}</td><td class="r">${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td></tr>`)}
       </tbody></table></div>` : html`<p class="muted">Nog geen.</p>`}</div>
-      <div class="panel"><h2>Verstuurde e-mails</h2>${mails.map((m) => html`<p class="small" style="margin:3px 0">${T.niceDateTime(m.created_at)} · ${m.subject} <span class="muted">(${m.status})</span></p>`)}</div>
+      <div class="panel"><h2>Verstuurde e-mails</h2>${mails.map((m) => html`<p class="small" style="margin:3px 0">${T.numDateTime(m.created_at)} · ${m.subject} <span class="muted">(${m.status})</span></p>`)}</div>
     </div>
   </div>` }));
 });
@@ -95,7 +95,7 @@ r.get('/abonnementen', need('abonnementen'), (req, res) => {
   res.send(adminPage(req, { title: 'Abonnementen', body: html`
   <form class="filters"><select name="status" onchange="this.form.submit()"><option value="">Alle</option>${['actief', 'gepauzeerd', 'opgezegd', 'wacht_op_betaling'].map((s) => html`<option ${st === s ? raw('selected') : ''}>${s}</option>`)}</select></form>
   <div class="panel scroll-x"><table class="table"><thead><tr><th>Klant</th><th>Inhoud</th><th>Frequentie</th><th>Volgende levering</th><th>Per levering</th><th>Status</th></tr></thead><tbody>
-  ${rows.map((s) => html`<tr><td><a href="/admin/abonnementen/${s.id}">${s.first_name} ${s.last_name}</a></td><td class="small">${itemsText(SUB.items(s))}</td><td>${SUB.freqText(s.frequency_weeks)}</td><td>${s.status === 'actief' ? T.nice(s.next_delivery) : s.pause_until ? `pauze tot ${T.nice(s.pause_until)}` : '–'}</td><td>${euro(SUB.quoteFor(s).total_cents)}</td><td>${statusBadge(s.status)}</td></tr>`)}
+  ${rows.map((s) => html`<tr><td><a href="/admin/abonnementen/${s.id}">${s.first_name} ${s.last_name}</a></td><td class="small">${itemsText(SUB.items(s))}</td><td>${SUB.freqText(s.frequency_weeks)}</td><td>${s.status === 'actief' ? T.num(s.next_delivery) : s.pause_until ? `pauze tot ${T.num(s.pause_until)}` : '–'}</td><td>${euro(SUB.quoteFor(s).total_cents)}</td><td>${statusBadge(s.status)}</td></tr>`)}
   </tbody></table></div>` }));
 });
 r.get('/abonnementen/:id', need('abonnementen'), (req, res) => {
@@ -111,14 +111,14 @@ r.get('/abonnementen/:id', need('abonnementen'), (req, res) => {
   <div class="cols2">
     <div class="panel"><h2>Overzicht ${statusBadge(s.status)}</h2><dl class="kv">
       <dt>Klant</dt><dd><a href="/admin/klanten/${c.id}">${c.first_name} ${c.last_name}</a></dd><dt>Inhoud</dt><dd>${itemsText(its)}</dd>
-      <dt>Frequentie</dt><dd>${SUB.freqText(s.frequency_weeks)}</dd><dt>Volgende levering</dt><dd>${s.next_delivery ? T.nice(s.next_delivery) : '–'}${s.next_delivery ? html` <span class="small muted">(wijzigen kan tot ${delivery.cutoffText(s.next_delivery)})</span>` : ''}</dd>
+      <dt>Frequentie</dt><dd>${SUB.freqText(s.frequency_weeks)}</dd><dt>Volgende levering</dt><dd>${s.next_delivery ? T.num(s.next_delivery) : '–'}${s.next_delivery ? html` <span class="small muted">(wijzigen kan tot ${delivery.cutoffText(s.next_delivery)})</span>` : ''}</dd>
       <dt>Per levering</dt><dd>${euro(SUB.quoteFor(s).total_cents)}</dd><dt>Betaalmethode</dt><dd>${s.payment_label || '–'}</dd>
       ${s.cancel_reason || s.cancel_note ? html`<dt>Reden opzeggen</dt><dd>${s.cancel_reason || ''} ${s.cancel_note || ''}</dd>` : ''}</dl></div>
     ${edit ? html`<div class="panel"><h2>Acties</h2>
       ${s.status === 'actief' ? html`<div class="row-actions">
         <form method="post" action="${act('overslaan')}">${csrf(req)}<button class="btn small">Volgende overslaan</button></form>
         <form method="post" action="${act('pauzeren')}" class="row-actions">${csrf(req)}<input type="date" name="until" style="width:auto"><button class="btn small ghost">Pauzeren</button></form></div>
-        <form class="filters" method="post" action="${act('verschuiven')}" style="margin-top:12px">${csrf(req)}<select name="date">${delivery.upcoming(10).map((d) => html`<option value="${d.date}">${T.nice(d.date)} (nog ${d.remaining})</option>`)}</select><button class="btn small">Verschuiven</button></form>` : ''}
+        <form class="filters" method="post" action="${act('verschuiven')}" style="margin-top:12px">${csrf(req)}<select name="date">${delivery.upcoming(10).map((d) => html`<option value="${d.date}">${T.num(d.date)} (nog ${d.remaining})</option>`)}</select><button class="btn small">Verschuiven</button></form>` : ''}
       ${s.status === 'gepauzeerd' ? html`<form method="post" action="${act('hervatten')}">${csrf(req)}<button class="btn small">Hervatten</button></form>` : ''}
       ${s.status !== 'opgezegd' ? html`<form method="post" action="${act('opzeggen')}" style="margin-top:12px">${csrf(req)}<button class="btn small ghost" data-confirm="Zeker? Klik nog eens">Opzeggen namens klant</button></form>` : ''}
       <form class="form" method="post" action="${act('wijzigen')}" style="margin-top:16px">${csrf(req)}<h3>Inhoud en frequentie</h3>
@@ -127,8 +127,8 @@ r.get('/abonnementen/:id', need('abonnementen'), (req, res) => {
     </div>` : ''}
   </div>
   <div class="cols2">
-    <div class="panel"><h2>Leveringen</h2>${os.map((o) => html`<p style="margin:3px 0"><a href="/admin/bestellingen/${o.id}">${o.number}</a> · ${T.nice(o.delivery_date)} · ${euro(o.total_cents)} ${statusBadge(o.status)}</p>`)}</div>
-    <div class="panel"><h2>Geschiedenis</h2>${ev.map((e) => html`<p class="small" style="margin:3px 0">${T.niceDateTime(e.created_at)} · ${e.type}${e.by_admin ? ' (admin)' : ''} <span class="muted">${e.data || ''}</span></p>`)}</div>
+    <div class="panel"><h2>Leveringen</h2>${os.map((o) => html`<p style="margin:3px 0"><a href="/admin/bestellingen/${o.id}">${o.number}</a> · ${T.num(o.delivery_date)} · ${euro(o.total_cents)} ${statusBadge(o.status)}</p>`)}</div>
+    <div class="panel"><h2>Geschiedenis</h2>${ev.map((e) => html`<p class="small" style="margin:3px 0">${T.numDateTime(e.created_at)} · ${e.type}${e.by_admin ? ' (admin)' : ''} <span class="muted">${e.data || ''}</span></p>`)}</div>
   </div>` }));
 });
 const subAct = (name, fn) => r.post(`/abonnementen/:id/${name}`, need('abonnementen', 'aanpassen'), (req, res) => {
@@ -207,11 +207,11 @@ r.get('/lijsten', need('lijsten'), (req, res) => {
   res.send(adminPage(req, { title: 'Wachtlijst en berichten', body: html`
   <div class="panel scroll-x" id="wachtlijst"><h2>Wachtlijst (${wl.length})</h2><p><a href="/admin/lijsten/wachtlijst.csv">Exporteren (Excel/CSV)</a></p>
     <table class="table"><thead><tr><th>Datum</th><th>Naam</th><th>E-mail</th><th>Soort</th><th>Besteld?</th></tr></thead><tbody>
-    ${wl.map((w) => html`<tr><td>${T.niceDateTime(w.created_at)}</td><td>${w.first_name}</td><td>${contact(req, w.email)}</td><td>${w.kind}</td><td>${db.prepare("SELECT 1 FROM orders WHERE email = ? AND status IN ('betaald','verzonden')").get(w.email) ? 'ja' : ''}</td></tr>`)}</tbody></table></div>
-  <div class="panel" id="contact"><h2>Contactberichten</h2>${cm.map((m) => html`<div style="border-bottom:1px solid var(--line);padding:10px 0"><b>${m.name || '(geen naam)'}</b> · ${contact(req, m.email)} · <span class="small muted">${T.niceDateTime(m.created_at)}</span>
+    ${wl.map((w) => html`<tr><td>${T.numDateTime(w.created_at)}</td><td>${w.first_name}</td><td>${contact(req, w.email)}</td><td>${w.kind}</td><td>${db.prepare("SELECT 1 FROM orders WHERE email = ? AND status IN ('betaald','verzonden')").get(w.email) ? 'ja' : ''}</td></tr>`)}</tbody></table></div>
+  <div class="panel" id="contact"><h2>Contactberichten</h2>${cm.map((m) => html`<div style="border-bottom:1px solid var(--line);padding:10px 0"><b>${m.name || '(geen naam)'}</b> · ${contact(req, m.email)} · <span class="small muted">${T.numDateTime(m.created_at)}</span>
     <p style="white-space:pre-wrap;margin:6px 0">${m.message}</p>${m.handled ? html`<span class="badge ok">afgehandeld</span>` : html`<form method="post" action="/admin/lijsten/contact/${m.id}">${csrf(req)}<button class="btn small ghost">Afgehandeld</button></form>`}</div>`)}</div>
   <div class="panel scroll-x" id="proef"><h2>Proefreacties gymtest (${pr.length})</h2><p><a href="/admin/lijsten/proef.csv">Exporteren (Excel/CSV)</a></p>
-    <table class="table"><tbody>${pr.map((p) => { const d = JSON.parse(p.data); return html`<tr><td>${T.niceDateTime(p.created_at)}</td><td class="wrap small">${Object.entries(d).map(([k, v]) => html`<b>${k}</b>: ${v} · `)}</td></tr>`; })}</tbody></table></div>` }));
+    <table class="table"><tbody>${pr.map((p) => { const d = JSON.parse(p.data); return html`<tr><td>${T.numDateTime(p.created_at)}</td><td class="wrap small">${Object.entries(d).map(([k, v]) => html`<b>${k}</b>: ${v} · `)}</td></tr>`; })}</tbody></table></div>` }));
 });
 r.post('/lijsten/contact/:id', need('lijsten'), (req, res) => { db.prepare('UPDATE contact_messages SET handled = 1 WHERE id = ?').run(req.params.id); res.redirect('/admin/lijsten#contact'); });
 r.get('/lijsten/wachtlijst.csv', need('lijsten'), (req, res) => {
@@ -229,7 +229,7 @@ r.get('/emails', need('klanten'), (req, res) => {
   const rows = db.prepare('SELECT * FROM emails ORDER BY id DESC LIMIT 200').all();
   res.send(adminPage(req, { title: 'E-mails', body: html`<p class="small muted">${process.env.MAILCHIMP_TRANSACTIONAL_KEY ? 'Mails gaan via Mailchimp Transactional.' : 'Mailchimp is nog niet gekoppeld: mails worden hier bewaard en verstuurd zodra de koppeling er is.'}</p>
   <div class="panel scroll-x"><table class="table"><thead><tr><th>Wanneer</th><th>Aan</th><th>Onderwerp</th><th>Soort</th><th>Status</th></tr></thead><tbody>
-  ${rows.map((m) => html`<tr><td>${T.niceDateTime(m.created_at)}</td><td>${contact(req, m.to_email)}</td><td><a href="/admin/emails/${m.id}" target="_blank">${m.subject}</a></td><td>${m.kind}</td><td>${m.status}${m.error ? html` <span class="small muted">${m.error}</span>` : ''}</td></tr>`)}
+  ${rows.map((m) => html`<tr><td>${T.numDateTime(m.created_at)}</td><td>${contact(req, m.to_email)}</td><td><a href="/admin/emails/${m.id}" target="_blank">${m.subject}</a></td><td>${m.kind}</td><td>${m.status}${m.error ? html` <span class="small muted">${m.error}</span>` : ''}</td></tr>`)}
   </tbody></table></div>` }));
 });
 r.get('/emails/:id', need('klanten'), (req, res) => {

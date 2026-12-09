@@ -139,12 +139,12 @@ r.get('/', need('dashboard'), (req, res) => {
     <h2>Bestellingen · ${P.label} (${list.length})</h2>
     ${list.length ? html`<div class="olist">${list.map((o) => html`<a class="orow" href="/admin/bestellingen/${o.id}">
       <span class="o-main"><b>${o.first_name} ${o.last_name}</b> <span class="muted small">${klantnr(o.customer_id)} · ${o.number}${o.type === 'abonnement' ? ' · abonnement' : ''}${o.status !== 'betaald' ? ' · ' + o.status : ''}</span><br>
-        <span class="small">${content(o.id)}</span> <span class="small muted">· ${T.niceDateTime(o.paid_at)} · levering ${T.nice(o.delivery_date)}</span></span>
+        <span class="small">${content(o.id)}</span> <span class="small muted">· ${T.numDateTime(o.paid_at)} · levering ${T.num(o.delivery_date)}</span></span>
       <span class="o-amt">${euro(o.total_cents)}</span></a>`)}</div>` : html`<p class="muted">Geen bestellingen in deze periode.</p>`}
   </div>
   ${chartPanel(req.query, { periode: req.query.periode, dag: req.query.dag })}
   <div class="panel small">
-    ${nd ? html`Eerstvolgende leverdag: <a href="/admin/pakdag?date=${nd}"><b>${T.nice(nd)}</b></a> · ${(Math.round(delivery.used(nd) * 10) / 10).toLocaleString('nl-NL')} van ${delivery.capacity(nd)} flessen-equivalent` : html`<span class="muted">Geen leverdag gepland.</span>`}
+    ${nd ? html`Eerstvolgende leverdag: <a href="/admin/pakdag?date=${nd}"><b>${T.num(nd)}</b></a> · ${(Math.round(delivery.used(nd) * 10) / 10).toLocaleString('nl-NL')} van ${delivery.capacity(nd)} flessen-equivalent` : html`<span class="muted">Geen leverdag gepland.</span>`}
     · ${db.prepare("SELECT COUNT(*) n FROM subscriptions WHERE status = 'actief'").get().n} actieve abonnementen
     ${openItems.length ? html`<br>${openItems.map(([l, [n, href]]) => html`<a href="${href}">${l}: <b>${n}</b></a> `)}` : ''}
   </div>` }));
@@ -183,7 +183,7 @@ r.get('/leveren', need('instellingen', 'aanpassen'), (req, res) => {
   <div class="panel"><h2>Komende 12 weken</h2>
     <p class="small muted">Sluit een dag (vakantie, feestdag), geef een dag een eigen maximum, of voeg een extra leverdag toe.</p>
     <div class="scroll-x"><table class="table"><thead><tr><th>Datum</th><th>Status</th><th>Bezetting</th><th>Aanpassen</th></tr></thead><tbody>
-    ${days.map((x) => html`<tr><td>${T.nice(x.date)}</td><td>${x.open ? html`<span class="badge ok">levert</span>` : html`<span class="badge warn">gesloten</span>`}${x.ex && x.ex.note ? html` <span class="small muted">${x.ex.note}</span>` : ''}</td>
+    ${days.map((x) => html`<tr><td>${T.num(x.date)}</td><td>${x.open ? html`<span class="badge ok">levert</span>` : html`<span class="badge warn">gesloten</span>`}${x.ex && x.ex.note ? html` <span class="small muted">${x.ex.note}</span>` : ''}</td>
       <td>${Math.round(x.used * 10) / 10} / ${x.cap}</td>
       <td><form class="inline" method="post" action="/admin/leveren/dag">${csrf(req)}<input type="hidden" name="date" value="${x.date}">
         <select name="action" style="width:auto;padding:6px"><option value="">–</option><option value="sluiten">Sluiten</option><option value="openen">Weer openen</option><option value="maximum">Eigen maximum</option></select>
@@ -305,7 +305,7 @@ r.get('/gebruikers', ownerOnly, (req, res) => {
   const users = db.prepare('SELECT * FROM admin_users ORDER BY is_owner DESC, name').all();
   res.send(adminPage(req, { title: 'Gebruikers en rechten', body: html`
   <div class="panel scroll-x"><table class="table"><thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Laatst ingelogd</th><th></th></tr></thead><tbody>
-  ${users.map((u) => html`<tr><td>${u.name}</td><td>${u.email}</td><td>${u.is_owner ? 'hoofdbeheerder' : Object.keys(JSON.parse(u.permissions || '{}')).length + ' onderdelen'}${u.active ? '' : html` <span class="badge warn">ingetrokken</span>`}</td><td>${T.niceDateTime(u.last_login_at)}</td><td>${u.is_owner ? '' : html`<a href="/admin/gebruikers/${u.id}">Aanpassen</a>`}</td></tr>`)}
+  ${users.map((u) => html`<tr><td>${u.name}</td><td>${u.email}</td><td>${u.is_owner ? 'hoofdbeheerder' : Object.keys(JSON.parse(u.permissions || '{}')).length + ' onderdelen'}${u.active ? '' : html` <span class="badge warn">ingetrokken</span>`}</td><td>${T.numDateTime(u.last_login_at)}</td><td>${u.is_owner ? '' : html`<a href="/admin/gebruikers/${u.id}">Aanpassen</a>`}</td></tr>`)}
   </tbody></table></div>
   <form class="panel form" method="post" action="/admin/gebruikers">${csrf(req)}<h2>Medewerker toevoegen</h2>
     <div class="two"><label class="f">Naam<input name="name" required></label><label class="f">E-mailadres<input type="email" name="email" required></label></div>
@@ -347,7 +347,7 @@ r.post('/gebruikers/:id', ownerOnly, (req, res) => {
 r.get('/logboek', ownerOnly, (req, res) => {
   const rows = db.prepare('SELECT * FROM audit_log ORDER BY id DESC LIMIT 300').all();
   res.send(adminPage(req, { title: 'Logboek', body: html`<div class="panel scroll-x"><table class="table"><thead><tr><th>Wanneer</th><th>Wie</th><th>Wat</th><th>Details</th></tr></thead><tbody>
-    ${rows.map((x) => html`<tr><td>${T.niceDateTime(x.created_at)}</td><td>${x.who}</td><td>${x.action}${x.entity ? html` <span class="muted small">${x.entity} ${x.entity_id || ''}</span>` : ''}</td><td class="wrap small muted">${(x.details || '').slice(0, 300)}</td></tr>`)}
+    ${rows.map((x) => html`<tr><td>${T.numDateTime(x.created_at)}</td><td>${x.who}</td><td>${x.action}${x.entity ? html` <span class="muted small">${x.entity} ${x.entity_id || ''}</span>` : ''}</td><td class="wrap small muted">${(x.details || '').slice(0, 300)}</td></tr>`)}
   </tbody></table></div>` }));
 });
 
