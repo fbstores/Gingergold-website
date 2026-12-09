@@ -44,7 +44,7 @@ function shopFacts() {
 ${prods}
 
 # Veelgestelde vragen (zo staat het op de website)
-${FAQ.map(([g, qs]) => `## ${g}\n` + qs.map(([q, a]) => `- ${q} ${strip(a)}`).join('\n')).join('\n')}`;
+${FAQ.map(([g, qs]) => `## ${g}\n` + qs.map(([q, a]) => `- ${q} ${strip(a.replace('{cutoff}', require('./delivery').cutoffRule()).replace('{carrier}', s.carrier_bottles || 'PostNL'))}`).join('\n')).join('\n')}`;
 }
 
 function systemPrompt() {
