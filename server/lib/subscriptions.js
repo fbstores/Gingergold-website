@@ -116,12 +116,14 @@ function paymentFailed(orderId, reason) {
     body: html`<p>Hoi ${o.first_name}, de betaling voor je levering van ${T.nice(o.delivery_date)} (${euro(o.total_cents)}) is niet gelukt. Werk je betaalmethode bij in je account, dan proberen we het opnieuw.</p>` });
 }
 
+// Proefabonnementen (voorbeelddata in de admin) slaan we over: geen bestellingen, afschrijvingen of mails.
+const ECHT = "COALESCE(stripe_payment_method, '') != 'proefdata'";
 // Elke paar minuten: herinneringen, hervatten na vakantie, leveringen verwerken.
 async function tick(now = new Date()) {
   const today = T.today(now);
   // Vakantie voorbij: automatisch weer actief
-  for (const s of db.prepare("SELECT * FROM subscriptions WHERE status = 'gepauzeerd' AND pause_until IS NOT NULL AND pause_until <= ?").all(today)) resume(s);
-  for (const s of db.prepare("SELECT * FROM subscriptions WHERE status = 'actief' AND next_delivery IS NOT NULL").all()) {
+  for (const s of db.prepare(`SELECT * FROM subscriptions WHERE status = 'gepauzeerd' AND pause_until IS NOT NULL AND pause_until <= ? AND ${ECHT}`).all(today)) resume(s);
+  for (const s of db.prepare(`SELECT * FROM subscriptions WHERE status = 'actief' AND next_delivery IS NOT NULL AND ${ECHT}`).all()) {
     // Leverdag gesloten of in de pauze van Ginger Gold? Schuif op en laat het weten.
     const blocked = !delivery.isDeliveryDay(s.next_delivery) || (settings.get('delivery_status') === 'pauze' && s.next_delivery < settings.get('pause_until'));
     if (blocked && !delivery.cutoffPassed(s.next_delivery, now)) {

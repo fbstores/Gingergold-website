@@ -14,7 +14,7 @@ const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
   if (PROEFKLANT_VERWIJDEREN) { verwijder(); return; }
-  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); return; }
+  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); return; }
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -38,6 +38,33 @@ function run() {
   moreTestOrders();
   renumber();
   zonderTest();
+  proefAbos();
+}
+// Frank (9 dec): "laat een paar klanten een abonnement hebben". Gemarkeerd met stripe_payment_method = 'proefdata',
+// zodat de planner ze overslaat (geen bestellingen, geen afschrijving, geen mails).
+function proefAbos() {
+  if (settings.get('proefdata_abos')) return;
+  const ps = pricing.products(); const fles = ps.find((p) => p.kind === 'fles'); const shot = ps.find((p) => p.kind === 'shot');
+  if (!fles || !shot) return;
+  const delivery = require('./delivery');
+  const next = delivery.firstOpenDay({}).date || T.addDays(T.today(), 7);
+  const plan = [
+    ['anna.deboer@gingergold.nl', 2, [{ product_id: fles.id, qty: 1 }], 'actief', null, 'SEPA-incasso'],
+    ['emma.smit@gingergold.nl', 1, [{ product_id: shot.id, qty: 6 }], 'actief', null, 'SEPA-incasso'],
+    ['thomas.bos@gingergold.nl', 4, [{ product_id: fles.id, qty: 2 }, { product_id: shot.id, qty: 3 }], 'actief', null, 'Creditcard'],
+    ['sophie.jansen@gingergold.nl', 2, [{ product_id: fles.id, qty: 2 }], 'actief', null, 'SEPA-incasso'],
+    ['daan.meijer@gingergold.nl', 3, [{ product_id: fles.id, qty: 1 }], 'gepauzeerd', T.addDays(T.today(), 35), 'SEPA-incasso'],
+  ];
+  const ins = db.prepare(`INSERT INTO subscriptions (customer_id, status, frequency_weeks, next_delivery, pause_until, items, stripe_payment_method, payment_label, created_at)
+    VALUES (?,?,?,?,?,?,'proefdata',?,?)`);
+  db.transaction(() => {
+    plan.forEach(([email, w, its, status, until, label], i) => {
+      const c = db.prepare('SELECT id FROM customers WHERE email = ?').get(email);
+      if (!c) return;
+      ins.run(c.id, status, w, status === 'actief' ? next : null, until, JSON.stringify(its), label, T.addDays(T.today(), -18 + i * 3) + ' 12:00:00');
+    });
+    settings.set('proefdata_abos', true);
+  })();
 }
 
 function testIds() {
@@ -52,6 +79,8 @@ function verwijder() {
   db.transaction(() => {
     db.prepare(`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE customer_id IN (${q}))`).run(...ids);
     db.prepare(`DELETE FROM orders WHERE customer_id IN (${q})`).run(...ids);
+    db.prepare(`DELETE FROM subscription_events WHERE subscription_id IN (SELECT id FROM subscriptions WHERE customer_id IN (${q}))`).run(...ids);
+    db.prepare(`DELETE FROM subscriptions WHERE customer_id IN (${q})`).run(...ids);
     db.prepare(`DELETE FROM customers WHERE id IN (${q})`).run(...ids);
     settings.set('proefklant_ids', []);
   })();

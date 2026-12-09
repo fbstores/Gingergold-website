@@ -18,20 +18,31 @@ const contact = (req, v) => (hide(req) ? '•••' : v);
 const itemsText = (its) => its.map((i) => { const p = pricing.product(i.product_id); return p ? `${i.qty}× ${p.kind}` : ''; }).join(', ');
 
 // ---- Klanten ----
+const SORTS = { nr: 'c.id', naam: 'c.last_name COLLATE NOCASE', sinds: 'c.created_at', best: 'n', besteed: 'spent' };
 r.get('/klanten', need('klanten'), (req, res) => {
+  const sort = SORTS[req.query.sort] ? req.query.sort : 'sinds';
+  const dir = req.query.dir === 'op' ? 'op' : 'af';
   const kid = klantIdFromQuery(req.query.zoek);
   const z = req.query.zoek ? `%${req.query.zoek}%` : null;
   const rows = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.status IN ('betaald','verzonden')) n,
     (SELECT COALESCE(SUM(total_cents - refunded_cents),0) FROM orders o WHERE o.customer_id = c.id AND o.status IN ('betaald','verzonden','terugbetaald')) spent,
     (SELECT COUNT(*) FROM subscriptions s WHERE s.customer_id = c.id AND s.status = 'actief') subs
     FROM customers c ${z ? 'WHERE c.email LIKE ? OR c.first_name LIKE ? OR c.last_name LIKE ? OR c.postcode LIKE ? OR c.id IN (SELECT customer_id FROM orders WHERE number LIKE ?) OR c.id = ?' : ''}
-    ORDER BY c.id DESC LIMIT 300`).all(...(z ? [z, z, z, z, z, kid || -1] : []));
+    ORDER BY ${SORTS[sort]} ${dir === 'op' ? 'ASC' : 'DESC'}, c.id DESC LIMIT 300`).all(...(z ? [z, z, z, z, z, kid || -1] : []));
+  // Kolomkop = sorteerknop; nog een keer tikken draait de volgorde om.
+  const th = (key, label, cls = '') => {
+    const active = sort === key;
+    const q = new URLSearchParams({ ...(req.query.zoek ? { zoek: req.query.zoek } : {}), sort: key, dir: active && dir === 'af' ? 'op' : 'af' });
+    return html`<th class="${cls}"><a class="sort ${active ? 'on' : ''}" href="?${q.toString()}">${label}${active ? (dir === 'op' ? ' ▲' : ' ▼') : ''}</a></th>`;
+  };
   res.send(adminPage(req, { title: 'Klanten', body: html`
-  <form class="filters"><input name="zoek" placeholder="Klantnummer, naam, e-mail, postcode" value="${req.query.zoek || ''}"><button class="btn small">Zoek</button></form>
+  <form class="filters"><input type="hidden" name="sort" value="${sort}"><input type="hidden" name="dir" value="${dir}"><input name="zoek" placeholder="Klantnummer, naam, e-mail, postcode" value="${req.query.zoek || ''}"><button class="btn small">Zoek</button></form>
   <p class="small muted show-m legend"><span class="abo-dot"></span>= abonnee</p>
-  <div class="panel show-m mlist">${rows.map((c) => html`<a class="mrow" href="/admin/klanten/${c.id}"><span class="m-id">${klantnr(c.id)}</span><span class="m-main">${c.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${c.first_name || ''} ${c.last_name || ''}<span class="muted"> · ${c.city || ''}</span></span><span class="m-amt">${c.n}× · ${euro(c.spent)}</span></a>`)}${!rows.length ? html`<p class="muted">Geen klanten gevonden.</p>` : ''}</div>
-  <div class="panel scroll-x hide-m"><table class="table"><thead><tr><th>Klantnr</th><th>Naam</th><th>E-mail</th><th>Plaats</th><th>Bestellingen</th><th>Besteed</th><th>Abonnee</th><th>Account</th><th>Bron</th><th>Klant sinds</th></tr></thead><tbody>
-  ${rows.map((c) => html`<tr><td>${klantnr(c.id)}</td><td><a href="/admin/klanten/${c.id}">${c.first_name || ''} ${c.last_name || ''}</a></td><td>${contact(req, c.email)}</td><td>${c.city || ''}</td><td>${c.n}</td><td>${euro(c.spent)}</td><td>${c.subs ? 'Ja' : 'Nee'}</td><td>${c.password_hash ? 'ja' : 'gast'}</td><td class="small muted">${c.source || c.how_found || ''}</td><td>${T.numDateTime(c.created_at)}</td></tr>`)}
+  <div class="panel scroll-x show-m klist-p"><table class="table tight klist"><thead><tr>${th('nr', 'Nr')}${th('naam', 'Naam')}${th('sinds', 'Sinds')}${th('best', 'Best.', 'r')}${th('besteed', 'Besteed', 'r')}</tr></thead><tbody>
+  ${rows.map((c) => html`<tr><td class="gold">${klantnr(c.id)}</td><td class="nm"><a href="/admin/klanten/${c.id}">${c.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${c.first_name || ''} ${c.last_name || ''}</a></td><td>${T.num(c.created_at)}</td><td class="r">${c.n}</td><td class="r">${euro(c.spent)}</td></tr>`)}
+  </tbody></table>${!rows.length ? html`<p class="muted">Geen klanten gevonden.</p>` : ''}</div>
+  <div class="panel scroll-x hide-m"><table class="table"><thead><tr>${th('nr', 'Klantnr')}${th('naam', 'Naam')}<th>E-mail</th><th>Plaats</th>${th('best', 'Bestellingen')}${th('besteed', 'Besteed')}<th>Abonnee</th><th>Account</th><th>Bron</th>${th('sinds', 'Klant sinds')}</tr></thead><tbody>
+  ${rows.map((c) => html`<tr><td>${klantnr(c.id)}</td><td><a href="/admin/klanten/${c.id}">${c.first_name || ''} ${c.last_name || ''}</a></td><td>${contact(req, c.email)}</td><td>${c.city || ''}</td><td>${c.n}</td><td>${euro(c.spent)}</td><td>${c.subs ? 'Ja' : 'Nee'}</td><td>${c.password_hash ? 'ja' : 'gast'}</td><td class="small muted">${c.source || c.how_found || ''}</td><td>${T.num(c.created_at)}</td></tr>`)}
   </tbody></table></div>` }));
 });
 
