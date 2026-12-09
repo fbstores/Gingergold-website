@@ -192,3 +192,7 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .ib-push { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .ib-push p { margin: 0; flex: 1 1 220px; }
 @media (max-width: 700px) { .ib-msg { max-width: 100%; } .ib-again { flex-direction: column; } }
+/* IP-adressen bij klant (Frank 9 dec) */
+.ip-same { color: #ff8f8f; font-weight: 600; }
+.ipcell span { display: block; white-space: nowrap; font-size: .8rem; }
+.iplist td, .iplist th { font-size: .8rem; white-space: nowrap; }

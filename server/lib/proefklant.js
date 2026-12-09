@@ -14,7 +14,7 @@ const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
   if (PROEFKLANT_VERWIJDEREN) { verwijder(); return; }
-  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); proefAboLog2(); proefReferral(); return; }
+  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); proefAboLog2(); proefReferral(); proefIps(); return; }
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -42,6 +42,7 @@ function run() {
   proefAboLog();
   proefAboLog2();
   proefReferral();
+  proefIps();
 }
 // Voorbeelden Breng een vriend (Frank 9 dec): een paar aanbrengers, zodat de admin-pagina iets laat zien.
 function proefReferral() {
@@ -66,6 +67,29 @@ function proefReferral() {
       if (status === 'approved') db.prepare('INSERT INTO rewards (customer_id, referral_id, earned_at, expires_at) VALUES (?,?,?,?)').run(a.id, id, o.paid_at, R.addMonths(String(o.paid_at).slice(0, 10), 12));
     }
     settings.set('proefdata_referral', true);
+  })();
+}
+// Frank (9 dec): bij elke klant de laatste IP-adressen zien. Voorbeelden voor de proefklanten (Emma en Marieke delen een IP).
+function proefIps() {
+  if (settings.get('proefdata_ips')) return;
+  const ids = testIds();
+  if (!ids.length) return;
+  const ins = db.prepare('INSERT INTO customer_ip_log (customer_id, ip_address, event, created_at) VALUES (?,?,?,?)');
+  const insO = db.prepare('INSERT INTO order_ip_log (order_id, customer_id, ip_address, created_at) VALUES (?,?,?,?)');
+  const at = (daysAgo, h) => { const d = new Date(Date.now() - daysAgo * 86400000); d.setUTCHours(h, (daysAgo * 7) % 60, 0, 0); return d.toISOString().replace('T', ' ').slice(0, 19); };
+  const shared = '84.105.62.17';
+  db.transaction(() => {
+    for (const id of ids) {
+      const c = db.prepare('SELECT email FROM customers WHERE id = ?').get(id); if (!c) continue;
+      const home = c.email.startsWith('emma.smit') || c.email.startsWith('marieke.vandijk') ? shared : `${[84, 86, 77, 145, 212][id % 5]}.${(id * 37) % 250}.${(id * 13) % 250}.${(id * 7) % 250 + 2}`;
+      const mobile = `${[31, 62, 92][id % 3]}.${(id * 11) % 250}.${(id * 29) % 250}.${(id * 17) % 250 + 2}`;
+      ins.run(id, home, 'account', at(25 + (id % 5), 19));
+      [[18, home], [11, mobile], [6, home], [2, mobile]].forEach(([d, ip], i) => ins.run(id, ip, 'inlog', at(d + (id % 3), 8 + i * 3)));
+      for (const o of db.prepare("SELECT id, paid_at FROM orders WHERE customer_id = ? AND paid_at IS NOT NULL").all(id)) {
+        if (!db.prepare('SELECT 1 FROM order_ip_log WHERE order_id = ?').get(o.id)) insO.run(o.id, id, o.id % 2 ? home : mobile, o.paid_at);
+      }
+    }
+    settings.set('proefdata_ips', true);
   })();
 }
 // Frank (9 dec): "bij iedereen een paar wijzigingen". Extra voorbeeldregels voor alle proefabonnementen.
@@ -171,6 +195,7 @@ function verwijder() {
     db.prepare(`DELETE FROM payouts WHERE customer_id IN (${q})`).run(...ids);
     db.prepare(`DELETE FROM referrals WHERE referrer_customer_id IN (${q}) OR referred_customer_id IN (${q})`).run(...ids, ...ids);
     db.prepare(`DELETE FROM order_ip_log WHERE customer_id IN (${q})`).run(...ids);
+    db.prepare(`DELETE FROM customer_ip_log WHERE customer_id IN (${q})`).run(...ids);
     db.prepare(`DELETE FROM customers WHERE id IN (${q})`).run(...ids);
     settings.set('proefklant_ids', []);
   })();

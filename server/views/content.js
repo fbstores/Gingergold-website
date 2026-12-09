@@ -112,7 +112,9 @@ function referralTerms() {
 }
 
 const PRIVACY_REFERRAL = `<h2>Breng een vriend</h2>
-    <p>Voor ons referral programma gebruiken we je afleveradres, een versleutelde kenmerk-code van je betaalmiddel (die we van onze betaalprovider krijgen) en het IP-adres van je bestelling. Dat doen we om misbruik van het programma te voorkomen (gerechtvaardigd belang). IP-adressen bewaren we maximaal 6 maanden. Vraag je uitbetaling van beloningen aan, dan gebruiken we je naam, geboortedatum, adres, IBAN en eventueel KvK-nummer om je uit te betalen en, als dat wettelijk verplicht is, om dit door te geven aan de Belastingdienst. Adres-, bestel- en uitbetalingsgegevens bewaren we zolang dat wettelijk verplicht is voor onze administratie.</p>`;
+    <p>Voor ons referral programma gebruiken we je afleveradres, een versleutelde kenmerk-code van je betaalmiddel (die we van onze betaalprovider krijgen) en het IP-adres van je bestelling. Dat doen we om misbruik van het programma te voorkomen (gerechtvaardigd belang). IP-adressen bewaren we maximaal 6 maanden. Vraag je uitbetaling van beloningen aan, dan gebruiken we je naam, geboortedatum, adres, IBAN en eventueel KvK-nummer om je uit te betalen en, als dat wettelijk verplicht is, om dit door te geven aan de Belastingdienst. Adres-, bestel- en uitbetalingsgegevens bewaren we zolang dat wettelijk verplicht is voor onze administratie.</p>
+    <h2>Inloggen en beveiliging</h2>
+    <p>Als je een account aanmaakt, inlogt of bestelt, slaan we het IP-adres op waarmee je dat doet. Dat doen we om je account te beveiligen en om misbruik (bijvoorbeeld van Breng een vriend) te voorkomen (gerechtvaardigd belang). Deze IP-adressen bewaren we maximaal 6 maanden; daarna worden ze automatisch verwijderd.</p>`;
 
 function legal(title, extra = '') {
   return () => html`${head('Juridisch', title)}<section class="section tight"><div class="wrap narrow prose">
