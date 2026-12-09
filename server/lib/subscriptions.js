@@ -1,0 +1,151 @@
+// Abonnementen. Wij plannen de leveringen zelf; Stripe bewaart alleen de betaalmethode
+// (iDEAL wordt SEPA-incasso, of creditcard). Zo kan de klant alles zelf: overslaan,
+// verschuiven, pauzeren, inhoud wijzigen, opzeggen.
+const db = require('./db');
+const T = require('./time');
+const settings = require('./settings');
+const delivery = require('./delivery');
+const pricing = require('./pricing');
+const orders = require('./orders');
+const payments = require('./payments');
+const mail = require('./mail');
+const { html, euro } = require('./html');
+
+const FREQUENCIES = [1, 2, 3, 4, 6, 8];
+const CANCEL_REASONS = ['Te duur', 'Te sterk', 'Ik heb nog genoeg', 'Ik drink het minder vaak', 'Niet tevreden over de levering', 'Ik probeer iets anders', 'Anders'];
+
+const get = (id) => db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(id);
+const forCustomer = (cid) => db.prepare("SELECT * FROM subscriptions WHERE customer_id = ? AND status != 'wacht_op_betaling' ORDER BY id DESC").all(cid);
+const items = (s) => JSON.parse(s.items);
+const extras = (s) => JSON.parse(s.extra_next || '[]');
+function event(s, type, data = null, byAdmin = null) {
+  db.prepare('INSERT INTO subscription_events (subscription_id, type, data, by_admin) VALUES (?,?,?,?)').run(s.id, type, data ? JSON.stringify(data) : null, byAdmin);
+}
+function freqText(w) { return w === 1 ? 'elke week' : `elke ${w} weken`; }
+function canChange(s) { return s.next_delivery && !delivery.cutoffPassed(s.next_delivery); }
+function quoteFor(s, withExtras = true) {
+  return pricing.quote(withExtras ? mergeItems(items(s), extras(s)) : items(s), { subscription: true });
+}
+function mergeItems(a, b) {
+  const m = new Map();
+  for (const it of [...a, ...b]) m.set(Number(it.product_id), (m.get(Number(it.product_id)) || 0) + Number(it.qty));
+  return [...m].map(([product_id, qty]) => ({ product_id, qty }));
+}
+
+function create(customer, its, frequency) {
+  const r = db.prepare('INSERT INTO subscriptions (customer_id, frequency_weeks, items) VALUES (?,?,?)').run(customer.id, frequency, JSON.stringify(its));
+  return get(r.lastInsertRowid);
+}
+
+// Na een geslaagde betaling (los of eerste abonnementslevering).
+function afterPayment(order, { paymentIntent, method, reusable, label, stripeCustomer } = {}) {
+  const paid = orders.markPaid(order.id, { paymentIntent, method });
+  if (stripeCustomer && order.customer_id) db.prepare('UPDATE customers SET stripe_customer_id = COALESCE(stripe_customer_id, ?) WHERE id = ?').run(stripeCustomer, order.customer_id);
+  if (order.type === 'abonnement' && order.subscription_id) {
+    const s = get(order.subscription_id);
+    if (s && s.status === 'wacht_op_betaling') {
+      const next = delivery.nextAfterWeeks(order.delivery_date, s.frequency_weeks);
+      db.prepare("UPDATE subscriptions SET status = 'actief', next_delivery = ?, stripe_payment_method = ?, payment_label = ? WHERE id = ?")
+        .run(next, reusable || null, label || null, s.id);
+      event(s, 'gestart', { first_delivery: order.delivery_date });
+    }
+  }
+  return paid;
+}
+
+function skip(s, byAdmin = null) {
+  const next = delivery.nextAfterWeeks(s.next_delivery, s.frequency_weeks);
+  db.prepare('UPDATE subscriptions SET next_delivery = ?, extra_next = NULL WHERE id = ?').run(next, s.id);
+  event(s, 'overgeslagen', { from: s.next_delivery, to: next }, byAdmin);
+}
+function shift(s, date, byAdmin = null) {
+  if (!delivery.isDeliveryDay(date) || delivery.cutoffPassed(date)) throw new Error('Op die dag kunnen we niet leveren.');
+  db.prepare('UPDATE subscriptions SET next_delivery = ? WHERE id = ?').run(date, s.id);
+  event(s, 'verschoven', { from: s.next_delivery, to: date }, byAdmin);
+}
+function pause(s, until, byAdmin = null) {
+  db.prepare("UPDATE subscriptions SET status = 'gepauzeerd', pause_until = ? WHERE id = ?").run(until || null, s.id);
+  event(s, 'gepauzeerd', { until }, byAdmin);
+}
+function resume(s, byAdmin = null) {
+  // Niet opnieuw leveren op een dag waarvoor dit abonnement al een bestelling heeft.
+  const last = db.prepare("SELECT MAX(delivery_date) AS d FROM orders WHERE subscription_id = ? AND status != 'geannuleerd'").get(s.id).d;
+  let from = s.pause_until && s.pause_until > T.today() ? s.pause_until : null;
+  if (last && (!from || from <= last)) from = T.addDays(last, 1);
+  const next = delivery.firstOpenDay({ from }).date;
+  db.prepare("UPDATE subscriptions SET status = 'actief', pause_until = NULL, next_delivery = ? WHERE id = ?").run(next, s.id);
+  event(s, 'hervat', { next }, byAdmin);
+}
+function cancel(s, reason, note, byAdmin = null) {
+  db.prepare("UPDATE subscriptions SET status = 'opgezegd', cancel_reason = ?, cancel_note = ?, cancelled_at = CURRENT_TIMESTAMP WHERE id = ?").run(reason || null, note || null, s.id);
+  event(s, 'opgezegd', { reason, note }, byAdmin);
+}
+function update(s, its, frequency, byAdmin = null) {
+  db.prepare('UPDATE subscriptions SET items = ?, frequency_weeks = ? WHERE id = ?').run(JSON.stringify(its), frequency, s.id);
+  event(s, 'gewijzigd', { items: its, frequency }, byAdmin);
+}
+function setExtra(s, its, byAdmin = null) {
+  db.prepare('UPDATE subscriptions SET extra_next = ? WHERE id = ?').run(its.length ? JSON.stringify(its) : null, s.id);
+  event(s, 'extra', { items: its }, byAdmin);
+}
+
+// Maak de bestelling voor een abonnementslevering en schrijf af. Draait automatisch na de besteltermijn.
+async function processDelivery(s) {
+  const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(s.customer_id);
+  const q = quoteFor(s);
+  const order = orders.create({ customer: c, data: { ...c }, quote: q, deliveryDate: s.next_delivery, type: 'abonnement', subscriptionId: s.id });
+  const next = delivery.nextAfterWeeks(s.next_delivery, s.frequency_weeks);
+  db.prepare('UPDATE subscriptions SET next_delivery = ?, extra_next = NULL WHERE id = ?').run(next, s.id);
+  try {
+    const r = await payments.chargeSaved({ customerId: c.stripe_customer_id, paymentMethod: s.stripe_payment_method, amount: q.total_cents, orderId: order.id, description: `Ginger Gold abonnement ${order.number}` });
+    db.prepare('UPDATE orders SET stripe_payment_intent = ?, payment_method = ? WHERE id = ?').run(r.id, s.payment_label, order.id);
+    if (r.status === 'succeeded') orders.markPaid(order.id, { paymentIntent: r.id });
+    // SEPA-incasso staat eerst op 'processing'; de webhook zet hem later op betaald.
+    else if (r.status === 'processing') db.prepare("UPDATE orders SET status = 'betaald', paid_at = CURRENT_TIMESTAMP WHERE id = ?").run(order.id) && orders.createInvoice(orders.get(order.id));
+  } catch (e) {
+    paymentFailed(order.id, e.message);
+  }
+  return orders.get(order.id);
+}
+
+function paymentFailed(orderId, reason) {
+  const o = orders.get(orderId);
+  db.prepare("UPDATE orders SET status = 'mislukt', notes = COALESCE(notes || char(10), '') || ? WHERE id = ?").run('Betaling mislukt: ' + reason, orderId);
+  mail.send({ to: o.email, kind: 'betaling_mislukt', customer_id: o.customer_id, order_id: o.id, subject: 'Je betaling voor Ginger Gold is niet gelukt',
+    title: 'Je betaling is niet gelukt',
+    body: html`<p>Hoi ${o.first_name}, de betaling voor je levering van ${T.nice(o.delivery_date)} (${euro(o.total_cents)}) is niet gelukt. Werk je betaalmethode bij in je account, dan proberen we het opnieuw.</p>` });
+}
+
+// Elke paar minuten: herinneringen, hervatten na vakantie, leveringen verwerken.
+async function tick(now = new Date()) {
+  const today = T.today(now);
+  // Vakantie voorbij: automatisch weer actief
+  for (const s of db.prepare("SELECT * FROM subscriptions WHERE status = 'gepauzeerd' AND pause_until IS NOT NULL AND pause_until <= ?").all(today)) resume(s);
+  for (const s of db.prepare("SELECT * FROM subscriptions WHERE status = 'actief' AND next_delivery IS NOT NULL").all()) {
+    // Leverdag gesloten of in de pauze van Ginger Gold? Schuif op en laat het weten.
+    const blocked = !delivery.isDeliveryDay(s.next_delivery) || (settings.get('delivery_status') === 'pauze' && s.next_delivery < settings.get('pause_until'));
+    if (blocked && !delivery.cutoffPassed(s.next_delivery, now)) {
+      const nd = delivery.firstOpenDay({ from: s.next_delivery, now }).date;
+      if (nd && nd !== s.next_delivery) {
+        db.prepare('UPDATE subscriptions SET next_delivery = ? WHERE id = ?').run(nd, s.id);
+        event(s, 'verschoven', { from: s.next_delivery, to: nd, reason: 'leverkalender' });
+        const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(s.customer_id);
+        mail.send({ to: c.email, kind: 'levering_verschoven', customer_id: c.id, subject: 'Je Ginger Gold-levering schuift op', title: 'Je levering schuift op',
+          body: html`<p>Hoi ${c.first_name}, op ${T.nice(s.next_delivery)} leveren we niet. Je volgende levering komt daarom op <b>${T.nice(nd)}</b>.</p>` });
+        continue;
+      }
+    }
+    // Herinnering 3 dagen vooraf
+    if (T.diffDays(today, s.next_delivery) <= 3 && s.last_reminder_for !== s.next_delivery && !delivery.cutoffPassed(s.next_delivery, now)) {
+      const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(s.customer_id);
+      const q = quoteFor(s);
+      mail.send({ to: c.email, kind: 'herinnering', customer_id: c.id, subject: `Je Ginger Gold komt ${T.nice(s.next_delivery)}`, title: `Je levering komt ${T.nice(s.next_delivery)}`,
+        body: html`<p>Hoi ${c.first_name}, je volgende levering komt eraan:</p><p>${q.lines.map((l) => html`${l.qty}× ${l.name}<br>`)}</p><p>Totaal ${euro(q.total_cents)}. Wijzigen, overslaan of verschuiven kan tot ${delivery.cutoffText(s.next_delivery)} in je account.</p>` });
+      db.prepare('UPDATE subscriptions SET last_reminder_for = ? WHERE id = ?').run(s.next_delivery, s.id);
+    }
+    // Termijn verstreken: bestelling maken en afschrijven
+    if (delivery.cutoffPassed(s.next_delivery, now) && s.next_delivery >= today) await processDelivery(s);
+  }
+}
+
+module.exports = { FREQUENCIES, CANCEL_REASONS, get, forCustomer, items, extras, freqText, canChange, quoteFor, mergeItems, create, afterPayment, skip, shift, pause, resume, cancel, update, setExtra, processDelivery, paymentFailed, tick, event };

@@ -1,0 +1,77 @@
+// Instellingen die Frank in de admin kan aanpassen. Standaardwaarden hieronder.
+const db = require('./db');
+
+const DEFAULTS = {
+  // Leveren
+  delivery_status: 'prelaunch',          // 'open', 'pauze' of 'prelaunch'
+  first_delivery_date: '2027-01-06',      // eerste leverdag (pre-launch)
+  pause_until: '',                         // bij pauze: weer leveren vanaf
+  delivery_weekdays: [3],                  // 3 = woensdag
+  cutoff_days_before: 2,                   // bestellen tot maandag...
+  cutoff_hour: 12,                         // ...12:00
+  capacity_per_day: 25,                    // in flessen-equivalent (1 fles = 300 ml, 1 shot = 0,1)
+  show_remaining: false,                   // "Nog 12 flessen voor deze woensdag"
+  prelaunch_orders_allowed: false,         // in pre-launch al bestellen voor de eerste leverdag
+  // Verzendkosten (voorlopig, Frank bepaalt nog)
+  shipping_cents: 695,                     // Trunkrs: flessen en grotere bestellingen
+  shipping_shots_cents: 395,               // PostNL brievenbuspakje: alleen shots
+  shipping_shots_max: 6,                   // tot zoveel shots past in een brievenbuspakje
+  vat_rate: 9,
+  // Contact en bedrijf
+  whatsapp_number: '',                     // bijv. 31612345678
+  contact_email: 'info@gingergold.nl',
+  instagram_url: 'https://www.instagram.com/',
+  tiktok_url: 'https://www.tiktok.com/',
+  company_line: 'Ginger Gold is een handelsnaam van FB Stores B.V., gevestigd in Baarn',
+  kvk: '[KvK-nummer]',
+  btw: '[btw-nummer]',
+  address: '[adres]',
+  // Teksten
+  banner_text: '',
+  // Biologisch: pas aanzetten na Skal-certificaat
+  organic_enabled: false,
+  // Opslag gember/citroen per fles (pakdag-overzicht)
+  ginger_g_per_bottle: 360,
+  lemon_g_per_bottle: 120,
+  best_before_days: 14,
+  attribution_days: 30,
+  zenvoices_email: '',
+  zenvoices_auto: false,
+};
+
+const cache = new Map();
+function get(key) {
+  if (cache.has(key)) return cache.get(key);
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  const v = row ? JSON.parse(row.value) : DEFAULTS[key];
+  cache.set(key, v);
+  return v;
+}
+function set(key, value) {
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .run(key, JSON.stringify(value));
+  cache.set(key, value);
+}
+function all() { const o = {}; for (const k of Object.keys(DEFAULTS)) o[k] = get(k); return o; }
+
+// Startproducten met de staffelprijzen uit het websiteplan (centen, incl. 9% btw).
+function seedProducts() {
+  const n = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
+  if (n) return;
+  const ins = db.prepare(`INSERT INTO products (slug, name, short, kind, size_ml, bottle_equiv, min_qty, tiers, cost_cents, sort, description)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  ins.run('fles-300ml', 'Fles 300 ml', 'De fles', 'fles', 300, 1, 1, JSON.stringify([
+    { min: 1, price: 2495, sub_price: 2245 },
+    { min: 3, price: 2245, sub_price: 1995 },
+    { min: 6, price: 2120, sub_price: 1870 },
+    { min: 12, price: 1995, sub_price: 1745 },
+  ]), 390, 1, 'Glazen fles met gouden dop. Voor thuis, om rustig van te nippen.');
+  ins.run('shot-30ml', 'Shot 30 ml', 'De shot', 'shot', 30, 0.1, 3, JSON.stringify([
+    { min: 3, price: 295, sub_price: 265 },
+    { min: 12, price: 265, sub_price: 235 },
+    { min: 30, price: 250, sub_price: 220 },
+  ]), 75, 2, 'Klein glazen flesje met gouden dop. Handig voor onderweg, in je tas of op kantoor.');
+}
+seedProducts();
+
+module.exports = { get, set, all, DEFAULTS };

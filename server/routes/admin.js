@@ -1,0 +1,343 @@
+// Admin (beheer): inloggen, dashboard, instellingen, leverkalender, producten, gebruikers, logboek.
+const crypto = require('crypto');
+const express = require('express');
+const db = require('../lib/db');
+const T = require('../lib/time');
+const settings = require('../lib/settings');
+const delivery = require('../lib/delivery');
+const pricing = require('../lib/pricing');
+const session = require('../lib/session');
+const { SECTIONS, PRESETS, can, log } = require('../lib/admin-auth');
+const { html, raw, euro } = require('../lib/html');
+const { adminPage } = require('../views/admin-layout');
+
+const r = express.Router();
+const { csrf, flash, need, ownerOnly } = require('./admin-common');
+
+r.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.session.adminId) req.admin = db.prepare('SELECT * FROM admin_users WHERE id = ? AND active = 1').get(req.session.adminId) || null;
+  next();
+});
+
+// ---- Eerste beheerder (alleen als er nog geen is én met ADMIN_SETUP_TOKEN uit .env) ----
+const noAdmins = () => !db.prepare('SELECT 1 FROM admin_users').get();
+r.get('/eerste-beheerder', (req, res) => {
+  if (!noAdmins() || !process.env.ADMIN_SETUP_TOKEN || req.query.token !== process.env.ADMIN_SETUP_TOKEN) return res.redirect('/admin/inloggen');
+  res.send(adminPage(req, { title: 'Hoofdbeheerder aanmaken', body: html`<form class="form panel" method="post" style="max-width:460px">${csrf(req)}<input type="hidden" name="token" value="${req.query.token}">
+    <label class="f">Naam<input type="text" name="name" required></label><label class="f">E-mailadres<input type="email" name="email" required></label>
+    <label class="f">Wachtwoord (minimaal 10 tekens)<input type="password" name="password" minlength="10" required></label><button class="btn">Aanmaken</button></form>` }));
+});
+r.post('/eerste-beheerder', (req, res) => {
+  if (!noAdmins() || !process.env.ADMIN_SETUP_TOKEN || req.body.token !== process.env.ADMIN_SETUP_TOKEN || String(req.body.password || '').length < 10) return res.redirect('/admin/inloggen');
+  db.prepare('INSERT INTO admin_users (name, email, password_hash, is_owner) VALUES (?,?,?,1)').run(req.body.name, String(req.body.email).toLowerCase(), session.hashPassword(req.body.password));
+  res.redirect('/admin/inloggen');
+});
+
+r.get('/inloggen', (req, res) => res.send(adminPage(req, { title: 'Inloggen', body: html`<form class="form panel" method="post" action="/admin/inloggen" style="max-width:420px">${csrf(req)}
+  ${req.query.fout ? html`<div class="alert error">E-mailadres of wachtwoord klopt niet.</div>` : ''}
+  <label class="f">E-mailadres<input type="email" name="email" required autocomplete="username"></label>
+  <label class="f">Wachtwoord<input type="password" name="password" required autocomplete="current-password"></label>
+  <button class="btn">Inloggen</button></form>` })));
+r.post('/inloggen', (req, res) => {
+  const key = 'admin:' + req.ip;
+  const u = db.prepare('SELECT * FROM admin_users WHERE email = ? AND active = 1').get(String(req.body.email || '').trim().toLowerCase());
+  if (session.tooMany(key) || !u || !session.checkPassword(req.body.password, u.password_hash)) { session.failed(key); return res.redirect('/admin/inloggen?fout=1'); }
+  req.regenerate();
+  req.session = { csrf: crypto.randomBytes(16).toString('hex'), adminId: u.id };
+  db.prepare('UPDATE admin_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').run(u.id);
+  req.admin = u; log(req, 'ingelogd');
+  res.redirect('/admin');
+});
+
+r.use((req, res, next) => (req.admin ? next() : res.redirect('/admin/inloggen')));
+
+r.post('/uitloggen', (req, res) => { req.regenerate(); req.session = { csrf: crypto.randomBytes(16).toString('hex') }; res.redirect('/admin/inloggen'); });
+r.get('/wachtwoord', (req, res) => res.send(adminPage(req, { title: 'Wachtwoord wijzigen', body: html`<form class="form panel" method="post" style="max-width:420px">${csrf(req)}
+  <label class="f">Huidig wachtwoord<input type="password" name="old" required></label><label class="f">Nieuw wachtwoord (minimaal 10 tekens)<input type="password" name="password" minlength="10" required></label><button class="btn">Opslaan</button></form>` })));
+r.post('/wachtwoord', (req, res) => {
+  if (!session.checkPassword(req.body.old, req.admin.password_hash) || String(req.body.password).length < 10) { flash(req, 'Niet gelukt: controleer je huidige wachtwoord en kies minimaal 10 tekens.', 'error'); return res.redirect('/admin/wachtwoord'); }
+  db.prepare('UPDATE admin_users SET password_hash = ? WHERE id = ?').run(session.hashPassword(req.body.password), req.admin.id);
+  log(req, 'wachtwoord gewijzigd'); flash(req, 'Je wachtwoord is gewijzigd.'); res.redirect('/admin');
+});
+
+// ---- Dashboard ----
+function periodStats(from, to) {
+  const o = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(total_cents),0) rev FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ?`).get(from, to);
+  const nc = db.prepare(`SELECT COUNT(*) n FROM orders WHERE status IN ('betaald','verzonden') AND is_first_order = 1 AND date(paid_at) BETWEEN ? AND ?`).get(from, to).n;
+  return { orders: o.n, revenue: o.rev, newCustomers: nc };
+}
+function delta(a, b) {
+  if (!b) return a ? html`<span class="up">▲ nieuw</span>` : html`<span class="muted">–</span>`;
+  const p = Math.round(((a - b) / b) * 100);
+  return p >= 0 ? html`<span class="up">▲ ${p}%</span>` : html`<span class="down">▼ ${Math.abs(p)}%</span>`;
+}
+r.get('/', need('dashboard'), (req, res) => {
+  const today = T.today();
+  const next = delivery.upcoming(1)[0];
+  const nd = next ? next.date : null;
+  const nextStats = nd ? db.prepare(`SELECT COUNT(DISTINCT o.id) n, COALESCE(SUM(CASE WHEN oi.kind='fles' THEN oi.qty END),0) b, COALESCE(SUM(CASE WHEN oi.kind='shot' THEN oi.qty END),0) s
+    FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.delivery_date = ? AND o.status IN ('betaald','verzonden')`).get(nd) : null;
+  const nextRev = nd ? db.prepare(`SELECT COALESCE(SUM(total_cents),0) v FROM orders WHERE delivery_date = ? AND status IN ('betaald','verzonden')`).get(nd).v : 0;
+  const wd = (T.weekday(today) + 6) % 7; // maandag = 0
+  const weekStart = T.addDays(today, -wd);
+  const monthStart = today.slice(0, 8) + '01';
+  const prevMonthEnd = T.addDays(monthStart, -1);
+  const prevMonthStart = prevMonthEnd.slice(0, 8) + '01';
+  const P = {
+    vandaag: [periodStats(today, today), periodStats(T.addDays(today, -7), T.addDays(today, -7)), 'vs. zelfde dag vorige week'],
+    week: [periodStats(weekStart, today), periodStats(T.addDays(weekStart, -7), T.addDays(today, -7)), 'vs. vorige week'],
+    maand: [periodStats(monthStart, today), periodStats(prevMonthStart, prevMonthEnd), 'vs. vorige maand'],
+  };
+  const activeSubs = db.prepare("SELECT COUNT(*) n FROM subscriptions WHERE status = 'actief'").get().n;
+  // Omzet laatste 8 weken: nieuw / terugkerend / abonnement
+  const weeks = [];
+  for (let i = 7; i >= 0; i--) {
+    const s = T.addDays(weekStart, -7 * i), e = T.addDays(s, 6);
+    const row = db.prepare(`SELECT COALESCE(SUM(CASE WHEN type='abonnement' THEN total_cents END),0) sub, COALESCE(SUM(CASE WHEN type!='abonnement' AND is_first_order=1 THEN total_cents END),0) nw,
+      COALESCE(SUM(CASE WHEN type!='abonnement' AND is_first_order=0 THEN total_cents END),0) ret FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ?`).get(s, e);
+    weeks.push({ label: `${Number(s.slice(8))}/${Number(s.slice(5, 7))}`, ...row });
+  }
+  const max = Math.max(1, ...weeks.map((w) => w.sub + w.nw + w.ret));
+  const open = {
+    'Mislukte betalingen': [db.prepare("SELECT COUNT(*) n FROM orders WHERE status = 'mislukt'").get().n, '/admin/bestellingen?status=mislukt'],
+    'Onbeantwoorde contactberichten': [db.prepare('SELECT COUNT(*) n FROM contact_messages WHERE handled = 0').get().n, '/admin/lijsten#contact'],
+    'Mislukte e-mails': [db.prepare("SELECT COUNT(*) n FROM emails WHERE status = 'mislukt'").get().n, '/admin/emails'],
+    'E-mails in de wachtrij (Mailchimp nog niet gekoppeld)': [db.prepare("SELECT COUNT(*) n FROM emails WHERE status = 'wachtrij'").get().n, '/admin/emails'],
+    'Facturen nog niet naar Zenvoices': [settings.get('zenvoices_auto') ? db.prepare('SELECT COUNT(*) n FROM invoices WHERE zenvoices_sent_at IS NULL').get().n : 0, '/admin/facturen'],
+  };
+  res.send(adminPage(req, { title: 'Dashboard', body: html`
+  <div class="panel">
+    <h2>Eerstvolgende leverdag${nd ? html`: <span class="gold">${T.nice(nd)}</span>` : ''}</h2>
+    ${nd ? html`<div class="kpis" style="margin-bottom:10px">
+      <div class="kpi"><div class="l">Bestellingen</div><div class="v">${nextStats.n}</div></div>
+      <div class="kpi"><div class="l">Flessen</div><div class="v">${nextStats.b}</div></div>
+      <div class="kpi"><div class="l">Shots</div><div class="v">${nextStats.s}</div></div>
+      <div class="kpi"><div class="l">Omzet</div><div class="v">${euro(nextRev)}</div></div>
+    </div>
+    <div class="small">Bezetting: ${Math.round(delivery.used(nd) * 10) / 10} van ${delivery.capacity(nd)} flessen-equivalent (incl. geplande abonnementen) · bestellen tot ${delivery.cutoffText(nd)}</div>
+    <div class="bar" style="margin-top:6px"><span style="width:${Math.min(100, Math.round((delivery.used(nd) / Math.max(1, delivery.capacity(nd))) * 100))}%"></span></div>
+    <p style="margin-top:12px"><a class="btn small" href="/admin/pakdag?date=${nd}">Naar pakdag</a></p>` : html`<p class="muted">Geen leverdag gepland. Kijk bij de leverkalender.</p>`}
+  </div>
+  <div class="cols2">
+    ${Object.entries(P).map(([k, [a, b, label]]) => html`<div class="panel"><h2 style="text-transform:capitalize">${k}</h2>
+      <dl class="kv"><dt>Omzet</dt><dd>${euro(a.revenue)} ${delta(a.revenue, b.revenue)}</dd><dt>Bestellingen</dt><dd>${a.orders} ${delta(a.orders, b.orders)}</dd><dt>Nieuwe klanten</dt><dd>${a.newCustomers} ${delta(a.newCustomers, b.newCustomers)}</dd></dl>
+      <p class="small muted" style="margin:8px 0 0">${label}</p></div>`)}
+    <div class="panel"><h2>Abonnementen</h2><p class="kpi v" style="border:0;padding:0;background:none">${activeSubs}</p><p class="small muted">actieve abonnementen</p></div>
+  </div>
+  <div class="panel"><h2>Omzet laatste 8 weken</h2>
+    <div class="bars">${weeks.map((w) => html`<div class="col" title="${w.label}: ${euro(w.nw + w.ret + w.sub)}">
+      <div class="seg c-sub" style="height:${(w.sub / max) * 100}%"></div><div class="seg c-ret" style="height:${(w.ret / max) * 100}%"></div><div class="seg c-new" style="height:${(w.nw / max) * 100}%"></div>
+      <div class="lab">${w.label}</div></div>`)}</div>
+    <div class="legend"><span><i class="c-new"></i>nieuwe klanten</span><span><i class="c-ret"></i>terugkerend</span><span><i class="c-sub"></i>abonnement</span></div>
+  </div>
+  <div class="panel"><h2>Openstaande zaken</h2>
+    ${Object.entries(open).map(([label, [n, href]]) => html`<p style="margin:4px 0">${n ? html`<a href="${href}">${label}: <b>${n}</b></a>` : html`<span class="muted">${label}: 0</span>`}</p>`)}
+  </div>` }));
+});
+
+// ---- Leverkalender en leverstatus ----
+r.get('/leveren', need('instellingen', 'aanpassen'), (req, res) => {
+  const s = settings.all();
+  const days = [];
+  let d = T.today();
+  for (let i = 0; i < 84; i++, d = T.addDays(d, 1)) {
+    const ex = db.prepare('SELECT * FROM delivery_days WHERE date = ?').get(d);
+    if (s.delivery_weekdays.includes(T.weekday(d)) || ex) days.push({ date: d, ex, open: delivery.isDeliveryDay(d), used: delivery.used(d), cap: delivery.capacity(d) });
+  }
+  const wd = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+  res.send(adminPage(req, { title: 'Leverkalender', body: html`
+  <form class="panel form" method="post" action="/admin/leveren">${csrf(req)}
+    <h2>Leverstatus</h2>
+    <div class="choices">${[['open', 'Open: bestellen voor de eerstvolgende leverdag'], ['pauze', 'Pauze / vakantie'], ['prelaunch', 'Nog niet gestart (pre-launch)']].map(([v, l]) => html`<label><input type="radio" name="delivery_status" value="${v}" ${s.delivery_status === v ? raw('checked') : ''}><span>${l}</span></label>`)}</div>
+    <div class="two">
+      <label class="f">Eerste leverdag (bij pre-launch)<input type="date" name="first_delivery_date" value="${s.first_delivery_date}"></label>
+      <label class="f">Weer leveren vanaf (bij pauze)<input type="date" name="pause_until" value="${s.pause_until}"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="prelaunch_orders_allowed" value="1" ${s.prelaunch_orders_allowed ? raw('checked') : ''}> <span>In pre-launch al bestellen toestaan (voor de eerste leverdag). Uit = alleen wachtlijst.</span></label>
+    <h2 style="margin-top:12px">Leverdagen en besteltermijn</h2>
+    <div class="choices">${[1, 2, 3, 4, 5, 6, 0].map((n) => html`<label><input type="checkbox" name="delivery_weekdays" value="${n}" ${s.delivery_weekdays.includes(n) ? raw('checked') : ''}><span>${T.DAYS[n]}</span></label>`)}</div>
+    <div class="two">
+      <label class="f">Bestellen tot … dagen vóór de leverdag<input type="number" min="0" max="7" name="cutoff_days_before" value="${s.cutoff_days_before}"></label>
+      <label class="f">… om (uur)<input type="number" min="0" max="23" name="cutoff_hour" value="${s.cutoff_hour}"></label>
+    </div>
+    <h2 style="margin-top:12px">Capaciteit</h2>
+    <label class="f">Maximum per leverdag (flessen-equivalent; 1 shot = 0,1 fles)<input type="number" step="0.5" min="0" name="capacity_per_day" value="${s.capacity_per_day}"></label>
+    <label class="check"><input type="checkbox" name="show_remaining" value="1" ${s.show_remaining ? raw('checked') : ''}> <span>Op de site tonen hoeveel er nog beschikbaar is ("nog 12 flessen")</span></label>
+    <button class="btn">Opslaan</button>
+  </form>
+  <div class="panel"><h2>Komende 12 weken</h2>
+    <p class="small muted">Sluit een dag (vakantie, feestdag), geef een dag een eigen maximum, of voeg een extra leverdag toe.</p>
+    <div class="scroll-x"><table class="table"><thead><tr><th>Datum</th><th>Status</th><th>Bezetting</th><th>Aanpassen</th></tr></thead><tbody>
+    ${days.map((x) => html`<tr><td>${T.nice(x.date)}</td><td>${x.open ? html`<span class="badge ok">levert</span>` : html`<span class="badge warn">gesloten</span>`}${x.ex && x.ex.note ? html` <span class="small muted">${x.ex.note}</span>` : ''}</td>
+      <td>${Math.round(x.used * 10) / 10} / ${x.cap}</td>
+      <td><form class="inline" method="post" action="/admin/leveren/dag">${csrf(req)}<input type="hidden" name="date" value="${x.date}">
+        <select name="action" style="width:auto;padding:6px"><option value="">–</option><option value="sluiten">Sluiten</option><option value="openen">Weer openen</option><option value="maximum">Eigen maximum</option></select>
+        <input name="value" placeholder="max of notitie" style="width:120px;padding:6px"> <button class="btn small">OK</button></form></td></tr>`)}
+    </tbody></table></div>
+    <form class="filters" method="post" action="/admin/leveren/dag" style="margin-top:14px">${csrf(req)}<input type="hidden" name="action" value="extra">
+      <label class="f">Extra leverdag toevoegen<input type="date" name="date" required></label><button class="btn small">Toevoegen</button></form>
+  </div>` }));
+});
+r.post('/leveren', need('instellingen', 'aanpassen'), (req, res) => {
+  const b = req.body;
+  const st = ['open', 'pauze', 'prelaunch'].includes(b.delivery_status) ? b.delivery_status : 'open';
+  const changes = {
+    delivery_status: st, first_delivery_date: b.first_delivery_date || '', pause_until: b.pause_until || '',
+    prelaunch_orders_allowed: !!b.prelaunch_orders_allowed, show_remaining: !!b.show_remaining,
+    delivery_weekdays: [].concat(b.delivery_weekdays || []).map(Number).filter((n) => n >= 0 && n <= 6),
+    cutoff_days_before: Math.max(0, Math.min(7, Number(b.cutoff_days_before) || 0)), cutoff_hour: Math.max(0, Math.min(23, Number(b.cutoff_hour) || 0)),
+    capacity_per_day: Math.max(0, Number(b.capacity_per_day) || 0),
+  };
+  if (!changes.delivery_weekdays.length) changes.delivery_weekdays = [3];
+  for (const [k, v] of Object.entries(changes)) settings.set(k, v);
+  log(req, 'leverinstellingen gewijzigd', 'settings', null, changes);
+  flash(req, 'Opgeslagen. Abonnementen die op een gesloten dag vallen, schuiven automatisch op (klanten krijgen een mail).');
+  res.redirect('/admin/leveren');
+});
+r.post('/leveren/dag', need('instellingen', 'aanpassen'), (req, res) => {
+  const { date, action, value } = req.body;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return res.redirect('/admin/leveren');
+  const up = (cols) => db.prepare(`INSERT INTO delivery_days (date, closed, extra, capacity, note) VALUES (@date, @closed, @extra, @capacity, @note)
+    ON CONFLICT(date) DO UPDATE SET closed = @closed, extra = @extra, capacity = @capacity, note = @note`).run({ date, closed: 0, extra: 0, capacity: null, note: null, ...db.prepare('SELECT closed, extra, capacity, note FROM delivery_days WHERE date = ?').get(date), ...cols });
+  if (action === 'sluiten') up({ closed: 1, extra: 0, note: value || null });
+  if (action === 'openen') db.prepare('DELETE FROM delivery_days WHERE date = ?').run(date);
+  if (action === 'maximum') up({ capacity: Number(String(value).replace(',', '.')) || 0 });
+  if (action === 'extra') up({ extra: 1, closed: 0 });
+  log(req, `leverdag ${action}`, 'delivery_day', null, { date, value });
+  require('../lib/jobs').run();
+  res.redirect('/admin/leveren');
+});
+
+// ---- Producten en prijzen ----
+r.get('/producten', need('instellingen', 'aanpassen'), (req, res) => {
+  const ps = pricing.products(false);
+  const e = (c) => (c / 100).toFixed(2).replace('.', ',');
+  res.send(adminPage(req, { title: 'Producten & prijzen', body: html`
+  <p class="small muted">Prijzen inclusief btw. Staffels gelden per bestelling, en bij abonnementen per levering. Kostprijs is excl. btw (voor de margegrafieken).</p>
+  ${ps.map((p) => html`<form class="panel form" method="post" action="/admin/producten/${p.id}">${csrf(req)}
+    <h2>${p.name}</h2>
+    <div class="two"><label class="f">Naam<input name="name" value="${p.name}"></label><label class="f">Minimaal aantal<input type="number" name="min_qty" min="1" value="${p.min_qty}"></label></div>
+    <label class="f">Omschrijving<input name="description" value="${p.description || ''}"></label>
+    <table class="table"><thead><tr><th>Vanaf aantal</th><th>Losse prijs (€)</th><th>Abonnementsprijs (€)</th></tr></thead><tbody>
+    ${[...p.tiers, { min: '', price: '', sub_price: '' }].map((t) => html`<tr><td><input name="tier_min" value="${t.min}" style="width:90px"></td><td><input name="tier_price" value="${t.price === '' ? '' : e(t.price)}" style="width:110px"></td><td><input name="tier_sub" value="${t.sub_price === '' ? '' : e(t.sub_price)}" style="width:110px"></td></tr>`)}
+    </tbody></table><p class="small muted">Lege rij = nieuwe staffel toevoegen. Maak "vanaf aantal" leeg om een staffel te verwijderen.</p>
+    <div class="two"><label class="f">Kostprijs per stuk excl. btw (€)<input name="cost" value="${e(p.cost_cents)}"></label><label class="f">Btw-tarief (%)<input name="vat_rate" value="${p.vat_rate}"></label></div>
+    <label class="check"><input type="checkbox" name="active" value="1" ${p.active ? raw('checked') : ''}> <span>Te koop op de site</span></label>
+    <button class="btn small">Opslaan</button></form>`)}` }));
+});
+r.post('/producten/:id', need('instellingen', 'aanpassen'), (req, res) => {
+  const b = req.body;
+  const cents = (v) => Math.round(Number(String(v || '').replace(',', '.')) * 100);
+  const mins = [].concat(b.tier_min), prices = [].concat(b.tier_price), subs = [].concat(b.tier_sub);
+  const tiers = mins.map((m, i) => ({ min: Number(m), price: cents(prices[i]), sub_price: cents(subs[i]) })).filter((t) => t.min > 0 && t.price > 0 && t.sub_price > 0).sort((a, c) => a.min - c.min);
+  if (!tiers.length) { flash(req, 'Minimaal één staffel nodig.', 'error'); return res.redirect('/admin/producten'); }
+  db.prepare('UPDATE products SET name = ?, description = ?, min_qty = ?, tiers = ?, cost_cents = ?, vat_rate = ?, active = ? WHERE id = ?')
+    .run(String(b.name), String(b.description || ''), Math.max(1, Number(b.min_qty) || 1), JSON.stringify(tiers), cents(b.cost), Number(String(b.vat_rate).replace(',', '.')) || 9, b.active ? 1 : 0, req.params.id);
+  log(req, 'product gewijzigd', 'product', Number(req.params.id), { tiers });
+  flash(req, 'Prijzen opgeslagen.'); res.redirect('/admin/producten');
+});
+
+// ---- Algemene instellingen ----
+const GENERAL = [
+  ['shipping_cents', 'Verzendkosten flessen / grote bestelling (Trunkrs), €', 'euro'],
+  ['shipping_shots_cents', 'Verzendkosten alleen shots (PostNL brievenbuspakje), €', 'euro'],
+  ['shipping_shots_max', 'Maximaal aantal shots in een brievenbuspakje', 'number'],
+  ['vat_rate', 'Btw-tarief (%)', 'number'],
+  ['banner_text', 'Eigen tekst in de balk bovenaan (leeg = automatisch de leverdag)', 'text'],
+  ['whatsapp_number', 'WhatsApp-nummer (bijv. 31612345678)', 'text'],
+  ['contact_email', 'Contact e-mailadres', 'text'],
+  ['instagram_url', 'Instagram-link', 'text'], ['tiktok_url', 'TikTok-link', 'text'],
+  ['company_line', 'Bedrijfsregel (footer en factuur)', 'text'], ['kvk', 'KvK-nummer', 'text'], ['btw', 'Btw-nummer', 'text'], ['address', 'Adres', 'text'],
+  ['best_before_days', 'Houdbaarheid na persen (dagen, voor batches)', 'number'],
+  ['ginger_g_per_bottle', 'Gram gember per fles (productielijst)', 'number'], ['lemon_g_per_bottle', 'Gram citroen per fles (productielijst)', 'number'],
+  ['attribution_days', 'Herkomst onthouden (dagen)', 'number'],
+  ['zenvoices_email', 'Zenvoices-aanleveradres verkoopfacturen', 'text'],
+  ['zenvoices_auto', 'Facturen automatisch naar Zenvoices sturen', 'bool'],
+  ['organic_enabled', '"Biologisch" tonen op de site (ALLEEN met Skal-certificaat!)', 'bool'],
+];
+r.get('/instellingen', need('instellingen', 'aanpassen'), (req, res) => {
+  const s = settings.all();
+  res.send(adminPage(req, { title: 'Instellingen', body: html`<form class="panel form" method="post">${csrf(req)}
+    ${GENERAL.map(([k, label, type]) => type === 'bool'
+      ? html`<label class="check"><input type="checkbox" name="${k}" value="1" ${s[k] ? raw('checked') : ''}> <span>${label}</span></label>`
+      : html`<label class="f">${label}<input name="${k}" value="${type === 'euro' ? (s[k] / 100).toFixed(2).replace('.', ',') : s[k]}"></label>`)}
+    <button class="btn">Opslaan</button></form>
+    <div class="panel"><h2>Koppelingen</h2>
+      <dl class="kv"><dt>Stripe</dt><dd>${process.env.STRIPE_SECRET_KEY ? (process.env.STRIPE_SECRET_KEY.startsWith('sk_live') ? 'gekoppeld (LIVE)' : 'gekoppeld (test)') : 'nog niet gekoppeld (testbetalingen)'}${process.env.STRIPE_WEBHOOK_SECRET ? ' · webhook ingesteld' : ''}</dd>
+      <dt>Mailchimp</dt><dd>${process.env.MAILCHIMP_TRANSACTIONAL_KEY ? 'gekoppeld' : 'nog niet gekoppeld (mails blijven in de wachtrij)'}</dd></dl>
+      <p class="small muted">Sleutels staan niet in de admin maar veilig in het .env-bestand op de server.</p></div>` }));
+});
+r.post('/instellingen', need('instellingen', 'aanpassen'), (req, res) => {
+  const changes = {};
+  for (const [k, , type] of GENERAL) {
+    const v = req.body[k];
+    changes[k] = type === 'bool' ? !!v : type === 'euro' ? Math.round(Number(String(v || '0').replace(',', '.')) * 100) : type === 'number' ? Number(String(v || '0').replace(',', '.')) : String(v || '').trim();
+    settings.set(k, changes[k]);
+  }
+  log(req, 'instellingen gewijzigd', 'settings', null, changes);
+  flash(req, 'Instellingen opgeslagen.'); res.redirect('/admin/instellingen');
+});
+
+// ---- Gebruikers en rechten (alleen hoofdbeheerder) ----
+function permForm(req, u = {}) {
+  const p = u.permissions ? JSON.parse(u.permissions) : {};
+  return html`<table class="table perm-table"><tbody>${SECTIONS.map(([key, label, levels]) => html`<tr><td>${label}</td><td>
+    <div class="choices"><label><input type="radio" name="p_${key}" value="" ${!p[key] ? raw('checked') : ''}><span>geen</span></label>
+    ${levels.map((l) => html`<label><input type="radio" name="p_${key}" value="${l}" ${p[key] === l ? raw('checked') : ''}><span>${l}</span></label>`)}</div></td></tr>`)}</tbody></table>`;
+}
+const readPerms = (b) => Object.fromEntries(SECTIONS.map(([k]) => [k, b[`p_${k}`]]).filter(([, v]) => v));
+r.get('/gebruikers', ownerOnly, (req, res) => {
+  const users = db.prepare('SELECT * FROM admin_users ORDER BY is_owner DESC, name').all();
+  res.send(adminPage(req, { title: 'Gebruikers en rechten', body: html`
+  <div class="panel scroll-x"><table class="table"><thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Laatst ingelogd</th><th></th></tr></thead><tbody>
+  ${users.map((u) => html`<tr><td>${u.name}</td><td>${u.email}</td><td>${u.is_owner ? 'hoofdbeheerder' : Object.keys(JSON.parse(u.permissions || '{}')).length + ' onderdelen'}${u.active ? '' : html` <span class="badge warn">ingetrokken</span>`}</td><td>${T.niceDateTime(u.last_login_at)}</td><td>${u.is_owner ? '' : html`<a href="/admin/gebruikers/${u.id}">Aanpassen</a>`}</td></tr>`)}
+  </tbody></table></div>
+  <form class="panel form" method="post" action="/admin/gebruikers">${csrf(req)}<h2>Medewerker toevoegen</h2>
+    <div class="two"><label class="f">Naam<input name="name" required></label><label class="f">E-mailadres<input type="email" name="email" required></label></div>
+    <label class="f">Tijdelijk wachtwoord (minimaal 10 tekens; laat de medewerker het daarna zelf wijzigen)<input name="password" minlength="10" required></label>
+    <label class="f">Kant-en-klare rol (daarna per vinkje aan te passen)<select name="preset"><option value="">Zelf kiezen hieronder</option>${Object.keys(PRESETS).map((k) => html`<option>${k}</option>`)}</select></label>
+    ${permForm(req)}<button class="btn">Toevoegen</button></form>` }));
+});
+r.post('/gebruikers', ownerOnly, (req, res) => {
+  const b = req.body;
+  if (String(b.password || '').length < 10) { flash(req, 'Wachtwoord moet minimaal 10 tekens zijn.', 'error'); return res.redirect('/admin/gebruikers'); }
+  const perms = PRESETS[b.preset] ? { ...PRESETS[b.preset], ...readPerms(b) } : readPerms(b);
+  try {
+    const id = db.prepare('INSERT INTO admin_users (name, email, password_hash, permissions) VALUES (?,?,?,?)').run(b.name, String(b.email).toLowerCase(), session.hashPassword(b.password), JSON.stringify(perms)).lastInsertRowid;
+    log(req, 'gebruiker toegevoegd', 'admin_user', id, { name: b.name, perms });
+    flash(req, `${b.name} is toegevoegd.`);
+  } catch (e) { flash(req, 'Dit e-mailadres bestaat al.', 'error'); }
+  res.redirect('/admin/gebruikers');
+});
+r.get('/gebruikers/:id', ownerOnly, (req, res) => {
+  const u = db.prepare('SELECT * FROM admin_users WHERE id = ? AND is_owner = 0').get(req.params.id);
+  if (!u) return res.redirect('/admin/gebruikers');
+  res.send(adminPage(req, { title: u.name, body: html`<form class="panel form" method="post">${csrf(req)}
+    <div class="two"><label class="f">Naam<input name="name" value="${u.name}"></label><label class="f">E-mailadres<input type="email" name="email" value="${u.email}"></label></div>
+    <label class="f">Nieuw wachtwoord <span class="opt">(leeg = niet wijzigen)</span><input name="password" minlength="10"></label>
+    <label class="check"><input type="checkbox" name="active" value="1" ${u.active ? raw('checked') : ''}> <span>Toegang actief (uitvinken = direct intrekken)</span></label>
+    ${permForm(req, u)}<button class="btn">Opslaan</button></form>` }));
+});
+r.post('/gebruikers/:id', ownerOnly, (req, res) => {
+  const b = req.body;
+  const u = db.prepare('SELECT * FROM admin_users WHERE id = ? AND is_owner = 0').get(req.params.id);
+  if (!u) return res.redirect('/admin/gebruikers');
+  db.prepare('UPDATE admin_users SET name = ?, email = ?, active = ?, permissions = ? WHERE id = ?').run(b.name, String(b.email).toLowerCase(), b.active ? 1 : 0, JSON.stringify(readPerms(b)), u.id);
+  if (String(b.password || '').length >= 10) db.prepare('UPDATE admin_users SET password_hash = ? WHERE id = ?').run(session.hashPassword(b.password), u.id);
+  if (!b.active) db.prepare("DELETE FROM sessions WHERE data LIKE ?").run(`%"adminId":${u.id}%`);
+  log(req, 'gebruiker gewijzigd', 'admin_user', u.id, { active: !!b.active, perms: readPerms(b) });
+  flash(req, 'Opgeslagen.'); res.redirect('/admin/gebruikers');
+});
+
+r.get('/logboek', ownerOnly, (req, res) => {
+  const rows = db.prepare('SELECT * FROM audit_log ORDER BY id DESC LIMIT 300').all();
+  res.send(adminPage(req, { title: 'Logboek', body: html`<div class="panel scroll-x"><table class="table"><thead><tr><th>Wanneer</th><th>Wie</th><th>Wat</th><th>Details</th></tr></thead><tbody>
+    ${rows.map((x) => html`<tr><td>${T.niceDateTime(x.created_at)}</td><td>${x.who}</td><td>${x.action}${x.entity ? html` <span class="muted small">${x.entity} ${x.entity_id || ''}</span>` : ''}</td><td class="wrap small muted">${(x.details || '').slice(0, 300)}</td></tr>`)}
+  </tbody></table></div>` }));
+});
+
+r.use(require('./admin-orders'));
+r.use(require('./admin-customers'));
+
+module.exports = r;

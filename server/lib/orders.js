@@ -1,0 +1,65 @@
+// Bestellingen aanmaken, betaald zetten, facturen en bevestigingsmails.
+const db = require('./db');
+const T = require('./time');
+const mail = require('./mail');
+const { html, euro } = require('./html');
+
+function nextNumber(prefix, table, col) {
+  const year = T.today().slice(0, 4);
+  const like = `${prefix}${year}-%`;
+  const last = db.prepare(`SELECT ${col} AS n FROM ${table} WHERE ${col} LIKE ? ORDER BY id DESC LIMIT 1`).get(like);
+  const seq = last ? Number(last.n.split('-').pop()) + 1 : 1;
+  return `${prefix}${year}-${String(seq).padStart(5, '0')}`;
+}
+
+function create({ customer, data, quote, deliveryDate, type = 'los', subscriptionId = null, touch = null }) {
+  const isFirst = customer ? !db.prepare("SELECT 1 FROM orders WHERE customer_id = ? AND status IN ('betaald','verzonden')").get(customer.id) : 1;
+  const tx = db.transaction(() => {
+    const number = nextNumber('GG', 'orders', 'number');
+    const r = db.prepare(`INSERT INTO orders (number, customer_id, type, subscription_id, delivery_date, email, first_name, last_name, phone, company, vat_number,
+      street, house_number, postcode, city, country, subtotal_cents, list_total_cents, discount_cents, shipping_cents, total_cents, vat_cents, carrier,
+      source, touch, campaign_code, newsletter, is_first_order, guest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      number, customer ? customer.id : null, type, subscriptionId, deliveryDate, data.email, data.first_name, data.last_name, data.phone || null,
+      data.company || null, data.vat_number || null, data.street, data.house_number, data.postcode, data.city, data.country || 'NL',
+      quote.subtotal_cents, quote.list_total_cents, quote.discount_cents, quote.shipping_cents, quote.total_cents, quote.vat_cents, quote.carrier,
+      touch ? touch.source : null, touch ? JSON.stringify(touch) : null, data.campaign_code || null, data.newsletter ? 1 : 0, isFirst ? 1 : 0,
+      customer && customer.password_hash ? 0 : 1);
+    const ins = db.prepare('INSERT INTO order_items (order_id, product_id, name, kind, qty, unit_cents, list_unit_cents, vat_rate, free_reason) VALUES (?,?,?,?,?,?,?,?,?)');
+    for (const l of quote.lines) ins.run(r.lastInsertRowid, l.product_id, l.name, l.kind, l.qty, l.unit_cents, l.list_unit_cents, l.vat_rate, l.free_reason);
+    return r.lastInsertRowid;
+  });
+  return get(tx());
+}
+
+const get = (id) => db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+const items = (id) => db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(id);
+
+function createInvoice(order, type = 'factuur', total = order.total_cents, vat = order.vat_cents) {
+  const number = nextNumber(type === 'factuur' ? 'F' : 'C', 'invoices', 'number');
+  db.prepare('INSERT INTO invoices (number, order_id, type, total_cents, vat_cents) VALUES (?,?,?,?,?)').run(number, order.id, type, total, vat);
+  return number;
+}
+
+// Zet een bestelling op betaald (idempotent), maak factuur, stuur bevestiging.
+function markPaid(orderId, { paymentIntent = null, method = null } = {}) {
+  const o = get(orderId);
+  if (!o || o.status !== 'open' && o.status !== 'mislukt') return o;
+  db.prepare("UPDATE orders SET status = 'betaald', paid_at = CURRENT_TIMESTAMP, stripe_payment_intent = COALESCE(?, stripe_payment_intent), payment_method = COALESCE(?, payment_method) WHERE id = ?")
+    .run(paymentIntent, method, orderId);
+  // Gratis account-shot is nu gebruikt
+  if (items(orderId).some((i) => i.free_reason === 'account') && o.customer_id) db.prepare('UPDATE customers SET free_shot_available = 0 WHERE id = ?').run(o.customer_id);
+  // Herkomst bij eerste bestelling vastleggen op de klant
+  if (o.customer_id && o.is_first_order && o.touch) db.prepare('UPDATE customers SET last_touch = COALESCE(last_touch, ?), source = COALESCE(source, ?) WHERE id = ?').run(o.touch, o.source, o.customer_id);
+  const inv = createInvoice(get(orderId));
+  const paid = get(orderId);
+  mail.send({
+    to: paid.email, kind: 'orderbevestiging', customer_id: paid.customer_id, order_id: paid.id,
+    subject: `Je bestelling ${paid.number} bij Ginger Gold`, title: `Dank je wel, ${paid.first_name}!`,
+    body: html`<p>We hebben je bestelling ontvangen. We persen hem vers op <b>${T.nice(paid.delivery_date)}</b> en versturen hem dezelfde dag.</p>
+      ${mail.orderTable(paid, items(orderId))}
+      <p style="font-size:13px;color:#9fb3a3">Factuur ${inv} vind je in je account (of vraag hem op via WhatsApp of e-mail).</p>`,
+  });
+  return paid;
+}
+
+module.exports = { create, get, items, markPaid, createInvoice, nextNumber };

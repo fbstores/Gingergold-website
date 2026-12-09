@@ -1,0 +1,7 @@
+// Start de webshop. Instellingen via omgevingsvariabelen (zie .env.example).
+try { process.loadEnvFile(require('path').join(__dirname, '..', '.env')); } catch (e) { /* geen .env: prima */ }
+const app = require('./app');
+const jobs = require('./lib/jobs');
+const port = Number(process.env.PORT || 3000);
+app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Ginger Gold draait op http://localhost:${port}`));
+jobs.start();
