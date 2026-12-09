@@ -62,3 +62,19 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .daynav .btn.disabled { opacity: .3; pointer-events: none; }
 .daynav-date { display: flex; flex-direction: column; gap: 2px; }
 .daynav-date input { padding: 8px 10px; width: auto; color-scheme: dark; }
+
+/* Dashboard: periodeknoppen en bestellijst */
+.seg-tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+.seg-tabs a { flex: 1 1 0; min-width: 0; text-align: center; padding: 10px 4px; font-size: .9rem; border: 1px solid rgba(212,175,55,.35); border-radius: 8px; text-decoration: none; color: inherit; font-weight: 600; white-space: nowrap; }
+.seg-tabs a.on { background: linear-gradient(135deg,#f3df9a,#c9a24b); color: #111; border-color: transparent; }
+.seg-tabs a.on-other { border-color: #c9a24b; color: #e8cf86; }
+.dash .daynav { margin-bottom: 14px; justify-content: space-between; flex-wrap: nowrap; }
+.daynav-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.daynav-mid input { padding: 6px 10px; width: auto; color-scheme: dark; }
+.kpi .small { margin-top: 2px; }
+.olist { display: flex; flex-direction: column; }
+.orow { display: flex; justify-content: space-between; gap: 12px; padding: 12px 4px; border-top: 1px solid rgba(255,255,255,.08); text-decoration: none; color: inherit; }
+.orow:first-child { border-top: 0; }
+.orow:hover { background: rgba(255,255,255,.03); }
+.o-main { min-width: 0; }
+.o-amt { font-weight: 700; white-space: nowrap; }

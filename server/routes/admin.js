@@ -108,74 +108,74 @@ function delta(a, b) {
 r.get('/', need('dashboard'), (req, res) => {
   const realToday = T.today();
   const q = String(req.query.dag || '');
-  const today = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= realToday ? q : realToday;  // gekozen dag (standaard vandaag)
-  const next = delivery.upcoming(1)[0];
-  const nd = next ? next.date : null;
-  const nextStats = nd ? db.prepare(`SELECT COUNT(DISTINCT o.id) n, COALESCE(SUM(CASE WHEN oi.kind='fles' THEN oi.qty END),0) b, COALESCE(SUM(CASE WHEN oi.kind='shot' THEN oi.qty END),0) s
-    FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.delivery_date = ? AND o.status IN ('betaald','verzonden')`).get(nd) : null;
-  const nextRev = nd ? db.prepare(`SELECT COALESCE(SUM(total_cents),0) v FROM orders WHERE delivery_date = ? AND status IN ('betaald','verzonden')`).get(nd).v : 0;
-  const wd = (T.weekday(today) + 6) % 7; // maandag = 0
-  const weekStart = T.addDays(today, -wd);
-  const monthStart = today.slice(0, 8) + '01';
-  const prevMonthEnd = T.addDays(monthStart, -1);
-  const prevMonthStart = prevMonthEnd.slice(0, 8) + '01';
-  const P = {
-    [today === realToday ? 'vandaag' : T.nice(today)]: [periodStats(today, today), periodStats(T.addDays(today, -7), T.addDays(today, -7)), 'vs. zelfde dag week ervoor'],
-    [today === realToday ? 'deze week' : 'week t/m deze dag']: [periodStats(weekStart, today), periodStats(T.addDays(weekStart, -7), T.addDays(today, -7)), 'vs. week ervoor'],
-    [today === realToday ? 'deze maand' : 'maand t/m deze dag']: [periodStats(monthStart, today), periodStats(prevMonthStart, prevMonthEnd), 'vs. maand ervoor'],
-  };
-  const activeSubs = db.prepare("SELECT COUNT(*) n FROM subscriptions WHERE status = 'actief'").get().n;
-  // Omzet laatste 8 weken: nieuw / terugkerend / abonnement
-  const weeks = [];
-  for (let i = 7; i >= 0; i--) {
-    const s = T.addDays(weekStart, -7 * i), e = T.addDays(s, 6);
-    const row = db.prepare(`SELECT COALESCE(SUM(CASE WHEN type='abonnement' THEN total_cents END),0) sub, COALESCE(SUM(CASE WHEN type!='abonnement' AND is_first_order=1 THEN total_cents END),0) nw,
-      COALESCE(SUM(CASE WHEN type!='abonnement' AND is_first_order=0 THEN total_cents END),0) ret FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ?`).get(s, e);
-    weeks.push({ label: `${Number(s.slice(8))}/${Number(s.slice(5, 7))}`, ...row });
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= realToday ? q : realToday;
+  const per = ['dag', 'week', 'maand'].includes(req.query.periode) ? req.query.periode : 'dag';
+  // Periode bepalen rond de gekozen dag
+  const wd = (T.weekday(day) + 6) % 7; // maandag = 0
+  let from, to, prevFrom, prevTo, back, fwd, label;
+  if (per === 'dag') {
+    from = to = day; prevFrom = prevTo = T.addDays(day, -7);
+    back = T.addDays(day, -1); fwd = T.addDays(day, 1);
+    label = day === realToday ? 'Vandaag' : T.nice(day);
+  } else if (per === 'week') {
+    from = T.addDays(day, -wd); to = T.addDays(from, 6); prevFrom = T.addDays(from, -7); prevTo = T.addDays(to, -7);
+    back = T.addDays(from, -7); fwd = T.addDays(from, 7);
+    label = `Week ${T.nice(from, false)} – ${T.nice(to, false)}`;
+  } else {
+    from = day.slice(0, 8) + '01';
+    const nm = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 1)).toISOString().slice(0, 10);
+    to = T.addDays(nm, -1); prevTo = T.addDays(from, -1); prevFrom = prevTo.slice(0, 8) + '01';
+    back = prevFrom; fwd = nm;
+    label = (m => m[0].toUpperCase() + m.slice(1))(T.MONTHS[Number(day.slice(5, 7)) - 1]) + ` ${day.slice(0, 4)}`;
   }
-  const max = Math.max(1, ...weeks.map((w) => w.sub + w.nw + w.ret));
+  if (fwd > realToday) fwd = null;
+  const a = periodStats(from, to), b = periodStats(prevFrom, prevTo);
+  const list = db.prepare(`SELECT * FROM orders WHERE status IN ('betaald','verzonden','terugbetaald') AND date(paid_at) BETWEEN ? AND ? ORDER BY paid_at DESC`).all(from, to);
+  const items = list.length ? db.prepare(`SELECT oi.order_id, oi.kind, oi.qty, oi.free_reason FROM order_items oi WHERE oi.order_id IN (${list.map(() => '?').join(',')})`).all(...list.map((o) => o.id)) : [];
+  const bottles = items.filter((i) => i.kind === 'fles').reduce((t, i) => t + i.qty, 0);
+  const shots = items.filter((i) => i.kind === 'shot').reduce((t, i) => t + i.qty, 0);
+  const content = (id) => items.filter((i) => i.order_id === id).map((i) => `${i.qty}× ${i.kind === 'fles' ? 'fles 300 ml' : 'shot 30 ml'}${i.free_reason ? ' (gratis)' : ''}`).join(', ');
+  const next = delivery.upcoming(1)[0];
+  const withOrders = db.prepare("SELECT delivery_date d, COUNT(*) n FROM orders WHERE delivery_date >= ? AND status IN ('betaald','verzonden') GROUP BY d ORDER BY d LIMIT 1").get(realToday);
+  const nd = [withOrders && withOrders.d, next && next.date].filter(Boolean).sort()[0];
   const open = {
     'Mislukte betalingen': [db.prepare("SELECT COUNT(*) n FROM orders WHERE status = 'mislukt'").get().n, '/admin/bestellingen?status=mislukt'],
     'Onbeantwoorde contactberichten': [db.prepare('SELECT COUNT(*) n FROM contact_messages WHERE handled = 0').get().n, '/admin/lijsten#contact'],
     'Mislukte e-mails': [db.prepare("SELECT COUNT(*) n FROM emails WHERE status = 'mislukt'").get().n, '/admin/emails'],
-    'E-mails in de wachtrij (Mailchimp nog niet gekoppeld)': [db.prepare("SELECT COUNT(*) n FROM emails WHERE status = 'wachtrij'").get().n, '/admin/emails'],
-    'Facturen nog niet naar Zenvoices': [settings.get('zenvoices_auto') ? db.prepare('SELECT COUNT(*) n FROM invoices WHERE zenvoices_sent_at IS NULL').get().n : 0, '/admin/facturen'],
   };
+  const openItems = Object.entries(open).filter(([, [n]]) => n);
+  const link = (o) => `/admin?periode=${o.periode || per}&dag=${o.dag || day}`;
   res.send(adminPage(req, { title: 'Dashboard', body: html`
-  <div class="panel">
-    <h2>Eerstvolgende leverdag${nd ? html`: <span class="gold">${T.nice(nd)}</span>` : ''}</h2>
-    ${nd ? html`<div class="kpis" style="margin-bottom:10px">
-      <div class="kpi"><div class="l">Bestellingen</div><div class="v">${nextStats.n}</div></div>
-      <div class="kpi"><div class="l">Flessen</div><div class="v">${nextStats.b}</div></div>
-      <div class="kpi"><div class="l">Shots</div><div class="v">${nextStats.s}</div></div>
-      <div class="kpi"><div class="l">Omzet</div><div class="v">${euro(nextRev)}</div></div>
+  <div class="panel dash">
+    <div class="seg-tabs">
+      ${[['dag', 'Vandaag'], ['week', 'Deze week'], ['maand', 'Deze maand']].map(([k, t]) => html`<a class="${per === k && day === realToday ? 'on' : per === k ? 'on-other' : ''}" href="/admin?periode=${k}">${t}</a>`)}
     </div>
-    <div class="small">Bezetting: ${Math.round(delivery.used(nd) * 10) / 10} van ${delivery.capacity(nd)} flessen-equivalent (incl. geplande abonnementen) · bestellen tot ${delivery.cutoffText(nd)}</div>
-    <div class="bar" style="margin-top:6px"><span style="width:${Math.min(100, Math.round((delivery.used(nd) / Math.max(1, delivery.capacity(nd))) * 100))}%"></span></div>
-    <p style="margin-top:12px"><a class="btn small" href="/admin/pakdag?date=${nd}">Naar pakdag</a></p>` : html`<p class="muted">Geen leverdag gepland. Kijk bij de leverkalender.</p>`}
+    <form class="daynav" method="get" action="/admin">
+      <input type="hidden" name="periode" value="${per}">
+      <a class="btn small ghost" href="${link({ dag: back })}" aria-label="Vorige">‹</a>
+      <div class="daynav-mid"><b>${label}</b>
+        <input type="date" name="dag" value="${day}" max="${realToday}" data-autosubmit aria-label="Kies een dag"></div>
+      ${fwd ? html`<a class="btn small ghost" href="${link({ dag: fwd })}" aria-label="Volgende">›</a>` : html`<span class="btn small ghost disabled" aria-hidden="true">›</span>`}
+    </form>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Omzet</div><div class="v">${euro(a.revenue)}</div><div class="small">${delta(a.revenue, b.revenue)}</div></div>
+      <div class="kpi"><div class="l">Bestellingen</div><div class="v">${a.orders}</div><div class="small">${delta(a.orders, b.orders)}</div></div>
+      <div class="kpi"><div class="l">Flessen · shots</div><div class="v">${bottles} · ${shots}</div></div>
+      <div class="kpi"><div class="l">Nieuwe klanten</div><div class="v">${a.newCustomers}</div><div class="small">${delta(a.newCustomers, b.newCustomers)}</div></div>
+    </div>
+    <p class="small muted" style="margin:6px 0 0">Vergeleken met ${per === 'dag' ? 'dezelfde dag een week eerder' : per === 'week' ? 'de week ervoor' : 'de maand ervoor'}. Telt betaalde bestellingen op de dag van betaling.</p>
   </div>
-  <form class="daynav panel" method="get" action="/admin">
-    <a class="btn small ghost" href="/admin?dag=${T.addDays(today, -1)}" aria-label="Vorige dag">‹</a>
-    <label class="daynav-date"><span class="small muted">Omzet bekijken van</span>
-      <input type="date" name="dag" value="${today}" max="${realToday}" data-autosubmit></label>
-    ${today < realToday ? html`<a class="btn small ghost" href="/admin?dag=${T.addDays(today, 1)}" aria-label="Volgende dag">›</a>` : html`<span class="btn small ghost disabled" aria-hidden="true">›</span>`}
-    ${today !== realToday ? html`<a class="small" href="/admin">Naar vandaag</a>` : ''}
-    <noscript><button class="btn small">Toon</button></noscript>
-  </form>
-  <div class="cols2">
-    ${Object.entries(P).map(([k, [a, b, label]]) => html`<div class="panel"><h2>${k.charAt(0).toUpperCase() + k.slice(1)}</h2>
-      <dl class="kv"><dt>Omzet</dt><dd>${euro(a.revenue)} ${delta(a.revenue, b.revenue)}</dd><dt>Bestellingen</dt><dd>${a.orders} ${delta(a.orders, b.orders)}</dd><dt>Nieuwe klanten</dt><dd>${a.newCustomers} ${delta(a.newCustomers, b.newCustomers)}</dd></dl>
-      <p class="small muted" style="margin:8px 0 0">${label}</p></div>`)}
-    <div class="panel"><h2>Abonnementen</h2><p class="kpi v" style="border:0;padding:0;background:none">${activeSubs}</p><p class="small muted">actieve abonnementen</p></div>
+  <div class="panel">
+    <h2>Bestellingen (${list.length})</h2>
+    ${list.length ? html`<div class="olist">${list.map((o) => html`<a class="orow" href="/admin/bestellingen/${o.id}">
+      <span class="o-main"><b>${o.first_name} ${o.last_name}</b> <span class="muted small">${o.number}${o.type === 'abonnement' ? ' · abonnement' : ''}${o.status !== 'betaald' ? ' · ' + o.status : ''}</span><br>
+        <span class="small">${content(o.id)}</span> <span class="small muted">· ${T.niceDateTime(o.paid_at)} · levering ${T.nice(o.delivery_date)}</span></span>
+      <span class="o-amt">${euro(o.total_cents)}</span></a>`)}</div>` : html`<p class="muted">Geen bestellingen in deze periode.</p>`}
   </div>
-  <div class="panel"><h2>Omzet laatste 8 weken</h2>
-    <div class="bars">${weeks.map((w) => html`<div class="col" title="${w.label}: ${euro(w.nw + w.ret + w.sub)}">
-      <div class="seg c-sub" style="height:${(w.sub / max) * 100}%"></div><div class="seg c-ret" style="height:${(w.ret / max) * 100}%"></div><div class="seg c-new" style="height:${(w.nw / max) * 100}%"></div>
-      <div class="lab">${w.label}</div></div>`)}</div>
-    <div class="legend"><span><i class="c-new"></i>nieuwe klanten</span><span><i class="c-ret"></i>terugkerend</span><span><i class="c-sub"></i>abonnement</span></div>
-  </div>
-  <div class="panel"><h2>Openstaande zaken</h2>
-    ${Object.entries(open).map(([label, [n, href]]) => html`<p style="margin:4px 0">${n ? html`<a href="${href}">${label}: <b>${n}</b></a>` : html`<span class="muted">${label}: 0</span>`}</p>`)}
+  <div class="panel small">
+    ${nd ? html`Eerstvolgende leverdag: <a href="/admin/pakdag?date=${nd}"><b>${T.nice(nd)}</b></a> · ${Math.round(delivery.used(nd) * 10) / 10} van ${delivery.capacity(nd)} flessen-equivalent` : html`<span class="muted">Geen leverdag gepland.</span>`}
+    · ${db.prepare("SELECT COUNT(*) n FROM subscriptions WHERE status = 'actief'").get().n} actieve abonnementen
+    ${openItems.length ? html`<br>${openItems.map(([l, [n, href]]) => html`<a href="${href}">${l}: <b>${n}</b></a> `)}` : ''}
   </div>` }));
 });
 
