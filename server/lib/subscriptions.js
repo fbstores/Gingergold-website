@@ -11,7 +11,7 @@ const payments = require('./payments');
 const mail = require('./mail');
 const { html, euro } = require('./html');
 
-const FREQUENCIES = [1, 2, 3, 4, 6, 8];
+const FREQUENCIES = [1, 2, 3, 4]; // Frank (9 dec): max 4 weken, langer is het sap niet houdbaar.
 const CANCEL_REASONS = ['Te duur', 'Te sterk', 'Ik heb nog genoeg', 'Ik drink het minder vaak', 'Niet tevreden over de levering', 'Ik probeer iets anders', 'Anders'];
 
 const get = (id) => db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(id);

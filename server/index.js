@@ -6,4 +6,6 @@ const port = Number(process.env.PORT || 3000);
 app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Ginger Gold draait op http://localhost:${port}`));
 require('./lib/proefklant').run();
 require('./lib/orders').shortenOrderNumbers();
+// Frank (9 dec): geen abonnementen langer dan elke 4 weken.
+require('./lib/db').prepare('UPDATE subscriptions SET frequency_weeks = 4 WHERE frequency_weeks > 4').run();
 jobs.start();

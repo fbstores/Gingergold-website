@@ -233,7 +233,7 @@ Uitgangspunt: mensen nergens aan vastzetten. Geen mailtjes of telefoontjes nodig
 
 **Samenstellen**
 - Elke mix van flessen en shots, in elk aantal (shots minimaal 3).
-- Frequentie: elke week, of elke 2, 3, 4, 6 of 8 weken.
+- Frequentie: elke week, of elke 2, 3 of 4 weken (Frank 9 dec: 6 en 8 weken weg, sap is max 4 weken houdbaar).
 - Bezorgdag: voorlopig altijd woensdag; later kiezen uit meerdere dagen.
 
 **Volgende levering**

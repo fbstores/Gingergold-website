@@ -120,13 +120,13 @@ function home(req) {
     <div>
       <p class="eyebrow">Abonnement</p>
       <h2>Altijd vers in huis. <span class="gold">Nergens aan vast.</span></h2>
-      <p>Kies je flessen en shots, kies hoe vaak (elke week tot elke 8 weken) en je krijgt 10% extra korting. Overslaan, verschuiven, pauzeren of opzeggen doe je zelf, met één klik. Geen mailtjes, geen telefoontjes, geen minimale looptijd.</p>
+      <p>Kies je flessen en shots, kies hoe vaak (elke week tot elke 4 weken) en je krijgt 10% extra korting. Overslaan, verschuiven, pauzeren of opzeggen doe je zelf, met één klik. Geen mailtjes, geen telefoontjes, geen minimale looptijd.</p>
       <a class="btn" href="/abonnement">Stel je abonnement samen</a>
     </div>
     <div class="card black">
       <ul style="margin:0;padding-left:20px;line-height:2.1">
         <li>10% extra korting op elke levering</li>
-        <li>Elke 1, 2, 3, 4, 6 of 8 weken</li>
+        <li>Elke 1, 2, 3 of 4 weken</li>
         <li>Levering overslaan met één klik</li>
         <li>Vakantiestand: pauzeren van datum tot datum</li>
         <li>Direct en kosteloos opzeggen</li>
