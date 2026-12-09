@@ -23,7 +23,7 @@ function topbar() {
   const custom = settings.get('banner_text');
   if (custom) return html`<div class="topbar">${custom}</div>`;
   if (b.status === 'pauze') return html`<div class="topbar">We leveren weer vanaf <b>${T.nice(b.pauseUntil)}</b>. Bestellen kan al, voor die leverdag.</div>`;
-  if (b.status === 'prelaunch' && !b.orderingOpen) return html`<div class="topbar">We starten op <b>${T.nice(b.firstDate)}</b>. <a href="/#wachtlijst">Zet je op de wachtlijst</a></div>`;
+  if (b.status === 'prelaunch' && !b.orderingOpen) return html`<div class="topbar">We starten en versturen op <b>${T.nice(b.firstDate)}</b>. <a href="/#wachtlijst">Zet je op de wachtlijst</a></div>`;
   if (!b.next.date) return html`<div class="topbar">Alle leverdagen zijn op dit moment vol. <a href="/#wachtlijst">Laat je e-mail achter</a></div>`;
   return html`<div class="topbar">Volgende levering: <b>${T.nice(b.next.date)}</b> · bestel vóór ${b.next.cutoff}${b.showRemaining ? html` · nog ${Math.floor(b.remaining)} flessen` : ''}</div>`;
 }
