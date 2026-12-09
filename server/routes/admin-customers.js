@@ -170,11 +170,11 @@ subAct('wijzigen', (req, s) => {
 
 // ---- Berichten naar klanten (service, geen reclame) ----
 const TEMPLATES = {
-  vertraging: ['Je levering komt later', 'Hoi {voornaam},\n\nHelaas komt je levering een dag later dan gepland. Sorry voor het ongemak!\n\nGroet,\nFrank van Ginger Gold'],
-  verschoven: ['Je leverdag is verschoven', 'Hoi {voornaam},\n\nJe levering schuift op naar een andere dag. In je account zie je de nieuwe datum.\n\nGroet,\nFrank van Ginger Gold'],
-  pauze: ['Ginger Gold neemt even pauze', 'Hoi {voornaam},\n\nWe nemen even pauze. Je abonnement schuift automatisch op en je hoeft niets te doen.\n\nGroet,\nFrank van Ginger Gold'],
-  terugroepen: ['Belangrijk: niet drinken', 'Hoi {voornaam},\n\nUit voorzorg vragen we je om de Ginger Gold uit batch {batch} niet te drinken. Je krijgt je geld terug of een nieuwe fles. Stuur ons even een berichtje via WhatsApp of e-mail.\n\nSorry voor het ongemak,\nFrank van Ginger Gold'],
-  vrij: ['', 'Hoi {voornaam},\n\n\n\nGroet,\nFrank van Ginger Gold'],
+  vertraging: ['Je levering komt later', 'Hoi {voornaam},\n\nHelaas komt je levering een dag later dan gepland. Sorry voor het ongemak!\n\nMet vriendelijke groet,\nFrank van den Bor\nGinger Gold'],
+  verschoven: ['Je leverdag is verschoven', 'Hoi {voornaam},\n\nJe levering schuift op naar een andere dag. In je account zie je de nieuwe datum.\n\nMet vriendelijke groet,\nFrank van den Bor\nGinger Gold'],
+  pauze: ['Ginger Gold neemt even pauze', 'Hoi {voornaam},\n\nWe nemen even pauze. Je abonnement schuift automatisch op en je hoeft niets te doen.\n\nMet vriendelijke groet,\nFrank van den Bor\nGinger Gold'],
+  terugroepen: ['Belangrijk: niet drinken', 'Hoi {voornaam},\n\nUit voorzorg vragen we je om de Ginger Gold uit batch {batch} niet te drinken. Je krijgt je geld terug of een nieuwe fles. Stuur ons even een berichtje via WhatsApp of e-mail.\n\nSorry voor het ongemak.\n\nMet vriendelijke groet,\nFrank van den Bor\nGinger Gold'],
+  vrij: ['', 'Hoi {voornaam},\n\n\n\nMet vriendelijke groet,\nFrank van den Bor\nGinger Gold'],
 };
 function recipients(q) {
   if (q.doel === 'klant') return db.prepare('SELECT id, email, first_name FROM customers WHERE id = ?').all(Number(q.klant));
