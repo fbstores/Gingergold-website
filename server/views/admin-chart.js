@@ -1,4 +1,4 @@
-// Staafgrafiek op het dashboard: omzet, bestellingen of flessen per dag (30 dagen, maand) of per maand (jaar, alles).
+// Staafgrafiek op het dashboard: omzet, bestellingen of flessen per dag (3 maanden, maand) of per maand (jaar, alles).
 const db = require('../lib/db');
 const T = require('../lib/time');
 const { html, raw, euro } = require('../lib/html');
@@ -16,7 +16,7 @@ const monthName = (ym) => { const m = T.MONTHS[Number(ym.slice(5, 7)) - 1]; retu
 
 function chartPanel(query, keep) {
   const today = T.today(); const thisYm = today.slice(0, 7);
-  const mode = ['maand', 'jaar', 'alles'].includes(query.g) ? query.g : '30';
+  const mode = ['maand', 'jaar', 'alles'].includes(query.g) ? query.g : '3m';
   const what = ['omzet', 'best', 'fles'].includes(query.gw) ? query.gw : 'omzet';
   const perMonth = mode === 'jaar' || mode === 'alles';
   let from, to, back = null, fwd = null, label;
@@ -37,8 +37,8 @@ function chartPanel(query, keep) {
     label = `Sinds ${monthName(first).toLowerCase()}`;
   } else {
     const end = /^\d{4}-\d{2}-\d{2}$/.test(query.ge || '') && query.ge <= today ? query.ge : today;
-    to = end; from = T.addDays(end, -29);
-    back = T.addDays(end, -30); fwd = end < today ? (T.addDays(end, 30) > today ? today : T.addDays(end, 30)) : null;
+    to = end; from = T.addDays(end, -90);
+    back = T.addDays(end, -91); fwd = end < today ? (T.addDays(end, 91) > today ? today : T.addDays(end, 91)) : null;
     label = `${T.num(from)} – ${T.num(to)}`;
   }
   // Staven: per dag, of per maand bij Jaar en Alles.
@@ -62,7 +62,7 @@ function chartPanel(query, keep) {
   // Twee versies: smal en hoog voor de telefoon, breed en laag voor de laptop (Frank 9 dec: op laptop veel te groot).
   const build = (W, H, cls) => {
   const R = 34, top = 10, bottom = 22, ph = H - top - bottom, pw = W - R;
-  const bw = pw / days.length, gap = perMonth ? bw * 0.3 : Math.min(W > 400 ? 4 : 2, bw * 0.25);
+  const bw = pw / days.length, gap = perMonth ? bw * 0.45 : bw * (days.length > 40 ? 0.3 : 0.4);
   const y = (v) => top + ph - (v / max) * ph;
   const bars = days.map((d, i) => {
     const v = vals[i]; const x = i * bw + gap / 2; const w = Math.max(1, bw - gap); const yy = y(v); const h = top + ph - yy;
@@ -71,9 +71,9 @@ function chartPanel(query, keep) {
     return `<a href="${perMonth ? `/admin?periode=maand&amp;dag=${d}-01` : `/admin?periode=dag&amp;dag=${d}`}" data-tip="${tip(d)}"><rect x="${i * bw}" y="${top}" width="${bw}" height="${ph}" fill="transparent"/>${path ? `<path d="${path}" class="${d === (perMonth ? thisYm : today) ? 'bar today' : 'bar'}"/>` : ''}</a>`;
   }).join('');
   const grid = ticks.map((t) => `<line x1="0" x2="${pw}" y1="${y(t)}" y2="${y(t)}" class="grid"/><text x="${W - 2}" y="${y(t) + 3.5}" class="ax" text-anchor="end">${fmt(t)}</text>`).join('');
-  const step = perMonth ? Math.max(1, Math.ceil(days.length / 12)) : 7;
+  const step = perMonth ? Math.max(1, Math.ceil(days.length / 12)) : mode === '3m' ? (W > 400 ? 14 : 21) : 7;
   const showX = (d, i) => (mode === 'maand' ? [7, 14, 21, 28].includes(Number(d.slice(8))) : (days.length - 1 - i) % step === 0);
-  const xText = (d) => (perMonth ? (days.length > 12 ? d.slice(5, 7) + '-' + d.slice(2, 4) : T.MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)) : mode === '30' ? d.slice(8) + '-' + d.slice(5, 7) : Number(d.slice(8)));
+  const xText = (d) => (perMonth ? (days.length > 12 ? d.slice(5, 7) + '-' + d.slice(2, 4) : T.MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)) : mode === '3m' ? d.slice(8) + '-' + d.slice(5, 7) : Number(d.slice(8)));
   const xl = days.map((d, i) => (showX(d, i) ? `<text x="${i * bw + bw / 2}" y="${H - 6}" class="ax" text-anchor="middle">${xText(d)}</text>` : '')).join('');
   return `<svg viewBox="0 0 ${W} ${H}" data-w="${W}" data-pw="${pw}" data-top="${top}" class="gg-chart ${cls}" role="img" aria-label="Staafgrafiek ${what} per ${perMonth ? 'maand' : 'dag'}, ${label}">${grid}${bars}${xl}</svg>`;
   };
@@ -82,7 +82,7 @@ function chartPanel(query, keep) {
   const nav = (dir) => (mode === 'maand' ? { gm: dir } : mode === 'jaar' ? { gj: dir } : { ge: dir });
   return html`<div class="panel" id="grafiek">
     <div class="chart-head">
-      <div class="seg-tabs mini">${[['30', '30 dagen'], ['maand', 'Maand'], ['jaar', 'Jaar'], ['alles', 'Alles']].map(([k, t]) => html`<a class="${mode === k ? 'on' : ''}" href="${qs({ g: k, gm: '', ge: '', gj: '' })}">${t}</a>`)}</div>
+      <div class="seg-tabs mini">${[['3m', '3 maanden'], ['maand', 'Maand'], ['jaar', 'Jaar'], ['alles', 'Alles']].map(([k, t]) => html`<a class="${mode === k ? 'on' : ''}" href="${qs({ g: k, gm: '', ge: '', gj: '' })}">${t}</a>`)}</div>
       <div class="chart-nav">${mode === 'alles' ? html`<b>${label}</b>` : html`${back ? html`<a class="btn small ghost" href="${qs(nav(back))}" aria-label="Eerder">←</a>` : html`<span class="btn small ghost disabled">←</span>`}<b>${label}</b>${fwd ? html`<a class="btn small ghost" href="${qs(nav(fwd))}" aria-label="Later">→</a>` : html`<span class="btn small ghost disabled">→</span>`}`}</div>
     </div>
     <dl class="chart-sum"><dt>Omzet excl. btw</dt><dd>${euro(totRev)}</dd><dt>Bestellingen</dt><dd>${totOrd}</dd><dt>Flessen</dt><dd>${totBot}</dd></dl>

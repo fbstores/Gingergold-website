@@ -11,6 +11,16 @@ const { SECTIONS, PRESETS, can, log } = require('../lib/admin-auth');
 const { html, raw, euro } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
 const { chartPanel } = require('../views/admin-chart');
+// Grafiek onthoudt per beheerder de laatste keuze (Frank 9 dec); eerste keer: 3 maanden, omzet.
+function chartQuery(req) {
+  const key = 'chart_pref_' + req.admin.id;
+  const saved = settings.get(key) || {};
+  const q = { ...req.query };
+  if (q.g || q.gw) settings.set(key, { g: q.g || saved.g || '3m', gw: q.gw || saved.gw || 'omzet' });
+  if (!q.g) q.g = saved.g || '3m';
+  if (!q.gw) q.gw = saved.gw || 'omzet';
+  return q;
+}
 
 const r = express.Router();
 const { csrf, flash, need, ownerOnly, klantnr, period, periodNav } = require('./admin-common');
@@ -143,7 +153,7 @@ r.get('/', need('dashboard'), (req, res) => {
         <span class="small">${content(o.id)}</span> <span class="small muted">· ${T.numDateTime(o.paid_at)} · levering ${T.num(o.delivery_date)}</span></span>
       <span class="o-amt">${euro(o.total_cents)}</span></a>`)}</div>` : html`<p class="muted">Geen bestellingen in deze periode.</p>`}
   </div>
-  ${chartPanel(req.query, { periode: req.query.periode, dag: req.query.dag })}
+  ${chartPanel(chartQuery(req), { periode: req.query.periode, dag: req.query.dag })}
   <div class="panel small">
     ${nd ? html`Eerstvolgende leverdag: <a href="/admin/pakdag?date=${nd}"><b>${T.num(nd)}</b></a> · ${(Math.round(delivery.used(nd) * 10) / 10).toLocaleString('nl-NL')} van ${delivery.capacity(nd)} flessen-equivalent` : html`<span class="muted">Geen leverdag gepland.</span>`}
     · ${db.prepare("SELECT COUNT(*) n FROM subscriptions WHERE status = 'actief'").get().n} actieve abonnementen
