@@ -11,11 +11,29 @@ function nextNumber(prefix, table, col) {
   const seq = last ? Number(last.n.split('-').pop()) + 1 : 1;
   return `${prefix}${year}-${String(seq).padStart(5, '0')}`;
 }
+// Bestelnummers (Frank 9 dec): kort, jaar in 2 cijfers + volgnummer van minstens 4 cijfers, zonder streepje, bv. 260001 (daarna 2610000).
+function orderPrefix() { return T.today().slice(2, 4); }
+function nextOrderNumber() {
+  const p = orderPrefix();
+  const last = db.prepare("SELECT number FROM orders WHERE number LIKE ? ORDER BY length(number) DESC, number DESC LIMIT 1").get(p + '%');
+  const seq = last ? Number(last.number.slice(p.length)) + 1 : 1;
+  return p + String(seq).padStart(4, '0');
+}
+// Eenmalig: oude nummers GG2026-00039 (of 26-0039) -> 260039.
+function shortenOrderNumbers() {
+  const rows = db.prepare("SELECT id, number FROM orders WHERE number GLOB 'GG[0-9][0-9][0-9][0-9]-*' OR number GLOB '[0-9][0-9]-[0-9]*'").all();
+  if (!rows.length) return;
+  const up = db.prepare('UPDATE orders SET number = ? WHERE id = ?');
+  db.transaction(() => rows.forEach((r) => {
+    const yy = r.number.startsWith('GG') ? r.number.slice(4, 6) : r.number.slice(0, 2);
+    up.run(yy + String(Number(r.number.split('-')[1])).padStart(4, '0'), r.id);
+  }))();
+}
 
 function create({ customer, data, quote, deliveryDate, type = 'los', subscriptionId = null, touch = null }) {
   const isFirst = customer ? !db.prepare("SELECT 1 FROM orders WHERE customer_id = ? AND status IN ('betaald','verzonden')").get(customer.id) : 1;
   const tx = db.transaction(() => {
-    const number = nextNumber('GG', 'orders', 'number');
+    const number = nextOrderNumber();
     const r = db.prepare(`INSERT INTO orders (number, customer_id, type, subscription_id, delivery_date, email, first_name, last_name, phone, company, vat_number,
       street, house_number, postcode, city, country, subtotal_cents, list_total_cents, discount_cents, shipping_cents, total_cents, vat_cents, carrier,
       source, touch, campaign_code, newsletter, is_first_order, guest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
@@ -62,4 +80,4 @@ function markPaid(orderId, { paymentIntent = null, method = null } = {}) {
   return paid;
 }
 
-module.exports = { create, get, items, markPaid, createInvoice, nextNumber };
+module.exports = { create, get, items, markPaid, createInvoice, nextNumber, nextOrderNumber, shortenOrderNumbers };

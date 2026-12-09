@@ -76,16 +76,16 @@ function zonderTest() {
     settings.set('proefdata_zonder_test', true);
   })();
 }
-// Frank (9 dec): geen "TEST-" voor de nummers. Proefbestellingen krijgen gewone nummers (GG2026-00001 …) op volgorde van betaling;
+// Frank (9 dec): geen "TEST-" voor de nummers. Proefbestellingen krijgen gewone nummers (260001 …) op volgorde van betaling;
 // ze blijven herkenbaar aan source = 'test' en de proefklant-e-mailadressen, zodat ze in één keer weg kunnen.
 function renumber() {
   const rows = db.prepare("SELECT id FROM orders WHERE number LIKE 'TEST-%' ORDER BY paid_at, id").all();
   if (!rows.length) return;
-  const year = T.today().slice(0, 4);
-  const taken = db.prepare("SELECT COUNT(*) n FROM orders WHERE number LIKE ?").get(`GG${year}-%`).n;
+  const yy = T.today().slice(2, 4);
+  const taken = db.prepare("SELECT COUNT(*) n FROM orders WHERE number LIKE ? OR number LIKE 'GG%'").get(`${yy}%`).n;
   if (taken) return; // er zijn al echte nummers: niet door elkaar heen nummeren
   const up = db.prepare('UPDATE orders SET number = ? WHERE id = ?');
-  db.transaction(() => rows.forEach((r, i) => up.run(`GG${year}-${String(i + 1).padStart(5, '0')}`, r.id)))();
+  db.transaction(() => rows.forEach((r, i) => up.run(`${yy}${String(i + 1).padStart(4, '0')}`, r.id)))();
 }
 
 // Leverdag bij een betaaldatum: eerstvolgende woensdag waarvan de besteltermijn (maandag) nog niet voorbij is.
