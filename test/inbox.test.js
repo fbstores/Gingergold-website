@@ -127,8 +127,10 @@ test('eigen mailserver: neemt mail voor gingergold.nl aan, weigert doorsturen na
 test('voorbeeldmails: 20 stuks, 5 beantwoord, antwoorden gaan nooit echt de deur uit, en weer weg te halen', async () => {
   const vb = require('../server/lib/inbox-voorbeeld');
   assert.strictEqual(vb.run(), 20);
-  assert.strictEqual(vb.run(), 0, 'maar één keer');
   assert.strictEqual(vb.aantal(), 20);
+  assert.strictEqual(vb.run(), 0, 'eerste ronde maar één keer');
+  assert.strictEqual(vb.aantal(), 30, 'tweede ronde: 10 nieuwe erbij');
+  vb.run(); assert.strictEqual(vb.aantal(), 30);
   assert.strictEqual(db.prepare("SELECT COUNT(*) n FROM inbox_threads WHERE source = 'voorbeeld' AND status = 'beantwoord'").get().n, 5);
   assert.strictEqual(db.prepare("SELECT COUNT(*) n FROM inbox_threads WHERE source = 'voorbeeld' AND email NOT LIKE '%@example.com'").get().n, 0);
   const t = db.prepare("SELECT id FROM inbox_threads WHERE source = 'voorbeeld' AND status = 'open' LIMIT 1").get();
@@ -136,7 +138,7 @@ test('voorbeeldmails: 20 stuks, 5 beantwoord, antwoorden gaan nooit echt de deur
   await inbox.reply(t.id, 'Hoi,\n\nTest.');
   assert.strictEqual(sent.length, before, 'niets echt verstuurd');
   assert.strictEqual(db.prepare('SELECT status FROM inbox_threads WHERE id = ?').get(t.id).status, 'beantwoord');
-  assert.strictEqual(vb.verwijder(), 20);
+  assert.strictEqual(vb.verwijder(), 30);
   assert.strictEqual(db.prepare("SELECT COUNT(*) n FROM inbox_messages m WHERE NOT EXISTS (SELECT 1 FROM inbox_threads t WHERE t.id = m.thread_id)").get().n, 0);
 });
 
@@ -151,4 +153,17 @@ test('voorstellen worden alvast klaargezet voor open mails zonder voorstel; voor
   const prompt = calls.slice(n0).map((c) => c.messages[0].content).find((c) => c.includes('Hoe lang?'));
   assert.ok(prompt && !/example\.com|voorbeeld/.test(prompt), 'geen hint dat het een voorbeeld is');
   assert.strictEqual(await worker.prefill(50), 0, 'niet nog een keer');
+});
+
+test('Zeg het tegen Claude: wordt onthouden en altijd meegegeven', async () => {
+  const id = inbox.addFeit('Cadeauverpakking doen we niet.', { by: 'Frank' });
+  assert.ok(id);
+  assert.ok(inbox.feiten().some((f) => f.text.includes('Cadeauverpakking')));
+  next = { reply: 'Hoi,\n\nCadeauverpakking doen we helaas niet.', topic: 'cadeau', question_summary: 'cadeau?', match: 'nieuw', knowledge_id: null, needs_frank: false, reason: '' };
+  const a = inbox.storeIncoming({ from: 'cadeau@voorbeeld.nl', subject: 'Cadeau', text: 'Kunnen jullie inpakken?', messageId: '<cad1@x>' });
+  const n0 = calls.length;
+  await ai.draft(a.threadId, { instruction: 'nee, doen we niet' });
+  const prompt = calls[n0].messages[0].content;
+  assert.match(prompt, /Cadeauverpakking doen we niet/);
+  assert.match(prompt, /nee, doen we niet/);
 });

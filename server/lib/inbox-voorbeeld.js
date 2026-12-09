@@ -29,13 +29,47 @@ const MAILS = [
   ['Lucas van Leeuwen', 'Wachtlijst', 'Hoi, ik heb me op de wachtlijst gezet. Krijg ik een mail als ik kan bestellen?\n\nLucas', 5800, 'b', 'Hoi Lucas,\n\nJa, zodra je kunt bestellen krijg je van ons een mail. Bedankt voor je geduld!'],
 ];
 
+// Tweede ronde (Frank 9 dec, 23:50): 10 nieuwe, allemaal ongelezen.
+const MAILS2 = [
+  ['Jeroen Dekker', 'Hoeveel flessen in een abonnement?', 'Hoi, hoeveel flessen krijg ik per keer als ik een abonnement neem? En kan ik dat later aanpassen?\n\nJeroen', 3],
+  ['Linda Brouwer', 'Bezorgkosten', 'Hallo, wat kost de verzending? En is er een bedrag waarboven het gratis is?\n\nLinda', 7],
+  ['Wouter Koster', 'Te laat geleverd', 'Hoi Frank,\n\nMijn levering zou gisteren komen maar is er nog steeds niet. Wat is er aan de hand?\n\nWouter', 11],
+  ['Anouk Prins', 'Kan ik het invriezen?', 'Hoi! Ik heb te veel besteld. Kan ik het gembersap invriezen?\n\nAnouk', 16],
+  ['Hans van der Berg', 'Opzeggen abonnement', 'Goedendag,\n\nIk wil mijn abonnement opzeggen. Hoe doe ik dat?\n\nMet vriendelijke groet,\nHans van der Berg', 22],
+  ['Yasmin Bouzid', 'Zwanger', 'Hoi, ik ben zwanger. Mag ik jullie gembersap drinken?\n\nYasmin', 28],
+  ['Peter Vermeulen', 'Korting voor sportclub', 'Hallo,\n\nIk ben trainer bij een hardloopclub met 40 leden. Is er korting als we samen bestellen?\n\nPeter', 35],
+  ['Charlotte de Wit', 'Verkeerde fles ontvangen', 'Hoi, ik had 2 grote flessen besteld maar kreeg 2 kleine flesjes. Kunnen jullie dat rechtzetten?\n\nCharlotte', 43],
+  ['Martijn Schouten', 'Waar komt de gember vandaan?', 'Hoi, ik ben benieuwd waar jullie gember vandaan komt. Peru of China?\n\nMartijn', 52],
+  ['Femke Janssen', 'Vriend uitnodigen', 'Hoi, mijn vriendin wil ook bestellen. Krijgen we korting als ik haar uitnodig?\n\nFemke', 60],
+];
+
+function run2() {
+  if (settings.get('inbox_voorbeeld2_gedaan')) return 0;
+  const insT = db.prepare(`INSERT INTO inbox_threads (email, name, subject, source, kind, status, unread, last_in_at, last_at, created_at)
+    VALUES (?, ?, ?, 'voorbeeld', 'klant', 'open', 1, datetime('now', ?), datetime('now', ?), datetime('now', ?))`);
+  const insM = db.prepare(`INSERT INTO inbox_messages (thread_id, direction, from_email, from_name, to_email, subject, body_text, message_id, status, created_at)
+    VALUES (?, 'in', ?, ?, 'info@gingergold.nl', ?, ?, ?, 'ontvangen', datetime('now', ?))`);
+  db.transaction(() => {
+    MAILS2.forEach(([name, subject, text, min], i) => {
+      const email = name.toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').trim().replace(/\s+/g, '.') + '@example.com';
+      const at = `-${min} minutes`;
+      const t = Number(insT.run(email, name, subject, at, at, at).lastInsertRowid);
+      insM.run(t, email, name, subject, text, `<voorbeeld2-${i}@example.com>`, at);
+    });
+    // Frank: de cadeau-mail weer op ongelezen.
+    db.prepare("UPDATE inbox_threads SET unread = 1 WHERE source = 'voorbeeld' AND subject = 'Cadeauverpakking mogelijk?'").run();
+    settings.set('inbox_voorbeeld2_gedaan', new Date().toISOString());
+  })();
+  return MAILS2.length;
+}
+
 function run() {
   // Eenmalig (9 dec): oude voorstellen bij voorbeeldmails weggooien, die gingen over "geen echte klant".
   if (!settings.get('inbox_voorbeeld_herdraft')) {
     db.prepare("UPDATE inbox_threads SET draft = NULL, draft_meta = NULL, draft_status = 'geen' WHERE source = 'voorbeeld' AND status = 'open'").run();
     settings.set('inbox_voorbeeld_herdraft', new Date().toISOString());
   }
-  if (settings.get('inbox_voorbeeld_gedaan')) return 0;
+  if (settings.get('inbox_voorbeeld_gedaan')) { run2(); return 0; }
   const sig = settings.get('inbox_signature') || '';
   const insT = db.prepare(`INSERT INTO inbox_threads (email, name, subject, source, kind, status, unread, last_in_at, last_at, created_at)
     VALUES (?, ?, ?, 'voorbeeld', 'klant', ?, ?, datetime('now', ?), datetime('now', ?), datetime('now', ?))`);
@@ -64,4 +98,4 @@ function verwijder() {
   return db.prepare("DELETE FROM inbox_threads WHERE source = 'voorbeeld'").run().changes;
 }
 
-module.exports = { run, aantal, verwijder, MAILS };
+module.exports = { run, run2, aantal, verwijder, MAILS, MAILS2 };

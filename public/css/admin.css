@@ -229,3 +229,9 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .ib-zoek input { width: 100%; border-radius: 999px; padding: 10px 16px; background: var(--green-2); color: var(--cream); border: 1px solid var(--line); font: inherit; -webkit-appearance: none; appearance: none; }
 .ib-n { font-size: 12px; color: #9d9783; font-weight: 400; flex: 0 0 auto; }
 .ib-re { font-size: 11px; color: var(--gold); white-space: nowrap; flex: 0 0 auto; }
+.ib-again.nodig { border: 1px solid var(--gold); border-radius: var(--radius); padding: 10px 12px; background: rgba(212, 175, 90, .08); }
+.ib-again textarea { width: 100%; }
+.ib-feiten { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.ib-feiten li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.ib-again textarea { min-height: 64px; height: 64px; }
+.ib-again.nodig { margin-bottom: 12px; }
