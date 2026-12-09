@@ -190,7 +190,7 @@ Bij de start: flessen van 300 ml en shots van 30 ml. Klanten kiezen zelf het aan
 | 12–29 | 10% | €2,65 | €2,35 (20%) |
 | 30+ | 15% | €2,50 | €2,20 (25%) |
 
-- Abonnementskorting is 10% bovenop de staffelkorting, opgeteld (maximaal 30%). Frank 9 dec: geldt vanaf de tweede levering; de eerste levering kost de gewone staffelprijs.
+- Abonnementskorting is 10% bovenop de staffelkorting, opgeteld (maximaal 30%).
 - Bij grote aantallen tonen: "Houdbaar tot 31 dagen na productie. Drink je minder? Kies een abonnement, dan krijg je steeds vers."
 - Geen andere kortingen, acties of kortingscodes. Alleen staffel- en abonnementskorting, plus de beloningen hieronder.
 

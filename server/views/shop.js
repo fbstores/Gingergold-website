@@ -57,7 +57,7 @@ function orderPage(req, { cart = {}, error = null } = {}) {
     ${!b.orderingOpen ? html`<div class="alert">We zijn nog niet begonnen met leveren. <a href="/#wachtlijst">Zet je op de wachtlijst</a>, dan hoor je het als eerste.</div>` : ''}
     <div class="products">${ps.map((p) => productBlock(p, cart[p.id] || 0))}</div>
     <p class="small muted center" style="margin-top:24px" data-freshnote hidden>Houdbaar tot 31 dagen na productie. Drink je minder? <a href="/abonnement">Kies een abonnement</a>, dan krijg je steeds vers.</p>
-    <p class="center" style="margin-top:12px"><a href="/abonnement">Liever elke paar weken vers? Met een abonnement krijg je vanaf de tweede levering 10% extra korting.</a></p>
+    <p class="center" style="margin-top:12px"><a href="/abonnement">Liever elke paar weken vers? Met een abonnement krijg je 10% extra korting.</a></p>
     <div class="sticky-bar">
       <div class="wrap">
         <div><div class="small muted">Totaal excl. verzending</div><div class="total" data-total>€0,00</div><div class="save" data-save hidden></div></div>
@@ -68,12 +68,12 @@ function orderPage(req, { cart = {}, error = null } = {}) {
 </section>`;
 }
 
-function summary(q, { deliveryDate, sub = false, frequency = null, first = false } = {}) {
+function summary(q, { deliveryDate, sub = false, frequency = null } = {}) {
   return html`<div class="summary">
     ${q.lines.map((l) => html`<div class="row"><span>${l.qty}× ${l.name}${l.unit_cents && l.unit_cents !== l.list_unit_cents ? html` <span class="muted small">à ${euro(l.unit_cents)}</span>` : ''}</span><span>${l.unit_cents ? euro(l.total_cents) : 'gratis'}</span></div>`)}
     ${q.discount_cents > 0 ? html`<div class="row discount"><span>Je bespaart ${sub ? '(staffel + abonnement)' : '(staffelkorting)'}</span><span>${euro(q.discount_cents)}</span></div>` : ''}
     <div class="row"><span>Verzendkosten <span class="muted small">(${q.carrier})</span></span><span>${euro(q.shipping_cents)}</span></div>
-    <div class="row total"><span>Totaal${first ? ' eerste levering' : sub ? ' per levering' : ''}</span><span>${euro(q.total_cents)}</span></div>
+    <div class="row total"><span>Totaal${sub ? ' per levering' : ''}</span><span>${euro(q.total_cents)}</span></div>
     <div class="row small muted"><span>Waarvan btw (${q.vat_rate}%)</span><span>${euro(q.vat_cents)}</span></div>
     ${deliveryDate ? html`<div class="row" style="margin-top:12px;border-top:1px solid var(--ink-line);padding-top:12px"><span>Levering</span><span class="gold" style="font-weight:600">${T.nice(deliveryDate)}</span></div>` : ''}
     ${frequency ? html`<div class="row"><span>Daarna</span><span>${frequency === 1 ? 'elke week' : `elke ${frequency} weken`}</span></div>` : ''}

@@ -23,7 +23,7 @@ function subscribePage(req, { values = {}, error } = {}) {
 <section class="page-head"><div class="wrap narrow">
   <p class="eyebrow">Abonnement</p>
   <h1>Altijd vers in huis. <span class="gold">Nergens aan vast.</span></h1>
-  <p>Vanaf je tweede levering 10% extra korting op elke levering, bovenop de staffelkorting. Je regelt alles zelf in je account: overslaan, verschuiven, pauzeren of opzeggen, met één klik.</p>
+  <p>10% extra korting op elke levering, bovenop de staffelkorting. Je regelt alles zelf in je account: overslaan, verschuiven, pauzeren of opzeggen, met één klik.</p>
 </div></section>
 <section class="section tight black"><div class="wrap">
   <div class="grid3">
@@ -40,11 +40,11 @@ function subscribePage(req, { values = {}, error } = {}) {
     <div class="products">${ps.map((p) => S.productBlock(p, sel[p.id] || 0, { sub: true }))}</div>
     <h2 style="margin-top:48px">2. Hoe vaak?</h2>
     ${freqChoices(values.frequency || 2)}
-    <p class="small muted" style="margin-top:12px">Bezorging op woensdag. Wijzigen kan tot maandag 12:00 voor elke levering. Je eerste levering betaal je met iDEAL of creditcard, tegen de gewone prijs; daarna schrijven we elke levering automatisch af, met 10% extra korting.</p>
+    <p class="small muted" style="margin-top:12px">Bezorging op woensdag. Wijzigen kan tot maandag 12:00 voor elke levering. Je eerste levering betaal je met iDEAL of creditcard; daarna schrijven we elke levering automatisch af.</p>
     <p class="small muted">Voor een abonnement heb je een account nodig. Heb je er nog geen? Die maak je in de volgende stap aan.</p>
     <div class="sticky-bar">
       <div class="wrap">
-        <div><div class="small muted">Per levering vanaf de 2e, excl. verzending</div><div class="total" data-total>€0,00</div><div class="save" data-save hidden></div></div>
+        <div><div class="small muted">Per levering, excl. verzending</div><div class="total" data-total>€0,00</div><div class="save" data-save hidden></div></div>
         <button class="btn" type="submit">Verder</button>
       </div>
     </div>
@@ -52,7 +52,7 @@ function subscribePage(req, { values = {}, error } = {}) {
 </section>`;
 }
 
-function subscribeConfirm(req, { q, later, next, frequency, customer, error }) {
+function subscribeConfirm(req, { q, next, frequency, customer, error }) {
   return html`
 <section class="page-head"><div class="wrap narrow"><p class="eyebrow">Abonnement</p><h1>Controleer je abonnement</h1></div></section>
 <section class="section tight"><div class="wrap grid2" style="align-items:start">
@@ -66,9 +66,7 @@ function subscribeConfirm(req, { q, later, next, frequency, customer, error }) {
     <p class="small muted">Je betaalt nu de eerste levering. Je geeft ons toestemming om de volgende leveringen automatisch af te schrijven, steeds na de wijzigingstermijn. Opzeggen kan altijd, direct en kosteloos.</p>
     <button class="btn block" type="submit">Betalen en starten · ${euro(q.total_cents)}</button>
   </form>
-  <div>${S.summary(q, { deliveryDate: next.date, first: true })}
-    ${later ? html`<div class="summary" style="margin-top:14px"><div class="row"><span>Daarna ${frequency === 1 ? 'elke week' : `elke ${frequency} weken`}, met 10% abonnementskorting</span><span class="gold" style="font-weight:600">${euro(later.total_cents)}</span></div>
-      <div class="row small muted"><span>Per levering, incl. verzending en btw. Je bespaart ${euro(q.total_cents - later.total_cents)} per levering.</span><span></span></div></div>` : ''}</div>
+  <div>${S.summary(q, { deliveryDate: next.date, sub: true, frequency })}</div>
 </div></section>`;
 }
 

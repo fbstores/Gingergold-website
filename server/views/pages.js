@@ -91,7 +91,7 @@ function home(req) {
   <div class="wrap">
     <p class="eyebrow center">Assortiment</p>
     <h2 class="center">Fles of shot</h2>
-    <p class="center muted" style="max-width:36em;margin:0 auto 40px">Glazen flessen met een gouden dop. Hoe meer je bestelt, hoe lager de prijs per stuk. Met een abonnement krijg je er vanaf de tweede levering nog eens 10% korting bij.</p>
+    <p class="center muted" style="max-width:36em;margin:0 auto 40px">Glazen flessen met een gouden dop. Hoe meer je bestelt, hoe lager de prijs per stuk. Met een abonnement krijg je er nog eens 10% korting bij.</p>
     <div class="products">
       <div class="product">
         <div class="pic">${bottle('fles')}</div>
@@ -120,12 +120,12 @@ function home(req) {
     <div>
       <p class="eyebrow">Abonnement</p>
       <h2>Altijd vers in huis. <span class="gold">Nergens aan vast.</span></h2>
-      <p>Kies je flessen en shots, kies hoe vaak (elke week tot elke 4 weken) en vanaf je tweede levering krijg je 10% extra korting. Overslaan, verschuiven, pauzeren of opzeggen doe je zelf, met één klik. Geen mailtjes, geen telefoontjes, geen minimale looptijd.</p>
+      <p>Kies je flessen en shots, kies hoe vaak (elke week tot elke 4 weken) en je krijgt 10% extra korting. Overslaan, verschuiven, pauzeren of opzeggen doe je zelf, met één klik. Geen mailtjes, geen telefoontjes, geen minimale looptijd.</p>
       <a class="btn" href="/abonnement">Stel je abonnement samen</a>
     </div>
     <div class="card black">
       <ul style="margin:0;padding-left:20px;line-height:2.1">
-        <li>10% extra korting vanaf de tweede levering</li>
+        <li>10% extra korting op elke levering</li>
         <li>Elke 1, 2, 3 of 4 weken</li>
         <li>Levering overslaan met één klik</li>
         <li>Vakantiestand: pauzeren van datum tot datum</li>
