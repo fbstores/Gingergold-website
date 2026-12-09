@@ -1,0 +1,3 @@
+# Netlify: publiceer de map "site" (geen bouwstap nodig)
+[build]
+  publish = "site"

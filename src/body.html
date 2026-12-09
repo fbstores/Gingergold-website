@@ -1,0 +1,314 @@
+<title>Ginger Gold proeftest</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Ginger Gold: biologisch gembersap met citroen. Geef je oordeel over de proeftest.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,500&family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one narrow column, like the back of a bottle. Black ground, gold type, one gold-framed card for the form. */
+:root {
+  --ink: #0c0b09;
+  --panel: #16140f;
+  --line: #3a3221;
+  --gold: #d4af5a;
+  --gold-hi: #f0d488;
+  --cream: #ece3cc;
+  --muted: #b3a88e;
+  --danger: #f0a08a;
+  --serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --sans: "Montserrat", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { background: var(--ink); }
+body {
+  color: var(--cream);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 560px;
+  margin: 0 auto;
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+/* Hero */
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding-top: 8px; }
+.hero svg { width: 108px; height: auto; }
+.brand {
+  font-family: var(--serif); font-weight: 600; font-size: clamp(2.6rem, 11vw, 3.4rem); line-height: 1; margin: 0;
+  background: linear-gradient(180deg, #fbebb0 0%, #e2c06a 38%, #a97f2c 58%, #f0d488 80%, #c99a3e 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  padding: 0 4px 6px;
+}
+.tagline { font-family: var(--serif); font-style: italic; font-size: 1.15rem; color: var(--cream); margin: 0; text-wrap: balance; }
+.ratio { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.ratio-bar { display: flex; height: 10px; border: 1px solid var(--gold); border-radius: 2px; overflow: hidden; }
+.ratio-bar span:first-child { flex: 9; background: var(--gold); }
+.ratio-bar span:last-child { flex: 1; background: var(--gold-hi); opacity: .45; }
+.ratio-legend { display: flex; justify-content: space-between; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+.facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.facts li { font-size: .74rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; color: var(--cream); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+.facts li.strong { color: var(--ink); background: var(--gold); border-color: var(--gold); }
+
+/* Intro */
+.intro h2 { font-family: var(--serif); font-weight: 600; font-size: 1.7rem; line-height: 1.2; margin: 0 0 8px; color: var(--gold); text-wrap: balance; }
+.intro p { margin: 0; color: var(--cream); }
+
+/* Form card */
+.card { border: 1px solid var(--gold); border-radius: 6px; background: var(--panel); padding: 24px 20px; display: flex; flex-direction: column; gap: 28px; }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+legend, .q { font-family: var(--serif); font-weight: 600; font-size: 1.2rem; color: var(--cream); padding: 0; margin-bottom: 12px; }
+.hint { font-size: .85rem; color: var(--muted); margin: -8px 0 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.stars { display: flex; gap: 6px; }
+.stars label { cursor: pointer; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 4px; }
+.stars svg { width: 40px; height: 40px; fill: none; stroke: var(--gold); stroke-width: 1.6; transition: transform .12s ease; }
+.stars label.on svg { fill: var(--gold); }
+.stars label:active svg { transform: scale(.9); }
+.stars input:focus-visible + label { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.star-word { font-size: .9rem; color: var(--gold); min-height: 1.4em; margin: 0; }
+
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choices.three { grid-template-columns: 1fr 1fr 1fr; }
+.choice { position: relative; }
+.choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.choice span {
+  display: flex; align-items: center; justify-content: center; text-align: center; min-height: 52px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 4px; font-size: .92rem; font-weight: 500; color: var(--cream); line-height: 1.25;
+  transition: border-color .12s, background .12s, color .12s;
+}
+.choice input:checked + span { border-color: var(--gold); background: var(--gold); color: var(--ink); font-weight: 600; }
+.choice input:focus-visible + span { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.choices.list { grid-template-columns: 1fr; }
+.choices.list .choice span { justify-content: flex-start; text-align: left; padding-left: 14px; }
+
+label.field { display: flex; flex-direction: column; gap: 8px; }
+textarea, input[type=email], input[type=text] {
+  width: 100%; font: inherit; color: var(--cream); background: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px;
+}
+textarea { min-height: 96px; resize: vertical; }
+textarea:focus, input[type=email]:focus, input[type=text]:focus { outline: none; border-color: var(--gold); }
+::placeholder { color: #8a8170; }
+.check { display: flex; gap: 12px; align-items: flex-start; font-size: .92rem; cursor: pointer; }
+.check input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--gold); flex: none; }
+
+.btn {
+  font: inherit; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: .95rem;
+  color: var(--ink); background: var(--gold); border: 0; border-radius: 4px; min-height: 56px; padding: 14px 20px; cursor: pointer; width: 100%;
+}
+.btn:hover { background: var(--gold-hi); }
+.btn:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+.btn[disabled] { opacity: .6; cursor: wait; }
+.error { color: var(--danger); font-size: .9rem; margin: 0; }
+.privacy { font-size: .8rem; color: var(--muted); margin: 0; }
+
+.thanks { text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; padding: 12px 0; }
+.thanks h2 { font-family: var(--serif); font-weight: 600; font-size: 2rem; margin: 0; color: var(--gold); }
+.thanks p { margin: 0; }
+
+/* Coming soon */
+.soon h2 { font-family: var(--serif); font-weight: 600; font-size: 1.5rem; margin: 0 0 4px; color: var(--gold); }
+.soon > p { margin: 0 0 16px; color: var(--muted); }
+.range { display: grid; grid-template-columns: 1fr; gap: 0; border-top: 1px solid var(--line); }
+.range div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.range b { font-family: var(--serif); font-weight: 600; font-size: 1.1rem; color: var(--cream); }
+.range small { font-size: .85rem; color: var(--muted); text-align: right; }
+
+footer { text-align: center; font-size: .8rem; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+footer .mark { font-family: var(--serif); color: var(--gold); font-size: 1rem; }
+
+@media (max-width: 380px) {
+  .stars label { width: 46px; height: 46px; }
+  .stars svg { width: 36px; height: 36px; }
+  .choices.three { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main class="wrap">
+  <header class="hero">
+    {{LOGO}}
+    <h1 class="brand">Ginger Gold</h1>
+    <p class="tagline">Puur. Alleen gember &amp; citroen. Verder niets!</p>
+    <div class="ratio" aria-label="90 procent gember, 10 procent citroen">
+      <div class="ratio-bar" aria-hidden="true"><span></span><span></span></div>
+      <div class="ratio-legend" aria-hidden="true"><span>90% gember</span><span>10% citroen</span></div>
+    </div>
+    <ul class="facts">
+      <li>Biologisch</li>
+      <li>Rauw geperst</li>
+      <li>Niet verhit</li>
+      <li class="strong">Supersterk</li>
+    </ul>
+  </header>
+
+  <section class="intro">
+    <h2>Net een shot geproefd? Hoe was 'ie?</h2>
+    <p>Ginger Gold is nog in de testfase en jouw mening telt echt mee. Vier korte vragen, een halve minuut werk.</p>
+  </section>
+
+  <section class="card" id="formcard" aria-live="polite">
+    <form id="feedback" name="proeftest" method="POST" data-netlify="true" netlify-honeypot="bot-field" novalidate>
+      <input type="hidden" name="form-name" value="proeftest">
+      <p class="sr"><label>Niet invullen: <input name="bot-field" id="bot-field" tabindex="-1" autocomplete="off"></label></p>
+
+      <div style="display:flex;flex-direction:column;gap:28px">
+        <fieldset id="q-score">
+          <legend>Wat vond je ervan?</legend>
+          <div class="stars" id="stars">
+            <input class="sr" type="radio" name="sterren" id="s1" value="1"><label for="s1" aria-label="1 ster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17l-5.6 3 1.1-6.2L2.9 9.4l6.3-.9z"/></svg></label>
+            <input class="sr" type="radio" name="sterren" id="s2" value="2"><label for="s2" aria-label="2 sterren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17l-5.6 3 1.1-6.2L2.9 9.4l6.3-.9z"/></svg></label>
+            <input class="sr" type="radio" name="sterren" id="s3" value="3"><label for="s3" aria-label="3 sterren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17l-5.6 3 1.1-6.2L2.9 9.4l6.3-.9z"/></svg></label>
+            <input class="sr" type="radio" name="sterren" id="s4" value="4"><label for="s4" aria-label="4 sterren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17l-5.6 3 1.1-6.2L2.9 9.4l6.3-.9z"/></svg></label>
+            <input class="sr" type="radio" name="sterren" id="s5" value="5"><label for="s5" aria-label="5 sterren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.7 6.3.9-4.6 4.4 1.1 6.2L12 17l-5.6 3 1.1-6.2L2.9 9.4l6.3-.9z"/></svg></label>
+          </div>
+          <p class="star-word" id="star-word">Tik op de sterren</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Hoe sterk vond je 'm?</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="sterkte" id="st1" value="Te mild"><span>Te mild</span></label>
+            <label class="choice"><input type="radio" name="sterkte" id="st2" value="Precies goed"><span>Precies goed</span></label>
+            <label class="choice"><input type="radio" name="sterkte" id="st3" value="Pittig maar lekker"><span>Pittig maar lekker</span></label>
+            <label class="choice"><input type="radio" name="sterkte" id="st4" value="Te heftig"><span>Te heftig</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Zou je Ginger Gold kopen?</legend>
+          <div class="choices three">
+            <label class="choice"><input type="radio" name="kopen" id="k1" value="Ja"><span>Ja, zeker</span></label>
+            <label class="choice"><input type="radio" name="kopen" id="k2" value="Misschien"><span>Misschien</span></label>
+            <label class="choice"><input type="radio" name="kopen" id="k3" value="Nee"><span>Nee</span></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Wat zou je het liefst halen?</legend>
+          <p class="hint">Meerdere antwoorden mag.</p>
+          <div class="choices list">
+            <label class="choice"><input type="checkbox" name="interesse" id="i1" value="Losse shot 30 ml"><span>Losse shot van 30 ml</span></label>
+            <label class="choice"><input type="checkbox" name="interesse" id="i2" value="Fles 300 ml"><span>Fles van 300 ml (10 shots)</span></label>
+            <label class="choice"><input type="checkbox" name="interesse" id="i3" value="Abonnement"><span>Abonnement: elke week of maand vers thuis</span></label>
+          </div>
+        </fieldset>
+
+        <label class="field" for="opmerking">
+          <span class="q" style="margin:0">Nog iets kwijt?</span>
+          <textarea id="opmerking" name="opmerking" placeholder="Smaak, sterkte, flesje, prijs... alles mag."></textarea>
+        </label>
+
+        <fieldset>
+          <legend>Als eerste bestellen?</legend>
+          <p class="hint">Laat je e-mailadres achter, dan hoor je het zodra Ginger Gold online te koop is. Mag ook leeg blijven.</p>
+          <label class="field" for="email"><span class="sr">E-mailadres</span>
+            <input type="email" id="email" name="email" autocomplete="email" inputmode="email" placeholder="jij@voorbeeld.nl">
+          </label>
+          <label class="check" for="optin"><input type="checkbox" id="optin" name="mailing" value="ja"><span>Ja, stuur me een berichtje als ik kan bestellen.</span></label>
+          <p class="privacy">We gebruiken je e-mailadres alleen hiervoor en delen het met niemand. Afmelden kan altijd.</p>
+        </fieldset>
+
+        <p class="error" id="error" hidden></p>
+        <button class="btn" type="submit" id="send">Verstuur mijn oordeel</button>
+      </div>
+    </form>
+
+    <div class="thanks" id="thanks" hidden>
+      <h2>Dank je wel!</h2>
+      <p>Je oordeel is binnen. Daar maken we Ginger Gold nog beter mee.</p>
+      <p style="color:var(--muted);font-size:.9rem">Proost, en tot de volgende shot.</p>
+    </div>
+  </section>
+
+  <section class="soon">
+    <h2>Binnenkort te bestellen</h2>
+    <p>Vers geperst en direct naar je toe gestuurd.</p>
+    <div class="range">
+      <div><b>Shot 30 ml</b><small>Eén krachtige shot</small></div>
+      <div><b>Fles 300 ml</b><small>Goed voor 10 shots</small></div>
+      <div><b>Abonnement</b><small>Elke week of maand vers</small></div>
+    </div>
+  </section>
+
+  <footer>
+    <span class="mark">Ginger Gold</span>
+    <span>Gemaakt in Baarn</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var PREVIEW = {{PREVIEW}};
+  var words = ['', 'Niet mijn ding', 'Gaat wel', 'Lekker', 'Heel lekker', 'Geweldig!'];
+  var form = document.getElementById('feedback');
+  var labels = Array.prototype.slice.call(document.querySelectorAll('#stars label'));
+  var word = document.getElementById('star-word');
+  var err = document.getElementById('error');
+  var btn = document.getElementById('send');
+
+  function paint(n) { labels.forEach(function (l, i) { l.classList.toggle('on', i < n); }); }
+  function current() { var c = form.querySelector('input[name=sterren]:checked'); return c ? +c.value : 0; }
+  form.querySelectorAll('input[name=sterren]').forEach(function (r) {
+    r.addEventListener('change', function () { paint(+r.value); word.textContent = words[+r.value]; err.hidden = true; });
+  });
+  labels.forEach(function (l, i) {
+    l.addEventListener('mouseenter', function () { paint(i + 1); });
+    l.addEventListener('mouseleave', function () { paint(current()); });
+  });
+
+  function done() {
+    form.hidden = true;
+    document.getElementById('thanks').hidden = false;
+    document.getElementById('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!current()) {
+      err.textContent = 'Geef eerst een aantal sterren, dan kun je versturen.';
+      err.hidden = false;
+      document.getElementById('q-score').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    var email = document.getElementById('email');
+    if (email.value && !email.checkValidity()) {
+      err.textContent = 'Dat e-mailadres lijkt niet te kloppen. Controleer het even, of laat het leeg.';
+      err.hidden = false;
+      return;
+    }
+    err.hidden = true;
+    if (PREVIEW) { done(); return; }
+
+    var data = new FormData(form);
+    var picks = data.getAll('interesse');
+    data.delete('interesse');
+    data.append('interesse', picks.join(', '));
+    btn.disabled = true;
+    btn.textContent = 'Versturen...';
+    fetch('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(data).toString()
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      done();
+    }).catch(function () {
+      btn.disabled = false;
+      btn.textContent = 'Verstuur mijn oordeel';
+      err.textContent = 'Versturen lukte niet. Check je internetverbinding en probeer het nog een keer.';
+      err.hidden = false;
+    });
+  });
+})();
+</script>
