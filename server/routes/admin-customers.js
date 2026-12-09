@@ -103,6 +103,12 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
   </div>`}
   <div>
     <div>
+      <div class="panel"><h2>Bestellingen</h2>${os.length ? html`<div class="scroll-x"><table class="table tight klist olist-t"><thead><tr><th>Nr</th><th>Betaald</th><th>Lever</th><th class="r">Bedrag</th><th>Status</th></tr></thead><tbody>
+        ${os.map((o) => html`<tr><td><a class="nrlink" href="/admin/bestellingen/${o.id}">${o.number}</a></td><td>${o.paid_at ? kort(String(o.paid_at).slice(0, 10)) : '–'}</td><td>${kort(o.delivery_date)}</td><td class="r">${euro(o.total_cents)}</td><td><span class="st st-${o.status}">${o.status}</span></td></tr>`)}
+      </tbody></table></div>` : html`<p class="muted">Nog geen.</p>`}</div>
+      <div class="panel"><h2>Abonnementen</h2>${subs.length ? subs.map((s) => html`<p><a href="/admin/abonnementen/${s.id}">${SUB.freqText(s.frequency_weeks)}</a> ${statusBadge(s.status)} <span class="small muted">${itemsText(SUB.items(s))}${s.next_delivery && s.status === 'actief' ? ` · volgende ${T.num(s.next_delivery)}` : ''}</span></p>`) : html`<p class="muted">Geen.</p>`}</div>
+      ${subs.length ? html`<details class="panel logbox"><summary><h2>Wijzigingen abonnement <span class="small muted">(${ev.length})</span></h2></summary>${logTable(ev)}</details>` : ''}
+      <div class="panel"><h2>Verstuurde e-mails</h2>${mails.map((m) => html`<p class="small" style="margin:3px 0">${T.numDateTime(m.created_at)} · ${m.subject} <span class="muted">(${m.status})</span></p>`)}</div>
       ${brought.length ? html`<div class="panel"><h2>Aangebracht <span class="small muted">(${brought.length})</span></h2><div class="scroll-x"><table class="table tight klist"><thead><tr><th>Nr</th><th>Naam</th><th>Sinds</th><th>Status</th>${hide(req) ? '' : html`<th>IP</th>`}</tr></thead><tbody>
         ${brought.map((b) => { const bi = iplog.ipsOf(b.id); return html`<tr><td class="gold">${klantnr(b.id)}</td><td class="nm"><a href="/admin/klanten/${b.id}">${b.first_name} ${b.last_name}</a></td><td>${kort(String(b.created_at).slice(0, 10))}</td>
           <td><span class="st ${b.status === 'approved' ? 'st-betaald' : ['rejected', 'revoked', 'expired'].includes(b.status) ? 'st-mislukt' : 'st-open'}">${R_NL[b.status] || b.status}</span></td>
@@ -114,12 +120,6 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
           <td class="${others.length || sameRef ? 'ip-same' : ''}">${x.ip}</td><td class="small">${others.length ? others.map((o, i) => html`${i ? ', ' : ''}<a href="/admin/klanten/${o.id}">${o.first_name} ${String(o.last_name || '').split(' ').pop().slice(0, 1)}.</a>`) : html`<span class="muted">–</span>`}</td></tr>`; })}
         </tbody></table></div>` : html`<p class="muted small">Nog geen IP-adressen bekend.</p>`}
         <p class="small muted" style="margin:6px 0 0">Bij account aanmaken, inloggen en bestellen. Wordt na ${settings.get('ip_retention_months')} maanden automatisch verwijderd.</p></details>`}
-      <div class="panel"><h2>Abonnementen</h2>${subs.length ? subs.map((s) => html`<p><a href="/admin/abonnementen/${s.id}">${SUB.freqText(s.frequency_weeks)}</a> ${statusBadge(s.status)} <span class="small muted">${itemsText(SUB.items(s))}${s.next_delivery && s.status === 'actief' ? ` · volgende ${T.num(s.next_delivery)}` : ''}</span></p>`) : html`<p class="muted">Geen.</p>`}</div>
-      <div class="panel"><h2>Bestellingen</h2>${os.length ? html`<div class="scroll-x"><table class="table tight klist olist-t"><thead><tr><th>Nr</th><th>Betaald</th><th>Lever</th><th class="r">Bedrag</th><th>Status</th></tr></thead><tbody>
-        ${os.map((o) => html`<tr><td><a class="nrlink" href="/admin/bestellingen/${o.id}">${o.number}</a></td><td>${o.paid_at ? kort(String(o.paid_at).slice(0, 10)) : '–'}</td><td>${kort(o.delivery_date)}</td><td class="r">${euro(o.total_cents)}</td><td><span class="st st-${o.status}">${o.status}</span></td></tr>`)}
-      </tbody></table></div>` : html`<p class="muted">Nog geen.</p>`}</div>
-      ${subs.length ? html`<details class="panel logbox"><summary><h2>Wijzigingen abonnement <span class="small muted">(${ev.length})</span></h2></summary>${logTable(ev)}</details>` : ''}
-      <div class="panel"><h2>Verstuurde e-mails</h2>${mails.map((m) => html`<p class="small" style="margin:3px 0">${T.numDateTime(m.created_at)} · ${m.subject} <span class="muted">(${m.status})</span></p>`)}</div>
     </div>
   </div>` }));
 });
