@@ -33,7 +33,7 @@ r.get('/bestellingen', need('bestellingen'), (req, res) => {
   if (q.type) { where.push('type = ?'); args.push(q.type); }
   if (q.zoek) { where.push('(number LIKE ? OR email LIKE ? OR last_name LIKE ? OR first_name LIKE ? OR postcode LIKE ? OR customer_id = ?)'); const z = `%${q.zoek}%`; args.push(z, z, z, z, z, klantIdFromQuery(q.zoek) || -1); }
   if (q.bron) { where.push('(source LIKE ? OR campaign_code LIKE ? OR how_found LIKE ?)'); const z = `%${q.bron}%`; args.push(z, z, z); }
-  const rows = db.prepare(`SELECT * FROM orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT 300`).all(...args);
+  const rows = db.prepare(`SELECT *, (SELECT COUNT(*) FROM subscriptions s WHERE s.customer_id = orders.customer_id AND s.status IN ('actief','gepauzeerd')) subs FROM orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT 300`).all(...args);
   const days = db.prepare('SELECT DISTINCT delivery_date d FROM orders ORDER BY d DESC LIMIT 30').all();
   const keep = { zoek: q.zoek, status: q.status, leverdag: q.leverdag, type: q.type, bron: q.bron };
   const sum = rows.filter((o) => ['betaald', 'verzonden'].includes(o.status)).reduce((t, o) => t + o.total_cents, 0);
@@ -52,10 +52,11 @@ r.get('/bestellingen', need('bestellingen'), (req, res) => {
     <button class="btn small">Zoek</button>
     ${[q.zoek, q.status, q.leverdag, q.type, q.bron].some(Boolean) ? html`<a class="small" href="/admin/bestellingen${P.per !== 'alles' ? `?periode=${P.per}&dag=${P.day}` : ''}">Wissen</a>` : ''}
   </form></details>
-  <div class="panel show-m mlist">${rows.map((o) => html`<a class="mrow" href="/admin/bestellingen/${o.id}"><span class="m-main">${o.first_name} ${o.last_name} <span class="muted">${klantnr(o.customer_id)} · ${o.number}</span><br><span class="small">${itemsText(o.id)} · ${T.num(o.delivery_date)}</span></span><span class="m-amt">${euro(o.total_cents)}<br>${statusBadge(o.status)}</span></a>`)}${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>
+  <p class="small muted abo-legend"><span class="abo-dot"></span>= abonnee</p>
+  <div class="panel show-m mlist">${rows.map((o) => html`<a class="mrow" href="/admin/bestellingen/${o.id}"><span class="m-main">${o.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${o.first_name} ${o.last_name} <span class="muted">${klantnr(o.customer_id)} · ${o.number}</span><br><span class="small">${itemsText(o.id)} · ${T.num(o.delivery_date)}</span></span><span class="m-amt">${euro(o.total_cents)}<br>${statusBadge(o.status)}</span></a>`)}${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>
   <div class="panel scroll-x hide-m"><table class="table"><thead><tr><th>Nummer</th><th>Klant</th><th>Inhoud</th><th>Leverdag</th><th>Bedrag</th><th>Status</th><th>Bron</th></tr></thead><tbody>
   ${rows.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a>${o.type === 'abonnement' ? html`<br><span class="small muted">abonnement</span>` : ''}</td>
-    <td>${o.first_name} ${o.last_name}<br><span class="small muted">${klantnr(o.customer_id)} · ${o.postcode} ${o.city}</span></td><td class="small">${itemsText(o.id)}</td><td>${T.num(o.delivery_date)}</td><td>${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td>
+    <td>${o.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${o.first_name} ${o.last_name}<br><span class="small muted">${klantnr(o.customer_id)} · ${o.postcode} ${o.city}</span></td><td class="small">${itemsText(o.id)}</td><td>${T.num(o.delivery_date)}</td><td>${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td>
     <td class="small muted">${[o.source, o.campaign_code, o.how_found].filter(Boolean).join(' · ')}</td></tr>`)}
   </tbody></table>${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>` }));
 });

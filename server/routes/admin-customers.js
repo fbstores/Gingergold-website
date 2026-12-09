@@ -26,7 +26,7 @@ r.get('/klanten', need('klanten'), (req, res) => {
   const z = req.query.zoek ? `%${req.query.zoek}%` : null;
   const rows = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.status IN ('betaald','verzonden')) n,
     (SELECT COALESCE(SUM(total_cents - refunded_cents),0) FROM orders o WHERE o.customer_id = c.id AND o.status IN ('betaald','verzonden','terugbetaald')) spent,
-    (SELECT COUNT(*) FROM subscriptions s WHERE s.customer_id = c.id AND s.status = 'actief') subs
+    (SELECT COUNT(*) FROM subscriptions s WHERE s.customer_id = c.id AND s.status IN ('actief','gepauzeerd')) subs
     FROM customers c ${z ? 'WHERE c.email LIKE ? OR c.first_name LIKE ? OR c.last_name LIKE ? OR c.postcode LIKE ? OR c.id IN (SELECT customer_id FROM orders WHERE number LIKE ?) OR c.id = ?' : ''}
     ORDER BY ${SORTS[sort]} ${dir === 'op' ? 'ASC' : 'DESC'}, c.id DESC LIMIT 300`).all(...(z ? [z, z, z, z, z, kid || -1] : []));
   // Kolomkop = sorteerknop; nog een keer tikken draait de volgorde om.
@@ -37,7 +37,7 @@ r.get('/klanten', need('klanten'), (req, res) => {
   };
   res.send(adminPage(req, { title: 'Klanten', body: html`
   <form class="filters"><input type="hidden" name="sort" value="${sort}"><input type="hidden" name="dir" value="${dir}"><input name="zoek" placeholder="Klantnummer, naam, e-mail, postcode" value="${req.query.zoek || ''}"><button class="btn small">Zoek</button></form>
-  <p class="small muted show-m legend"><span class="abo-dot"></span>= abonnee</p>
+  <p class="small muted abo-legend"><span class="abo-dot"></span>= abonnee</p>
   <div class="panel scroll-x show-m klist-p"><table class="table tight klist"><thead><tr>${th('nr', 'Nr')}${th('naam', 'Naam')}${th('sinds', 'Sinds')}${th('best', 'Best.', 'r')}${th('besteed', 'Besteed', 'r')}</tr></thead><tbody>
   ${rows.map((c) => html`<tr><td class="gold">${klantnr(c.id)}</td><td class="nm"><a href="/admin/klanten/${c.id}">${c.subs ? html`<span class="abo-dot" title="abonnee"></span>` : ''}${c.first_name || ''} ${c.last_name || ''}</a></td><td>${T.num(c.created_at)}</td><td class="r">${c.n}</td><td class="r">${euro(c.spent)}</td></tr>`)}
   </tbody></table>${!rows.length ? html`<p class="muted">Geen klanten gevonden.</p>` : ''}</div>
