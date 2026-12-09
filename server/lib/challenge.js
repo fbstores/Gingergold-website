@@ -103,7 +103,7 @@ function submit({ fields, file }, ip) {
   mail.send({ to: email, kind: 'challenge_ontvangen', subject: 'We hebben je filmpje ontvangen!', title: 'Bedankt voor je filmpje!',
     body: html`<p>Hoi ${name.split(' ')[0]},</p><p>Bedankt dat je meedoet aan de #GingerGoldChallenge! We hebben je filmpje goed ontvangen.</p>
 <p>Na afloop van ${monthName(m)} kiezen we de ${settings.get('challenge_winners_per_month')} leukste filmpjes. Win je? Dan krijg je binnen 14 dagen een mail van ons.</p>
-<p>Met vriendelijke groet,<br>Frank van den Bor<br>Ginger Gold</p>` });
+<p>Met vriendelijke groet,<br>Frank van den Bor<br>GingerGold</p>` });
   return { entry };
 }
 
@@ -136,7 +136,7 @@ function winnerMail(id) {
   mail.send({ to: e.email, kind: 'challenge_winnaar', subject: 'Je hebt gewonnen! 🏆', title: 'Gefeliciteerd, je hebt gewonnen!',
     body: html`<p>Hoi ${e.name.split(' ')[0]},</p><p>Jouw filmpje hoort bij de leukste van ${monthName(e.month)} in de #GingerGoldChallenge. Je wint een fles Ginger Gold (300 ml)!</p>
 <p>Stuur ons binnen 14 dagen een antwoord op deze mail met je naam en afleveradres, dan sturen we je fles op.</p>
-<p>Met vriendelijke groet,<br>Frank van den Bor<br>Ginger Gold</p>` });
+<p>Met vriendelijke groet,<br>Frank van den Bor<br>GingerGold</p>` });
   db.prepare('UPDATE challenge_entries SET winner_mail_at = CURRENT_TIMESTAMP WHERE id = ?').run(id);
   return { ok: true };
 }

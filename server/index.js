@@ -13,3 +13,5 @@ require('./lib/db').prepare('UPDATE subscriptions SET frequency_weeks = 4 WHERE 
 jobs.start();
 require('./lib/inbox-worker').start(); // alleen actief met een TransIP-mailbox (IMAP)
 require('./lib/smtp-in').start(); // klantmails ontvangen op onze eigen server (poort 25 -> 2525)
+// Frank (9 dec): in de handtekening "GingerGold" aan elkaar. Ook een eerder opgeslagen handtekening bijwerken.
+try { const st = require('./lib/settings'); const sig = st.get('inbox_signature'); if (typeof sig === 'string' && /Bor\nGinger Gold/.test(sig)) st.set('inbox_signature', sig.replace(/Bor\nGinger Gold/, 'Bor\nGingerGold')); } catch (e) { console.error(e); }
