@@ -103,11 +103,13 @@ function ggSwitch(cb) {
     var field = btn.closest('form').querySelector('textarea, input[type=text]');
     btn.hidden = false;
     var rec = null, on = false, base = '';
+    function grow() { field.style.height = 'auto'; field.style.height = Math.max(150, field.scrollHeight + 4) + 'px'; }
+    field.addEventListener('input', grow);
     function idle() { btn.textContent = '🎤 Inspreken'; btn.classList.remove('rec'); }
     function begin() {
       rec = new SR(); rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = true;
       base = field.value ? field.value.replace(/\s*$/, ' ') : '';
-      rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; field.value = base + t; };
+      rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; field.value = base + t; grow(); };
       rec.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { on = false; idle(); } };
       rec.onend = function () { rec = null; if (on) { try { begin(); } catch (x) { on = false; idle(); } } else { idle(); field.focus(); } };
       rec.start();
