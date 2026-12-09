@@ -6,19 +6,15 @@ const settings = require('./settings');
 const pricing = require('./pricing');
 
 const EMAIL = 'proefklant@gingergold.nl';
-const PROEFKLANT_VERWIJDEREN = false;   // true = alle proefklanten (proef*@gingergold.nl) en TEST-bestellingen weg
+const PROEFKLANT_VERWIJDEREN = false;   // true = alle proefklanten en hun bestellingen weg (ids staan in instelling 'proefklant_ids')
 const T = require('./time');
 const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], ['Sophie', 'Jansen', 'Amersfoort'], ['Lucas', 'Bakker', 'Soest'],
   ['Emma', 'Smit', 'Utrecht'], ['Daan', 'Meijer', 'Zeist'], ['Julia', 'Mulder', 'Bussum'], ['Thomas', 'Bos', 'Laren']];
 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
-  if (PROEFKLANT_VERWIJDEREN) {
-    db.prepare("DELETE FROM orders WHERE source = 'test' AND customer_id IN (SELECT id FROM customers WHERE email LIKE 'proef%@gingergold.nl')").run();
-    db.prepare("DELETE FROM customers WHERE email LIKE 'proef%@gingergold.nl'").run();
-    return;
-  }
-  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); return; }
+  if (PROEFKLANT_VERWIJDEREN) { verwijder(); return; }
+  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); return; }
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -41,6 +37,44 @@ function run() {
   })();
   moreTestOrders();
   renumber();
+  zonderTest();
+}
+
+function testIds() {
+  const ids = new Set(settings.get('proefklant_ids') || []);
+  db.prepare("SELECT id FROM customers WHERE email LIKE 'proef%@gingergold.nl'").all().forEach((r) => ids.add(r.id));
+  return [...ids];
+}
+function verwijder() {
+  const ids = testIds();
+  if (!ids.length) return;
+  const q = ids.map(() => '?').join(',');
+  db.transaction(() => {
+    db.prepare(`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE customer_id IN (${q}))`).run(...ids);
+    db.prepare(`DELETE FROM orders WHERE customer_id IN (${q})`).run(...ids);
+    db.prepare(`DELETE FROM customers WHERE id IN (${q})`).run(...ids);
+    settings.set('proefklant_ids', []);
+  })();
+}
+// Frank (9 dec): "overal test weghalen". Proefklanten krijgen gewone namen, adressen en e-mails (op @gingergold.nl, dus nooit post
+// naar een echt iemand). Intern onthouden we hun klant-id's in 'proefklant_ids', zodat alles in één keer weg kan.
+function zonderTest() {
+  if (settings.get('proefdata_zonder_test')) return;
+  const rows = db.prepare("SELECT id, email, first_name, last_name FROM customers WHERE email LIKE 'proef%@gingergold.nl'").all();
+  if (!rows.length) return;
+  const ids = testIds();
+  const upC = db.prepare(`UPDATE customers SET email = ?, first_name = ?, last_name = ?, street = 'Dorpsstraat', how_found = NULL, notes = NULL, source = NULL WHERE id = ?`);
+  const upO = db.prepare(`UPDATE orders SET email = ?, first_name = ?, last_name = ?, street = 'Dorpsstraat', payment_method = 'iDEAL', notes = NULL, source = NULL WHERE customer_id = ?`);
+  db.transaction(() => {
+    settings.set('proefklant_ids', ids);
+    for (const c of rows) {
+      const [fn, ln] = c.email === EMAIL ? ['Marieke', 'van Dijk'] : [c.first_name, String(c.last_name || '').replace(/\s*\(TEST\)\s*/g, '').trim()];
+      const mail = `${fn}.${ln}`.toLowerCase().replace(/[^a-z.]/g, '') + '@gingergold.nl';
+      upC.run(mail, fn, ln, c.id);
+      upO.run(mail, fn, ln, c.id);
+    }
+    settings.set('proefdata_zonder_test', true);
+  })();
 }
 // Frank (9 dec): geen "TEST-" voor de nummers. Proefbestellingen krijgen gewone nummers (GG2026-00001 …) op volgorde van betaling;
 // ze blijven herkenbaar aan source = 'test' en de proefklant-e-mailadressen, zodat ze in één keer weg kunnen.

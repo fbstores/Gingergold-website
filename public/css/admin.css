@@ -147,3 +147,5 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 
 .table.tight td, .table.tight th { padding: 7px 8px; vertical-align: middle; }
 .table .r { text-align: right; }
+.abo-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3fbf6f; margin-right: 6px; vertical-align: 1px; box-shadow: 0 0 0 2px rgba(63,191,111,.18); }
+.legend { margin: -4px 0 8px; }
