@@ -14,7 +14,8 @@ const DEFAULTS = {
   prelaunch_orders_allowed: false,         // in pre-launch al bestellen voor de eerste leverdag
   // Verzendkosten (voorlopig, Frank bepaalt nog)
   shipping_cents: 695,                     // flessen en grotere bestellingen
-  carrier_bottles: 'PostNL',               // Frank 9 dec: eerst PostNL, later misschien Trunkrs
+  carrier_bottles: 'PostNL',
+  admin_testmode: true,                    // ingelogde beheerder kan testbestellen met nepbetaling               // Frank 9 dec: eerst PostNL, later misschien Trunkrs
   shipping_shots_cents: 395,               // PostNL brievenbuspakje: alleen shots
   shipping_shots_max: 6,                   // tot zoveel shots past in een brievenbuspakje
   vat_rate: 9,

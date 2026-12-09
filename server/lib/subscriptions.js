@@ -73,7 +73,7 @@ function afterPayment(order, { paymentIntent, method, reusable, label, stripeCus
     if (s && s.status === 'wacht_op_betaling') {
       const next = delivery.nextAfterWeeks(order.delivery_date, s.frequency_weeks);
       db.prepare("UPDATE subscriptions SET status = 'actief', next_delivery = ?, stripe_payment_method = ?, payment_label = ? WHERE id = ?")
-        .run(next, reusable || null, label || null, s.id);
+        .run(next, order.test_mode ? 'proefdata' : (reusable || null), label || null, s.id); // testabonnement: planner slaat het over
       event(s, 'gestart', { first_delivery: order.delivery_date });
     }
   }

@@ -37,6 +37,7 @@ app.post('/', (req, res, next) => {
 });
 
 app.use(session.middleware);
+app.use(require('./lib/testmode').middleware);
 
 // Klant inladen + herkomst (bron/utm) onthouden voor rapportages en marketingbureaus.
 app.use((req, res, next) => {

@@ -88,7 +88,7 @@ r.post('/inloggen', (req, res) => {
   const u = db.prepare('SELECT * FROM admin_users WHERE email = ? AND active = 1').get(String(req.body.email || '').trim().toLowerCase());
   if (session.tooMany(key) || !u || !session.checkPassword(req.body.password, u.password_hash)) { session.failed(key); return res.redirect('/admin/inloggen?fout=1'); }
   req.regenerate();
-  req.session = { csrf: crypto.randomBytes(16).toString('hex'), adminId: u.id };
+  req.session = { csrf: crypto.randomBytes(16).toString('hex'), adminId: u.id, customerId: req.session.customerId, cart: req.session.cart };
   db.prepare('UPDATE admin_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').run(u.id);
   req.admin = u; log(req, 'ingelogd');
   res.redirect('/admin');
@@ -107,8 +107,8 @@ r.post('/wachtwoord', (req, res) => {
 
 // ---- Dashboard ----
 function periodStats(from, to) {
-  const o = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(ROUND((total_cents - COALESCE(shipping_cents,0)) / 1.09)),0) rev, COALESCE(SUM(total_cents),0) gross FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ?`).get(from, to);
-  const nc = db.prepare(`SELECT COUNT(*) n FROM orders WHERE status IN ('betaald','verzonden') AND is_first_order = 1 AND date(paid_at) BETWEEN ? AND ?`).get(from, to).n;
+  const o = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(ROUND((total_cents - COALESCE(shipping_cents,0)) / 1.09)),0) rev, COALESCE(SUM(total_cents),0) gross FROM orders WHERE test_mode = 0 AND status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ?`).get(from, to);
+  const nc = db.prepare(`SELECT COUNT(*) n FROM orders WHERE test_mode = 0 AND status IN ('betaald','verzonden') AND is_first_order = 1 AND date(paid_at) BETWEEN ? AND ?`).get(from, to).n;
   return { orders: o.n, revenue: o.rev, gross: o.gross, newCustomers: nc };
 }
 function delta(a, b) {
@@ -120,13 +120,13 @@ r.get('/', need('dashboard'), (req, res) => {
   const P = period(req.query);
   const { per, day, realToday, from, to, prevFrom, prevTo } = P;
   const a = periodStats(from, to), b = periodStats(prevFrom, prevTo);
-  const list = db.prepare(`SELECT * FROM orders WHERE status IN ('betaald','verzonden','terugbetaald') AND date(paid_at) BETWEEN ? AND ? ORDER BY paid_at DESC`).all(from, to);
+  const list = db.prepare(`SELECT * FROM orders WHERE test_mode = 0 AND status IN ('betaald','verzonden','terugbetaald') AND date(paid_at) BETWEEN ? AND ? ORDER BY paid_at DESC`).all(from, to);
   const items = list.length ? db.prepare(`SELECT oi.order_id, oi.kind, oi.qty, oi.free_reason FROM order_items oi WHERE oi.order_id IN (${list.map(() => '?').join(',')})`).all(...list.map((o) => o.id)) : [];
   const bottles = items.filter((i) => i.kind === 'fles').reduce((t, i) => t + i.qty, 0);
   const shots = items.filter((i) => i.kind === 'shot').reduce((t, i) => t + i.qty, 0);
   const content = (id) => items.filter((i) => i.order_id === id).map((i) => `${i.qty}× ${i.kind === 'fles' ? 'fles 300 ml' : 'shot 30 ml'}${i.free_reason ? ' (gratis)' : ''}`).join(', ');
   const next = delivery.upcoming(1)[0];
-  const withOrders = db.prepare("SELECT delivery_date d, COUNT(*) n FROM orders WHERE delivery_date >= ? AND status IN ('betaald','verzonden') GROUP BY d ORDER BY d LIMIT 1").get(realToday);
+  const withOrders = db.prepare("SELECT delivery_date d, COUNT(*) n FROM orders WHERE test_mode = 0 AND delivery_date >= ? AND status IN ('betaald','verzonden') GROUP BY d ORDER BY d LIMIT 1").get(realToday);
   const nd = [withOrders && withOrders.d, next && next.date].filter(Boolean).sort()[0];
   const open = {
     'Mislukte betalingen': [db.prepare("SELECT COUNT(*) n FROM orders WHERE status = 'mislukt'").get().n, '/admin/bestellingen?status=mislukt'],
@@ -180,6 +180,7 @@ r.get('/leveren', need('instellingen', 'aanpassen'), (req, res) => {
       <label class="f">Weer leveren vanaf (bij pauze)<input type="date" name="pause_until" value="${s.pause_until}"></label>
     </div>
     <label class="check"><input type="checkbox" name="prelaunch_orders_allowed" value="1" ${s.prelaunch_orders_allowed ? raw('checked') : ''}> <span>In pre-launch al bestellen toestaan (voor de eerste leverdag). Uit = alleen wachtlijst.</span></label>
+    <label class="check"><input type="checkbox" name="admin_testmode" value="1" ${s.admin_testmode ? raw('checked') : ''}> <span>Testmodus: als ik in de admin ben ingelogd, kan ik op de site bestellen met een nepbetaling (klanten merken er niets van).</span></label>
     <h2 style="margin-top:12px">Leverdagen en besteltermijn</h2>
     <div class="choices">${[1, 2, 3, 4, 5, 6, 0].map((n) => html`<label><input type="checkbox" name="delivery_weekdays" value="${n}" ${s.delivery_weekdays.includes(n) ? raw('checked') : ''}><span>${T.DAYS[n]}</span></label>`)}</div>
     <div class="two">
@@ -208,7 +209,7 @@ r.post('/leveren', need('instellingen', 'aanpassen'), (req, res) => {
   const st = ['open', 'pauze', 'prelaunch'].includes(b.delivery_status) ? b.delivery_status : 'open';
   const changes = {
     delivery_status: st, first_delivery_date: b.first_delivery_date || '', pause_until: b.pause_until || '',
-    prelaunch_orders_allowed: !!b.prelaunch_orders_allowed, show_remaining: !!b.show_remaining,
+    prelaunch_orders_allowed: !!b.prelaunch_orders_allowed, admin_testmode: !!b.admin_testmode, show_remaining: !!b.show_remaining,
     delivery_weekdays: [].concat(b.delivery_weekdays || []).map(Number).filter((n) => n >= 0 && n <= 6),
     cutoff_days_before: Math.max(0, Math.min(7, Number(b.cutoff_days_before) || 0)), cutoff_hour: Math.max(0, Math.min(24, Number(b.cutoff_hour) || 0)),
     capacity_per_day: Math.max(0, Number(b.capacity_per_day) || 0),

@@ -183,7 +183,7 @@ for (const [table, col, def] of [
   ['customers', 'referral_code', 'TEXT'], ['customers', 'referral_blocked', 'INTEGER DEFAULT 0'],
   ['customers', 'reward_debt', 'INTEGER DEFAULT 0'], ['customers', 'auto_add_free_bottles', 'INTEGER DEFAULT 0'],
   ['orders', 'referral_code', 'TEXT'],
-  ['emails', 'bcc', 'TEXT'],
+  ['emails', 'bcc', 'TEXT'], ['orders', 'test_mode', 'INTEGER DEFAULT 0'],
 ]) {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
 }
