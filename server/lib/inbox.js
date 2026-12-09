@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS inbox_knowledge (       -- goedgekeurde antwoorden wa
   active INTEGER NOT NULL DEFAULT 1, times_used INTEGER NOT NULL DEFAULT 0, last_used_at TEXT,
   source_thread_id INTEGER, created_by TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT
 );
+CREATE TABLE IF NOT EXISTS inbox_feiten (          -- wat Frank Claude vertelt (bijv. "geen cadeauverpakking"); Claude gebruikt het altijd
+  id INTEGER PRIMARY KEY, text TEXT NOT NULL, source_thread_id INTEGER, created_by TEXT,
+  active INTEGER NOT NULL DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS push_subscriptions (
   id INTEGER PRIMARY KEY, admin_user_id INTEGER NOT NULL, endpoint TEXT UNIQUE NOT NULL, keys TEXT NOT NULL,
   device TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, last_ok_at TEXT
@@ -194,6 +198,12 @@ function remember({ question, answer, topic, threadId = null, by = null, autoOk 
     .run(String(question).slice(0, 2000), String(answer).slice(0, 8000), topic ? String(topic).slice(0, 80) : null, autoOk ? 1 : 0, threadId, by);
   return Number(r.lastInsertRowid);
 }
+function addFeit(text, { threadId = null, by = null } = {}) {
+  const t = String(text || '').trim().slice(0, 1000);
+  if (!t) return null;
+  return Number(db.prepare('INSERT INTO inbox_feiten (text, source_thread_id, created_by) VALUES (?,?,?)').run(t, threadId, by).lastInsertRowid);
+}
+const feiten = () => db.prepare('SELECT * FROM inbox_feiten WHERE active = 1 ORDER BY id').all();
 const knowledge = () => db.prepare('SELECT * FROM inbox_knowledge WHERE active = 1 ORDER BY id').all();
 
 // Kern van een antwoord (zonder aanhef en groet), om te controleren dat een automatisch antwoord
@@ -238,4 +248,4 @@ function counts() {
     FROM inbox_threads`).get();
 }
 
-module.exports = { config, sendReady, storeIncoming, fromContactForm, reply, remember, knowledge, autoDecision, similarity, core, classify, counts, setTransport, transport, attachmentPath, normSubject, ATTACH_DIR };
+module.exports = { addFeit, feiten, config, sendReady, storeIncoming, fromContactForm, reply, remember, knowledge, autoDecision, similarity, core, classify, counts, setTransport, transport, attachmentPath, normSubject, ATTACH_DIR };

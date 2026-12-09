@@ -93,3 +93,24 @@ function ggSwitch(cb) {
     .then(function (j) { cb.checked = j.open; act.value = j.open ? 'sluiten' : 'openen'; cb.disabled = false; })
     .catch(function () { f.submit(); });
 }
+
+// Inspreken in plaats van typen (Frank 9 dec): spraakherkenning van de browser, Nederlands.
+(function () {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  document.querySelectorAll('[data-mic]').forEach(function (btn) {
+    if (!SR) return; // knop blijft verborgen; het microfoontje op het toetsenbord werkt altijd
+    var field = btn.closest('form').querySelector('textarea, input[type=text]');
+    btn.hidden = false;
+    var rec = null;
+    btn.addEventListener('click', function () {
+      if (rec) { rec.stop(); return; }
+      rec = new SR(); rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = false;
+      var start = field.value ? field.value.replace(/\s*$/, ' ') : '';
+      btn.textContent = '⏺ Luistert… tik om te stoppen';
+      rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; field.value = start + t; };
+      rec.onend = function () { rec = null; btn.textContent = '🎤 Inspreken'; field.focus(); };
+      rec.onerror = function () { btn.textContent = '🎤 Inspreken'; };
+      rec.start();
+    });
+  });
+})();

@@ -47,6 +47,16 @@ const pushBox = (req) => html`<div class="panel ib-push" data-push data-key="${p
   <p class="small muted" data-push-ios hidden>Op een iPhone: tik eerst onderin op het deel-icoon en kies <b>Zet op beginscherm</b>. Open de admin daarna via het icoon en tik hier opnieuw.</p>
 </div>`;
 
+// Tijd zoals Gmail: vandaag alleen de tijd, anders de datum (dd-mm, of dd-mm-jj in een ander jaar).
+function kortTijd(iso) {
+  const full = T.numDateTime(iso); // dd-mm-jjjj uu:mm
+  if (!full) return '';
+  const [d, tijd] = full.split(' ');
+  const vandaag = T.num(T.today());
+  if (d === vandaag) return tijd;
+  return d.slice(6) === vandaag.slice(6) ? d.slice(0, 5) : d.slice(0, 6) + d.slice(8);
+}
+
 // ---- Lijst ----
 const TABS = [['te-doen', 'Te doen'], ['beantwoord', 'Beantwoord'], ['overig', 'Overig'], ['alles', 'Alles']];
 r.get('/inbox', need('inbox'), (req, res) => {
@@ -55,7 +65,9 @@ r.get('/inbox', need('inbox'), (req, res) => {
   const where = { 'te-doen': "kind = 'klant' AND status = 'open'", beantwoord: "kind = 'klant' AND status IN ('beantwoord','gearchiveerd')", overig: "kind != 'klant'", alles: '1=1' }[tab];
   const args = [];
   let sql = `SELECT t.*, (SELECT body_text FROM inbox_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) last_text,
-    (SELECT auto FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) last_auto
+    (SELECT auto FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) last_auto,
+    (SELECT COUNT(*) FROM inbox_messages m WHERE m.thread_id = t.id) n_msgs,
+    (SELECT direction FROM inbox_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) last_dir
     FROM inbox_threads t WHERE ${where}`;
   if (q) { sql += ' AND (t.email LIKE ? OR t.name LIKE ? OR t.subject LIKE ? OR EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND m.body_text LIKE ?))'; args.push(...Array(4).fill(`%${q}%`)); }
   // Zoals Gmail: ongelezen bovenaan, daaronder de gelezen mails (allebei nieuwste eerst).
@@ -64,29 +76,37 @@ r.get('/inbox', need('inbox'), (req, res) => {
   const n = inbox.counts();
   res.send(adminPage(req, { title: 'Inbox', body: html`
   ${setupNotice(req)}
-  ${pushBox(req)}
+  <form class="zoekbox ib-zoek" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}"><input type="search" name="q" value="${q}" placeholder="Zoeken in mail (naam, e-mail of tekst)"></form>
   <div class="ib-top">
     <div class="seg-tabs">${TABS.map(([k, l]) => html`<a class="${tab === k ? 'on' : ''}" href="/admin/inbox?tab=${k}">${l}${k === 'te-doen' && n.open ? ` (${n.open})` : ''}</a>`)}</div>
-    <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden">Standaardantwoorden</a></div>
+    <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden">Standaardantwoorden</a> <a class="btn small ghost" href="/admin/inbox/meldingen" title="Meldingen op je telefoon">🔔 Meldingen</a></div>
   </div>
-  ${voorbeeld.aantal() && can(req.admin, 'inbox', 'aanpassen') ? html`<form method="post" action="/admin/inbox/voorbeeld-weg" class="ib-voorbeeld small">${csrf(req)}<span class="muted">Er staan ${voorbeeld.aantal()} voorbeeldmails in de inbox (naar @example.com, er wordt nooit echt iets verstuurd).</span> <button class="btn small ghost" data-confirm="Zeker? Tik nog eens">Voorbeeldmails verwijderen</button></form>` : ''}
-  <form class="zoekbox" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}"><input type="text" name="q" value="${q}" placeholder="Zoek op naam, e-mail of tekst"></form>
   <div class="ib-list">
     ${rows.length ? rows.map((t, i) => {
       const m = meta(t);
-      const label = t.status === 'open'
-        ? (t.draft_status === 'klaar' ? (m && m.needs_frank ? html`<span class="badge warn">kijk even mee</span>` : html`<span class="badge ok">antwoord klaar</span>`) : t.draft_status === 'bezig' ? html`<span class="badge">Claude schrijft…</span>` : html`<span class="badge">nieuw</span>`)
-        : t.status === 'beantwoord' ? html`<span class="badge">${t.last_auto ? 'automatisch beantwoord' : 'beantwoord'}</span>` : html`<span class="badge">${t.kind === 'klant' ? 'gearchiveerd' : t.kind}</span>`;
+      // Compact zoals Gmail: afzender + tijd, daaronder onderwerp met begin van de tekst (één regel), klein label.
+      const tag = t.status === 'open'
+        ? (t.draft_status === 'klaar' ? (m && m.needs_frank ? html`<span class="ib-tag warn">kijk mee</span>` : html`<span class="ib-tag ok">antwoord klaar</span>`) : t.draft_status === 'bezig' ? html`<span class="ib-tag">Claude schrijft…</span>` : '')
+        : t.status === 'beantwoord' ? (t.last_auto ? html`<span class="ib-tag">automatisch</span>` : '')
+        : html`<span class="ib-tag">${t.kind === 'klant' ? 'gearchiveerd' : t.kind}</span>`;
       const kop = rows.some((x) => x.unread) && rows.some((x) => !x.unread)
         ? (i === 0 && t.unread ? html`<h3 class="ib-kop">Ongelezen</h3>` : !t.unread && (i === 0 || rows[i - 1].unread) ? html`<h3 class="ib-kop">Gelezen</h3>` : '')
         : '';
+      const snip = String(splitQuoted(t.last_text)[0]).replace(/\s+/g, ' ').trim().slice(0, 160);
       return html`${kop}<a class="ib-row ${t.unread ? 'unread' : 'read'}" href="/admin/inbox/${t.id}">
-        <div class="ib-l1"><span class="ib-naam">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}${t.name || t.email}</span><span class="small muted">${T.numDateTime(t.last_at)}</span></div>
-        <div class="ib-l2">${t.subject}${t.source === 'contactformulier' ? html` <span class="small muted">(contactformulier)</span>` : t.source === 'voorbeeld' ? html` <span class="small muted">(voorbeeld)</span>` : ''}</div>
-        <div class="ib-l3 small muted">${String(splitQuoted(t.last_text)[0]).slice(0, 140)}</div>
-        <div>${label}</div></a>`;
+        <span class="ib-from">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}<span class="ib-naam">${t.name || t.email}</span>${t.n_msgs > 1 ? html`<span class="ib-n">${t.n_msgs}</span>` : ''}${t.last_dir === 'uit' ? html`<span class="ib-re" title="Beantwoord">↩ beantwoord</span>` : ''}</span>
+        <span class="ib-tekst"><span class="ib-sub">${t.subject}</span><span class="ib-snip"> – ${snip}</span></span>
+        <span class="ib-tags">${t.source === 'contactformulier' ? html`<span class="ib-tag">formulier</span>` : ''}${tag}</span>
+        <span class="ib-tijd" title="${T.numDateTime(t.last_at)}">${kortTijd(t.last_at)}</span></a>`;
     }) : html`<p class="muted">${tab === 'te-doen' ? 'Niets te doen. Alle mails zijn beantwoord.' : 'Geen mails.'}</p>`}
   </div>` }));
+});
+
+// Meldingen op de telefoon aanzetten (eigen pagina, zodat de inbox zelf rustig blijft).
+r.get('/inbox/meldingen', need('inbox'), (req, res) => {
+  res.send(adminPage(req, { title: 'Meldingen', body: html`<p><a href="/admin/inbox">‹ Inbox</a></p>
+  ${pushBox(req)}
+  <p class="small muted">Staan meldingen al aan op dit toestel, dan zie je hierboven niets en krijg je vanzelf een melding bij een nieuwe klantmail.</p>` }));
 });
 
 // ---- Eén gesprek ----
@@ -103,6 +123,13 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
   const k = m && m.knowledge_id ? db.prepare('SELECT * FROM inbox_knowledge WHERE id = ?').get(m.knowledge_id) : null;
   const mayEdit = can(req.admin, 'inbox', 'aanpassen');
   const bezig = t.draft_status === 'bezig';
+  const nodig = /\[VUL IN/i.test(t.draft || '') || !!(m && m.needs_frank);
+  const zegForm = ai.ready() ? html`<form method="post" action="/admin/inbox/${t.id}/voorstel" class="form ib-again ${/\[VUL IN/i.test(t.draft || '') || (m && m.needs_frank) ? 'nodig' : ''}">${csrf(req)}
+      <label class="f">Zeg het tegen Claude
+        <textarea name="instruction" rows="2" placeholder="Bijv.: nee, cadeauverpakking doen we niet. Of: korter. Of: zeg dat het donderdag wordt."></textarea></label>
+      <button type="button" class="btn small ghost" data-mic hidden>🎤 Inspreken</button>
+      <label class="check"><input type="checkbox" name="onthoud" value="1" checked> <span>Onthoud dit, zodat Claude het de volgende keer zelf weet</span></label>
+      <button class="btn small">Herschrijf het antwoord</button></form>` : '';
   const text = t.draft || (t.draft_status === 'mislukt' || !ai.ready() ? 'Hoi' + (t.name ? ' ' + t.name.split(' ')[0] : '') + ',\n\n\n\n' + settings.get('inbox_signature') : '');
   res.send(adminPage(req, { title: t.subject, body: html`
   ${bezig ? raw('<meta http-equiv="refresh" content="4">') : ''}
@@ -131,17 +158,16 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
     ${m && m.reply ? html`<div class="ib-why small ${m.needs_frank ? 'warn' : ''}">
       ${m.needs_frank ? html`<b>Kijk even mee.</b> ` : ''}${m.reason}
       ${k ? html`<br>Gebaseerd op standaardantwoord <a href="/admin/inbox/antwoorden#k${k.id}">"${k.topic || k.question.slice(0, 40)}"</a>${m.match === 'zelfde' ? ' (zelfde vraag)' : ' (vergelijkbaar)'}.` : html`<br>Nieuwe vraag: nog geen standaardantwoord.`}
-      ${/\[VUL IN/i.test(t.draft || '') ? html`<br><b>Let op:</b> vul de stukken met [VUL IN] zelf in.` : ''}
+      ${/\[VUL IN/i.test(t.draft || '') ? html`<br><b>Claude weet iets niet.</b> Vertel het hieronder bij "Zeg het tegen Claude", dan schrijft Claude het antwoord opnieuw.` : ''}
     </div>` : ''}
+    ${nodig && !bezig ? zegForm : ''}
     ${!bezig ? html`<form method="post" action="/admin/inbox/${t.id}/versturen" class="form">${csrf(req)}
       <textarea name="text" rows="14" required>${text}</textarea>
       <label class="check"><input type="checkbox" name="remember" value="1" ${!m || m.match !== 'zelfde' ? raw('checked') : ''}> <span>${m && m.match === 'zelfde' ? 'Vervang het standaardantwoord door deze tekst' : 'Onthoud dit antwoord, zodat Claude het de volgende keer weet'}</span></label>
       <label class="check"><input type="checkbox" name="auto_ok" value="1" ${k && k.auto_ok ? raw('checked') : ''}> <span>Bij dezelfde vraag mag dit antwoord voortaan automatisch</span></label>
       <div class="ib-btns"><button class="btn">Versturen</button></div>
     </form>
-    ${ai.ready() ? html`<form method="post" action="/admin/inbox/${t.id}/voorstel" class="form ib-again">${csrf(req)}
-      <input name="instruction" placeholder="Nieuw voorstel, bijv. korter, of: zeg dat het donderdag wordt">
-      <button class="btn small ghost">Nieuw voorstel</button></form>` : ''}` : ''}
+    ${!nodig ? zegForm : ''}` : ''}
   </div>
   <div class="ib-btns">
     ${t.status !== 'gearchiveerd' ? html`<form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="gearchiveerd"><button class="btn small ghost">Archiveren (geen antwoord nodig)</button></form>`
@@ -184,7 +210,13 @@ r.post('/inbox/:id/versturen', edit, async (req, res) => {
 });
 
 r.post('/inbox/:id/voorstel', edit, async (req, res) => {
-  await ai.draft(Number(req.params.id), { instruction: String(req.body.instruction || '').slice(0, 500) });
+  const instruction = String(req.body.instruction || '').trim().slice(0, 500);
+  // Iets wat Claude moet weten (geen stijlwens als "korter") bewaren we, zodat het de volgende keer vanzelf goed gaat.
+  if (instruction && req.body.onthoud && !/^(korter|langer|formeler|vriendelijker|anders|opnieuw)\.?$/i.test(instruction)) {
+    inbox.addFeit(instruction, { threadId: Number(req.params.id), by: req.admin.name });
+    log(req, 'inbox: Claude onthoudt "' + instruction.slice(0, 80) + '"', 'inbox_threads', Number(req.params.id));
+  }
+  await ai.draft(Number(req.params.id), { instruction });
   res.redirect(`/admin/inbox/${req.params.id}`);
 });
 
@@ -246,11 +278,21 @@ r.post('/inbox/nieuw', edit, async (req, res) => {
 });
 
 // ---- Standaardantwoorden (wat Claude geleerd heeft) ----
+r.post('/inbox/feit/:id/weg', edit, (req, res) => {
+  db.prepare('UPDATE inbox_feiten SET active = 0 WHERE id = ?').run(Number(req.params.id));
+  res.redirect('/admin/inbox/antwoorden#feiten');
+});
+
 r.get('/inbox/antwoorden', need('inbox'), (req, res) => {
   const ks = db.prepare('SELECT * FROM inbox_knowledge WHERE active = 1 ORDER BY topic, id').all();
+  const fs = inbox.feiten();
   const mayEdit = can(req.admin, 'inbox', 'aanpassen');
   const autoOn = settings.get('inbox_auto_enabled');
   res.send(adminPage(req, { title: 'Standaardantwoorden', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
+  <div class="panel" id="feiten"><h2>Wat Claude van je weet</h2>
+    <p class="small muted">Wat je bij een mail tegen Claude zegt (bijv. "nee, cadeauverpakking doen we niet") komt hier. Claude gebruikt het bij elk antwoord.</p>
+    ${fs.length ? html`<ul class="ib-feiten">${fs.map((f) => html`<li><span>${f.text}</span> <span class="small muted">${T.numDateTime(f.created_at)}</span>${mayEdit ? html` <form method="post" action="/admin/inbox/feit/${f.id}/weg" style="display:inline">${csrf(req)}<button class="btn small ghost" data-confirm="Zeker? Tik nog eens">Weg</button></form>` : ''}</li>`)}</ul>` : html`<p class="muted small">Nog niets.</p>`}
+  </div>
   <div class="panel"><h2>Automatisch beantwoorden</h2>
     <p class="small">Staat dit aan, dan verstuurt Claude zelf een antwoord als een klant precies dezelfde vraag stelt als een standaardantwoord met het vinkje <b>automatisch</b>. Nooit bij klachten, geld, kapotte flessen, gezondheid of opzeggen: die krijg je altijd zelf te zien. Per gesprek gaat er hooguit één automatisch antwoord uit.</p>
     ${mayEdit ? html`<form method="post" action="/admin/inbox/antwoorden/auto">${csrf(req)}<input type="hidden" name="on" value="${autoOn ? '' : '1'}">
