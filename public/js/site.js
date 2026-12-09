@@ -4,8 +4,9 @@
   var blocks = document.querySelectorAll('[data-product]');
   var totalEl = document.querySelector('[data-total]');
   var fresh = document.querySelector('[data-freshnote]');
+  var saveEl = document.querySelector('[data-save]');
   function update() {
-    var total = 0, bottles = 0;
+    var total = 0, bottles = 0, saved = 0;
     blocks.forEach(function (b) {
       var tiers = JSON.parse(b.getAttribute('data-tiers'));
       var sub = b.getAttribute('data-sub') === '1';
@@ -20,10 +21,12 @@
       if (!qty) line.innerHTML = '';
       else if (qty < min) line.innerHTML = '<span style="color:var(--danger)">Minimaal ' + min + ' stuks.</span>';
       else line.innerHTML = qty + ' × ' + euro(unit) + ' = <b>' + euro(qty * unit) + '</b>';
-      if (qty >= min) total += qty * unit;
+      if (qty >= min) { total += qty * unit; saved += qty * (tiers[0].price - unit); }
       if (b.querySelector('h3').textContent.indexOf('Fles') === 0) bottles = qty;
     });
     if (totalEl) totalEl.textContent = euro(total);
+    // Frank (9 dec): korting pas laten zien als je iets kiest, t.o.v. de losse prijs van 1 stuk.
+    if (saveEl) { saveEl.hidden = saved <= 0; saveEl.textContent = saved > 0 ? 'Je bespaart ' + euro(saved) : ''; }
     if (fresh) fresh.hidden = bottles < 6;
   }
   document.querySelectorAll('[data-qty]').forEach(function (q) {

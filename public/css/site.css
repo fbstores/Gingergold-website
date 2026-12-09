@@ -225,3 +225,4 @@ body.has-sticky .whatsapp { bottom: 96px; }
 .pair { display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
 .pair .bottle-img { width: auto; filter: drop-shadow(0 16px 20px rgba(0,0,0,.45)); }
 .pair .bottle-img:first-child { height: 320px; } .pair .bottle-img:last-child { height: 150px; }
+.sticky-bar .save { font-size: .78rem; font-weight: 600; color: #7fd69c; margin-top: 1px; }

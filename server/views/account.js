@@ -44,7 +44,7 @@ function subscribePage(req, { values = {}, error } = {}) {
     <p class="small muted">Voor een abonnement heb je een account nodig. Heb je er nog geen? Die maak je in de volgende stap aan.</p>
     <div class="sticky-bar">
       <div class="wrap">
-        <div><div class="small muted">Per levering, excl. verzending</div><div class="total" data-total>€0,00</div></div>
+        <div><div class="small muted">Per levering, excl. verzending</div><div class="total" data-total>€0,00</div><div class="save" data-save hidden></div></div>
         <button class="btn" type="submit">Verder</button>
       </div>
     </div>

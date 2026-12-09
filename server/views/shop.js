@@ -60,7 +60,7 @@ function orderPage(req, { cart = {}, error = null } = {}) {
     <p class="center" style="margin-top:12px"><a href="/abonnement">Liever elke paar weken vers? Met een abonnement krijg je 10% extra korting.</a></p>
     <div class="sticky-bar">
       <div class="wrap">
-        <div><div class="small muted">Totaal excl. verzending</div><div class="total" data-total>€0,00</div></div>
+        <div><div class="small muted">Totaal excl. verzending</div><div class="total" data-total>€0,00</div><div class="save" data-save hidden></div></div>
         <button class="btn" type="submit" ${b.orderingOpen ? '' : raw('disabled')}>Naar winkelmand</button>
       </div>
     </div>
