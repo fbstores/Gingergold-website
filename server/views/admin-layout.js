@@ -40,7 +40,7 @@ function adminPage(req, { title, body, wide = false }) {
 <div class="a-shell ${u ? '' : 'no-side'}">
   ${u ? html`<aside class="a-side">
     <a class="brand" href="/admin">${logo}<span class="gold">Admin</span></a>
-    <nav class="a-nav">${items.map(([href, label]) => html`<a href="${href}" class="${(href === '/admin' ? path === '/admin' : path.startsWith(href)) ? 'on' : ''}">${label}${href === '/admin/inbox' && inboxOpen ? html` <span class="ib-count">${inboxOpen}</span>` : ''}</a>`)}</nav>
+    <nav class="a-nav">${items.map(([href, label]) => html`<a href="${href}" class="${(href === '/admin' ? path === '/admin' : path.startsWith(href)) ? 'on' : ''}">${label}${href === '/admin/inbox' ? ` (${inboxOpen})` : ''}</a>`)}</nav>
     <div class="a-user small muted">${u.name}${u.is_owner ? ' · hoofdbeheerder' : ''}<br><a href="/admin/wachtwoord">Wachtwoord</a> · <form method="post" action="/admin/uitloggen" style="display:inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><button class="linkbtn">Uitloggen</button></form> · <a href="/" target="_blank">Website</a></div>
   </aside>` : ''}
   <main class="a-main ${wide ? 'wide' : ''} ${u ? '' : 'a-login'}">
