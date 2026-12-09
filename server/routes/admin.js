@@ -34,6 +34,39 @@ r.post('/eerste-beheerder', (req, res) => {
   res.redirect('/admin/inloggen');
 });
 
+// Eenmalige herstel-link voor het beheerwachtwoord van de eigenaar (9 dec 2026, geldig t/m 11 dec).
+// Alleen de sha256 van de link staat hier; de link zelf is alleen aan Frank gegeven.
+const RESET_HASH = '5c4e719bdfafaf9ac11cbb20137a386184e54a59987f8cecc1f74576ffba6bde';
+const RESET_UNTIL = Date.parse('2026-12-11T23:00:00Z');
+const RESET_EMAIL = 'info@fbstores.nl';
+function resetOk(token) {
+  if (Date.now() > RESET_UNTIL || settings.get('owner_reset_used_' + RESET_HASH.slice(0, 8))) return false;
+  const h = crypto.createHash('sha256').update(String(token)).digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(h), Buffer.from(RESET_HASH));
+}
+r.get('/herstel/:token', (req, res) => {
+  if (!resetOk(req.params.token)) return res.redirect('/admin/inloggen');
+  res.send(adminPage(req, { title: 'Nieuw wachtwoord kiezen', body: html`<form class="form panel" method="post">${csrf(req)}
+  <p class="small muted">Voor ${RESET_EMAIL}. Deze link werkt maar één keer.</p>
+  <p class="small muted">Database: ${db.name} · beheerders: ${db.prepare('SELECT COUNT(*) n FROM admin_users').get().n} · wachtlijst: ${db.prepare('SELECT COUNT(*) n FROM waitlist').get().n}</p>
+  <label class="f">Nieuw wachtwoord (minimaal 10 tekens)<input type="password" name="password" minlength="10" required autocomplete="new-password"></label>
+  <label class="f">Nog een keer<input type="password" name="password2" minlength="10" required autocomplete="new-password"></label>
+  ${req.query.fout ? html`<div class="alert error">De twee wachtwoorden zijn niet gelijk of korter dan 10 tekens.</div>` : ''}
+  <button class="btn">Opslaan</button></form>` }));
+});
+r.post('/herstel/:token', (req, res) => {
+  if (!resetOk(req.params.token)) return res.redirect('/admin/inloggen');
+  const pw = String(req.body.password || '');
+  if (pw.length < 10 || pw !== String(req.body.password2 || '')) return res.redirect(`/admin/herstel/${encodeURIComponent(req.params.token)}?fout=1`);
+  const u = db.prepare('SELECT * FROM admin_users WHERE email = ?').get(RESET_EMAIL);
+  if (u) db.prepare('UPDATE admin_users SET password_hash = ?, active = 1, is_owner = 1 WHERE id = ?').run(session.hashPassword(pw), u.id);
+  else db.prepare('INSERT INTO admin_users (name, email, password_hash, is_owner) VALUES (?,?,?,1)').run('Frank van den Bor', RESET_EMAIL, session.hashPassword(pw));
+  settings.set('owner_reset_used_' + RESET_HASH.slice(0, 8), true);
+  session.clearAttempts && session.clearAttempts('admin:' + req.ip);
+  req.session.flash = { type: 'ok', text: 'Je nieuwe wachtwoord is opgeslagen. Log nu in.' };
+  res.redirect('/admin/inloggen');
+});
+
 r.get('/inloggen', (req, res) => res.send(adminPage(req, { title: 'Inloggen', body: html`<form class="form panel" method="post" action="/admin/inloggen">${csrf(req)}
   ${req.query.fout ? html`<div class="alert error">E-mailadres of wachtwoord klopt niet.</div>` : ''}
   <label class="f">E-mailadres<input type="email" name="email" required autocomplete="username"></label>

@@ -75,8 +75,9 @@ function tooMany(key) {
   attempts.set(key, a);
   return a.length >= 10;
 }
+function clearAttempts(key) { attempts.delete(key); }
 function failed(key) { (attempts.get(key) || attempts.set(key, []).get(key)).push(Date.now()); }
 
 setInterval(() => db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now()), 3600000).unref();
 
-module.exports = { middleware, csrfCheck, hashPassword, checkPassword, tooMany, failed, parseCookies, setCookie };
+module.exports = { middleware, csrfCheck, hashPassword, checkPassword, tooMany, failed, clearAttempts, parseCookies, setCookie };
