@@ -143,8 +143,10 @@ r.get('/abonnement/bevestigen', needOrdering, (req, res) => {
   if (!req.session.pendingSub) return res.redirect('/abonnement');
   if (!req.customer) return res.redirect('/account?next=/abonnement/bevestigen');
   const { items, frequency } = req.session.pendingSub;
-  const q = pricing.quote(items, { subscription: true });
-  res.send(page(req, { title: 'Abonnement bevestigen', body: A.subscribeConfirm(req, { q, next: delivery.firstOpenDay({ need: q.equiv }), frequency, customer: req.customer }) }));
+  // Frank (9 dec): de 10% abonnementskorting geldt vanaf de tweede levering; de eerste kost de gewone staffelprijs.
+  const q = pricing.quote(items);
+  const later = pricing.quote(items, { subscription: true });
+  res.send(page(req, { title: 'Abonnement bevestigen', body: A.subscribeConfirm(req, { q, later, next: delivery.firstOpenDay({ need: q.equiv }), frequency, customer: req.customer }) }));
 });
 r.post('/abonnement/bevestigen', needOrdering, async (req, res, next) => {
   try {
@@ -152,10 +154,11 @@ r.post('/abonnement/bevestigen', needOrdering, async (req, res, next) => {
     const { cleanAddress, validAddress, upsertCustomer, lastTouch } = shopHelpers();
     const d = cleanAddress({ ...req.body, email: req.customer.email });
     const { items, frequency } = req.session.pendingSub;
-    const q = pricing.quote(items, { subscription: true });
+    const q = pricing.quote(items); // eerste levering: staffelprijs, abo-korting vanaf de tweede
+    const later = pricing.quote(items, { subscription: true });
     const nextDay = delivery.firstOpenDay({ need: q.equiv });
     const err = validAddress(d) || (!nextDay.date && 'Er is op dit moment geen leverdag met ruimte.');
-    if (err) return res.send(page(req, { title: 'Abonnement bevestigen', body: A.subscribeConfirm(req, { q, next: nextDay, frequency, customer: { ...req.customer, ...d }, error: err }) }));
+    if (err) return res.send(page(req, { title: 'Abonnement bevestigen', body: A.subscribeConfirm(req, { q, later, next: nextDay, frequency, customer: { ...req.customer, ...d }, error: err }) }));
     const c = upsertCustomer(d);
     const s = SUB.create(c, items, frequency);
     const order = orders.create({ customer: c, data: d, quote: q, deliveryDate: nextDay.date, type: 'abonnement', subscriptionId: s.id, touch: lastTouch(req) });
