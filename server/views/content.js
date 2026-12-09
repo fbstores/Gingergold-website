@@ -144,4 +144,4 @@ function contact(req, { sent }) {
 </div></section>`;
 }
 
-module.exports = { story, ingredients, faq, referral, referralTerms, contact, terms: legal('Algemene voorwaarden'), privacy: legal('Privacyverklaring', PRIVACY_REFERRAL + require('./challenge').PRIVACY) };
+module.exports = { FAQ, story, ingredients, faq, referral, referralTerms, contact, terms: legal('Algemene voorwaarden'), privacy: legal('Privacyverklaring', PRIVACY_REFERRAL + require('./challenge').PRIVACY) };

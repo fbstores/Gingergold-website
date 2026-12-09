@@ -63,6 +63,13 @@ app.use(session.csrfCheck);
 app.use(require('./routes/challenge'));
 app.use(require('./routes/shop'));
 app.use(require('./routes/account'));
+// Admin als app op het beginscherm van de telefoon (manifest + service worker voor meldingen).
+app.get('/admin/manifest.webmanifest', (req, res) => res.type('application/manifest+json').send(JSON.stringify({
+  name: 'Ginger Gold Admin', short_name: 'GG Admin', start_url: '/admin/inbox', scope: '/admin/', display: 'standalone',
+  background_color: '#0f2a20', theme_color: '#0f2a20',
+  icons: [{ src: '/img/admin-app-192.png', sizes: '192x192', type: 'image/png' }, { src: '/img/admin-app-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
+})));
+app.get('/admin/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(__dirname, '..', 'public', 'js', 'admin-sw.js')); });
 app.use('/admin', require('./routes/admin'));
 
 app.use((req, res) => {
