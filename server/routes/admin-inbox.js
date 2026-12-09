@@ -9,6 +9,7 @@ const ai = require('../lib/inbox-ai');
 const push = require('../lib/push');
 const worker = require('../lib/inbox-worker');
 const smtpIn = require('../lib/smtp-in');
+const voorbeeld = require('../lib/inbox-voorbeeld');
 const { log, can } = require('../lib/admin-auth');
 const { html, raw } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
@@ -68,6 +69,7 @@ r.get('/inbox', need('inbox'), (req, res) => {
     <div class="seg-tabs">${TABS.map(([k, l]) => html`<a class="${tab === k ? 'on' : ''}" href="/admin/inbox?tab=${k}">${l}${k === 'te-doen' && n.open ? ` (${n.open})` : ''}</a>`)}</div>
     <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden">Standaardantwoorden</a></div>
   </div>
+  ${voorbeeld.aantal() && can(req.admin, 'inbox', 'aanpassen') ? html`<form method="post" action="/admin/inbox/voorbeeld-weg" class="ib-voorbeeld small">${csrf(req)}<span class="muted">Er staan ${voorbeeld.aantal()} voorbeeldmails in de inbox (naar @example.com, er wordt nooit echt iets verstuurd).</span> <button class="btn small ghost" data-confirm="Zeker? Tik nog eens">Voorbeeldmails verwijderen</button></form>` : ''}
   <form class="zoekbox" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}"><input type="text" name="q" value="${q}" placeholder="Zoek op naam, e-mail of tekst"></form>
   <div class="ib-list">
     ${rows.length ? rows.map((t, i) => {
@@ -80,7 +82,7 @@ r.get('/inbox', need('inbox'), (req, res) => {
         : '';
       return html`${kop}<a class="ib-row ${t.unread ? 'unread' : 'read'}" href="/admin/inbox/${t.id}">
         <div class="ib-l1"><span class="ib-naam">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}${t.name || t.email}</span><span class="small muted">${T.numDateTime(t.last_at)}</span></div>
-        <div class="ib-l2">${t.subject}${t.source === 'contactformulier' ? html` <span class="small muted">(contactformulier)</span>` : ''}</div>
+        <div class="ib-l2">${t.subject}${t.source === 'contactformulier' ? html` <span class="small muted">(contactformulier)</span>` : t.source === 'voorbeeld' ? html` <span class="small muted">(voorbeeld)</span>` : ''}</div>
         <div class="ib-l3 small muted">${String(splitQuoted(t.last_text)[0]).slice(0, 140)}</div>
         <div>${label}</div></a>`;
     }) : html`<p class="muted">${tab === 'te-doen' ? 'Niets te doen. Alle mails zijn beantwoord.' : 'Geen mails.'}</p>`}
@@ -184,6 +186,12 @@ r.post('/inbox/:id/versturen', edit, async (req, res) => {
 r.post('/inbox/:id/voorstel', edit, async (req, res) => {
   await ai.draft(Number(req.params.id), { instruction: String(req.body.instruction || '').slice(0, 500) });
   res.redirect(`/admin/inbox/${req.params.id}`);
+});
+
+r.post('/inbox/voorbeeld-weg', edit, (req, res) => {
+  const n = voorbeeld.verwijder();
+  log(req, 'inbox voorbeeldmails verwijderd (' + n + ')', 'inbox_threads', null);
+  res.redirect('/admin/inbox');
 });
 
 // Zoals in Gmail: terug naar ongelezen, dan staat hij weer bovenaan.

@@ -123,3 +123,19 @@ test('eigen mailserver: neemt mail voor gingergold.nl aan, weigert doorsturen na
   assert.strictEqual(db.prepare("SELECT kind FROM inbox_threads WHERE subject = 'nep'").get().kind, 'spam');
   await smtpIn.stop();
 });
+
+test('voorbeeldmails: 20 stuks, 5 beantwoord, antwoorden gaan nooit echt de deur uit, en weer weg te halen', async () => {
+  const vb = require('../server/lib/inbox-voorbeeld');
+  assert.strictEqual(vb.run(), 20);
+  assert.strictEqual(vb.run(), 0, 'maar één keer');
+  assert.strictEqual(vb.aantal(), 20);
+  assert.strictEqual(db.prepare("SELECT COUNT(*) n FROM inbox_threads WHERE source = 'voorbeeld' AND status = 'beantwoord'").get().n, 5);
+  assert.strictEqual(db.prepare("SELECT COUNT(*) n FROM inbox_threads WHERE source = 'voorbeeld' AND email NOT LIKE '%@example.com'").get().n, 0);
+  const t = db.prepare("SELECT id FROM inbox_threads WHERE source = 'voorbeeld' AND status = 'open' LIMIT 1").get();
+  const before = sent.length;
+  await inbox.reply(t.id, 'Hoi,\n\nTest.');
+  assert.strictEqual(sent.length, before, 'niets echt verstuurd');
+  assert.strictEqual(db.prepare('SELECT status FROM inbox_threads WHERE id = ?').get(t.id).status, 'beantwoord');
+  assert.strictEqual(vb.verwijder(), 20);
+  assert.strictEqual(db.prepare("SELECT COUNT(*) n FROM inbox_messages m WHERE NOT EXISTS (SELECT 1 FROM inbox_threads t WHERE t.id = m.thread_id)").get().n, 0);
+});

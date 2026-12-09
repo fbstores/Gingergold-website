@@ -167,7 +167,9 @@ async function reply(threadId, text, { adminUserId = null, auto = false, knowled
   const ins = db.prepare(`INSERT INTO inbox_messages (thread_id, direction, from_email, from_name, to_email, subject, body_text, message_id, in_reply_to, refs, status, auto, admin_user_id, knowledge_id)
     VALUES (?, 'uit', ?, 'GingerGold', ?, ?, ?, ?, ?, ?, 'bezig', ?, ?, ?)`).run(threadId, c.address, t.email, subject, body, messageId, last ? last.message_id : null, allRefs.join(' ') || null, auto ? 1 : 0, adminUserId, knowledgeId);
   const id = Number(ins.lastInsertRowid);
-  const tr = transport();
+  // Voorbeeldmails (om de inbox te bekijken) gaan nooit echt de deur uit.
+  const voorbeeld = t.source === 'voorbeeld' || /@example\.(com|org|net)$/i.test(t.email);
+  const tr = voorbeeld ? { sendMail: async () => ({}) } : transport();
   try {
     if (!tr) throw new Error('Versturen is nog niet gekoppeld (Mailservice-gegevens ontbreken).');
     await tr.sendMail({

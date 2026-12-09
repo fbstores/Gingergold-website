@@ -11,6 +11,7 @@ require('./lib/orders').shortenOrderNumbers();
 // Frank (9 dec): geen abonnementen langer dan elke 4 weken.
 require('./lib/db').prepare('UPDATE subscriptions SET frequency_weeks = 4 WHERE frequency_weeks > 4').run();
 jobs.start();
+try { require('./lib/inbox-voorbeeld').run(); } catch (e) { console.error(e); }
 require('./lib/inbox-worker').start(); // alleen actief met een TransIP-mailbox (IMAP)
 require('./lib/smtp-in').start(); // klantmails ontvangen op onze eigen server (poort 25 -> 2525)
 // Frank (9 dec): merknaam overal aan elkaar, "GingerGold". Ook eerder opgeslagen teksten bijwerken.
