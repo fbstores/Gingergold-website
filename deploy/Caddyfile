@@ -1,0 +1,6 @@
+# Caddy regelt automatisch het https-certificaat (slotje) voor gingergold.nl.
+# Kopieer naar /etc/caddy/Caddyfile
+gingergold.nl, www.gingergold.nl {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}

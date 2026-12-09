@@ -1,0 +1,21 @@
+# systemd-service: start de webshop automatisch en herstart bij een crash.
+# Kopieer naar /etc/systemd/system/gingergold.service
+[Unit]
+Description=Ginger Gold webshop
+After=network.target
+
+[Service]
+Type=simple
+User=gingergold
+WorkingDirectory=/opt/gingergold
+EnvironmentFile=/opt/gingergold/.env
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+RestartSec=3
+# Extra afscherming
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/gingergold
+
+[Install]
+WantedBy=multi-user.target
