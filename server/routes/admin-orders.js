@@ -83,7 +83,7 @@ r.get('/bestellingen/nieuw', need('bestellingen', 'aanpassen'), (req, res) => {
     <div class="two"><label class="f">Voornaam<input name="first_name" required></label><label class="f">Achternaam<input name="last_name" required></label></div>
     <div class="two"><label class="f">Straat<input name="street" required></label><label class="f">Huisnummer<input name="house_number" required></label></div>
     <div class="two"><label class="f">Postcode<input name="postcode" required></label><label class="f">Plaats<input name="city" required></label></div>
-    <div class="two"><label class="f">Telefoon<input name="phone"></label><label class="f">Leverdag<select name="date">${delivery.upcoming(8).map((d) => html`<option value="${d.date}">${T.num(d.date)} (nog ${d.remaining})</option>`)}</select></label></div>
+    <div class="two"><label class="f">Telefoon<input name="phone"></label><label class="f">Leverdag<select name="date">${delivery.upcoming(8).map((d) => html`<option value="${d.date}">${T.num(d.date)} (nog ${Math.floor(d.remaining)} flessen vrij)</option>`)}</select></label></div>
     <label class="check"><input type="checkbox" name="paid" value="1"> <span>Al betaald (bijv. contant of Tikkie): direct op betaald zetten</span></label>
     <button class="btn">Bestelling aanmaken</button></form>` }));
 });
@@ -128,16 +128,18 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
       ${o.status === 'open' && o.pay_token ? html`<p class="small" style="margin-top:12px">Betaallink voor de klant:<br><input readonly value="${base}/betalen/${o.id}?t=${o.pay_token}" onclick="this.select()"></p>` : ''}
     </div>
     <div class="panel"><h2>Inhoud</h2>
-      <table class="table">${its.map((i) => html`<tr><td>${i.qty}× ${i.name}</td><td style="text-align:right">${i.unit_cents ? euro(i.unit_cents * i.qty) : 'gratis'}</td></tr>`)}
+      <table class="table">${its.map((i) => { const pct = i.unit_cents && i.list_unit_cents > i.unit_cents ? Math.round((1 - i.unit_cents / i.list_unit_cents) * 100) : 0;
+        return html`<tr><td>${i.qty}× ${i.name}<br><span class="small muted">${i.unit_cents ? html`${euro(i.unit_cents)} per stuk${pct ? html` · <span class="gold">−${pct}%</span> (normaal ${euro(i.list_unit_cents)})` : ''}` : i.free_reason ? `gratis (${i.free_reason})` : 'gratis'}</span></td><td style="text-align:right">${i.unit_cents ? euro(i.unit_cents * i.qty) : 'gratis'}</td></tr>`; })}
+      ${(() => { const list = its.reduce((t, i) => t + i.list_unit_cents * i.qty, 0); const paid = its.reduce((t, i) => t + i.unit_cents * i.qty, 0); const k = list - paid;
+        return k > 0 ? html`<tr><td class="gold">Korting ${o.type === 'abonnement' ? '(staffel + abonnement)' : '(staffel)'} · ${Math.round((k / list) * 100)}%</td><td style="text-align:right" class="gold">−${euro(k)}</td></tr>` : ''; })()}
       <tr><td>Verzendkosten</td><td style="text-align:right">${euro(o.shipping_cents)}</td></tr>
-      ${o.discount_cents ? html`<tr><td class="muted">Korting (staffel/abonnement)</td><td style="text-align:right" class="muted">${euro(o.discount_cents)}</td></tr>` : ''}
       <tr><td><b>Totaal incl. btw</b></td><td style="text-align:right"><b>${euro(o.total_cents)}</b></td></tr><tr><td class="muted">waarvan btw</td><td style="text-align:right" class="muted">${euro(o.vat_cents)}</td></tr></table>
       ${o.notes ? html`<p class="small" style="white-space:pre-wrap;margin-top:10px">${o.notes}</p>` : ''}
     </div>
   </div>
   ${edit ? html`<div class="cols2">
     <form class="panel form" method="post" action="/admin/bestellingen/${o.id}/leverdag">${csrf(req)}<h2>Leverdag verzetten</h2>
-      <select name="date">${delivery.upcoming(10).map((d) => html`<option value="${d.date}" ${d.date === o.delivery_date ? raw('selected') : ''}>${T.num(d.date)} (nog ${d.remaining})</option>`)}</select>
+      <select name="date">${delivery.upcoming(10).map((d) => html`<option value="${d.date}" ${d.date === o.delivery_date ? raw('selected') : ''}>${T.num(d.date)} (nog ${Math.floor(d.remaining)} flessen vrij)</option>`)}</select>
       <label class="check"><input type="checkbox" name="notify" value="1" checked> <span>Klant mailen</span></label><button class="btn small">Verzetten</button></form>
     <form class="panel form" method="post" action="/admin/bestellingen/${o.id}/verzonden">${csrf(req)}<h2>Verzending</h2>
       <label class="f">Track-and-trace-code<input name="tracking" value="${o.tracking_code || ''}"></label>

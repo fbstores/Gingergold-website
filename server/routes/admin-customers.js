@@ -134,7 +134,7 @@ r.get('/abonnementen/:id', need('abonnementen'), (req, res) => {
       ${s.status === 'actief' ? html`<div class="row-actions">
         <form method="post" action="${act('overslaan')}">${csrf(req)}<button class="btn small">Volgende overslaan</button></form>
         <form method="post" action="${act('pauzeren')}" class="row-actions">${csrf(req)}<input type="date" name="until" style="width:auto"><button class="btn small ghost">Pauzeren</button></form></div>
-        <form class="filters" method="post" action="${act('verschuiven')}" style="margin-top:12px">${csrf(req)}<select name="date">${delivery.upcoming(10).map((d) => html`<option value="${d.date}">${T.num(d.date)} (nog ${d.remaining})</option>`)}</select><button class="btn small">Verschuiven</button></form>` : ''}
+        <form class="filters" method="post" action="${act('verschuiven')}" style="margin-top:12px">${csrf(req)}<select name="date">${delivery.upcoming(10).map((d) => html`<option value="${d.date}">${T.num(d.date)} (nog ${Math.floor(d.remaining)} flessen vrij)</option>`)}</select><button class="btn small">Verschuiven</button></form>` : ''}
       ${s.status === 'gepauzeerd' ? html`<form method="post" action="${act('hervatten')}">${csrf(req)}<button class="btn small">Hervatten</button></form>` : ''}
       ${s.status !== 'opgezegd' ? html`<form method="post" action="${act('opzeggen')}" style="margin-top:12px">${csrf(req)}<button class="btn small ghost" data-confirm="Zeker? Klik nog eens">Opzeggen namens klant</button></form>` : ''}
       <form class="form" method="post" action="${act('wijzigen')}" style="margin-top:16px">${csrf(req)}<h3>Inhoud en frequentie</h3>
