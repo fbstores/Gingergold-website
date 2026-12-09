@@ -30,7 +30,7 @@ document.querySelectorAll('.gg-chart').forEach(function (svg) {
     if (active >= 0) bars[active].classList.remove('hl');
     active = i; var a = bars[i]; a.classList.add('hl');
     tip.textContent = a.dataset.tip;
-    var go = document.createElement('a'); go.href = a.getAttribute('href'); go.textContent = 'Bekijk dag →'; go.className = 'tip-go';
+    var go = document.createElement('a'); go.href = a.getAttribute('href'); go.textContent = /periode=maand/.test(go.href) ? 'Bekijk maand →' : 'Bekijk dag →'; go.className = 'tip-go';
     tip.appendChild(go); tip.hidden = false;
     var r = svg.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
     var cx = (i + 0.5) * (PW / bars.length) / W * r.width;

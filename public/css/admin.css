@@ -162,3 +162,6 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .abo-flag { float: right; font-family: var(--sans, inherit); font-size: .72rem; font-weight: 600; color: #7fd69c; display: inline-flex; align-items: center; margin-top: 4px; }
 .kc-head .abo-flag { float: none; margin-left: 6px; }
 .abo-pct { color: #7fd69c; font-size: .9em; }
+/* Grafiek: smalle versie op telefoon, brede lage versie op laptop (Frank 9 dec) */
+.gg-chart.wide { display: none; }
+@media (min-width: 760px) { .gg-chart.narrow { display: none; } .gg-chart.wide { display: block; max-height: 280px; } }
