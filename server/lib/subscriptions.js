@@ -68,7 +68,10 @@ function pause(s, until, byAdmin = null) {
   event(s, 'gepauzeerd', { until }, byAdmin);
 }
 function resume(s, byAdmin = null) {
-  const from = s.pause_until && s.pause_until > T.today() ? s.pause_until : null;
+  // Niet opnieuw leveren op een dag waarvoor dit abonnement al een bestelling heeft.
+  const last = db.prepare("SELECT MAX(delivery_date) AS d FROM orders WHERE subscription_id = ? AND status != 'geannuleerd'").get(s.id).d;
+  let from = s.pause_until && s.pause_until > T.today() ? s.pause_until : null;
+  if (last && (!from || from <= last)) from = T.addDays(last, 1);
   const next = delivery.firstOpenDay({ from }).date;
   db.prepare("UPDATE subscriptions SET status = 'actief', pause_until = NULL, next_delivery = ? WHERE id = ?").run(next, s.id);
   event(s, 'hervat', { next }, byAdmin);
