@@ -283,6 +283,9 @@ const GENERAL = [
   ['attribution_days', 'Herkomst onthouden (dagen)', 'number'],
   ['zenvoices_email', 'Zenvoices-aanleveradres verkoopfacturen', 'text'],
   ['zenvoices_auto', 'Facturen automatisch naar Zenvoices sturen', 'bool'],
+  ['trustpilot_on', 'Trustpilot: klanten uitnodigen voor een review (BCC bij de mail "Je bestelling is onderweg")', 'bool'],
+  ['trustpilot_bcc', 'Trustpilot-uitnodigingsadres (BCC)', 'text'],
+  ['trustpilot_site', 'Trustpilot-blok op de homepage tonen', 'bool'],
   ['organic_enabled', '"Biologisch" tonen op de site (ALLEEN met Skal-certificaat!)', 'bool'],
 ];
 r.get('/instellingen', need('instellingen', 'aanpassen'), (req, res) => {
@@ -294,7 +297,7 @@ r.get('/instellingen', need('instellingen', 'aanpassen'), (req, res) => {
     <button class="btn">Opslaan</button></form>
     <div class="panel"><h2>Koppelingen</h2>
       <dl class="kv"><dt>Stripe</dt><dd>${process.env.STRIPE_SECRET_KEY ? (process.env.STRIPE_SECRET_KEY.startsWith('sk_live') ? 'gekoppeld (LIVE)' : 'gekoppeld (test)') : 'nog niet gekoppeld (testbetalingen)'}${process.env.STRIPE_WEBHOOK_SECRET ? ' · webhook ingesteld' : ''}</dd>
-      <dt>Mailchimp</dt><dd>${process.env.MAILCHIMP_TRANSACTIONAL_KEY ? 'gekoppeld' : 'nog niet gekoppeld (mails blijven in de wachtrij)'}</dd></dl>
+      <dt>E-mail versturen</dt><dd>${process.env.MAILCHIMP_TRANSACTIONAL_KEY ? 'via Mailchimp' : require('../lib/inbox').sendReady() ? 'via TransIP Mailservice (zelfde als de inbox)' : 'nog niet gekoppeld (mails blijven in de wachtrij)'}</dd></dl>
       <p class="small muted">Sleutels staan niet in de admin maar veilig in het .env-bestand op de server.</p></div>` }));
 });
 r.post('/instellingen', need('instellingen', 'aanpassen'), (req, res) => {

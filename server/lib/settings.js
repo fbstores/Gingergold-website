@@ -47,6 +47,12 @@ const DEFAULTS = {
   ip_retention_months: 6,
   manual_link_window_days: 14,
   flag_burst_threshold: 20,
+  // Trustpilot: uitnodiging via BCC (Automatic Feedback Service). Frank 9 dec.
+  trustpilot_on: true,
+  trustpilot_bcc: 'gingergold.nl+16c8fbef06@invite.trustpilot.com',
+  trustpilot_moment: 'verzonden',
+  trustpilot_site: true,
+  trustpilot_domain: 'gingergold.nl',
   // #GingerGoldChallenge (Frank 9 dec: 3 winnaars per maand, aanpasbaar)
   challenge_open: true,
   challenge_winners_per_month: 3,

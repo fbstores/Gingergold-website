@@ -1,6 +1,8 @@
 // E-mail. Alle mails komen in de tabel 'emails' (zichtbaar in de admin).
-// Versturen gebeurt later via Mailchimp Transactional zodra MAILCHIMP_TRANSACTIONAL_KEY is ingesteld.
+// Versturen: via Mailchimp Transactional als MAILCHIMP_TRANSACTIONAL_KEY is ingesteld, anders via de TransIP
+// Mailservice die ook de inbox gebruikt (Frank 9 dec). Zonder koppeling blijven mails in de wachtrij.
 const db = require('./db');
+const settings = require('./settings');
 const { html, raw, euro } = require('./html');
 
 function layout(title, body) {
@@ -15,26 +17,55 @@ function layout(title, body) {
   </div></body></html>`);
 }
 
+const toText = (h) => String(h).replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|h1|tr|div)>/gi, '\n').replace(/<[^>]+>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n\s*\n\s*\n+/g, '\n\n').trim();
+
 async function deliver(id) {
   const key = process.env.MAILCHIMP_TRANSACTIONAL_KEY;
   const m = db.prepare('SELECT * FROM emails WHERE id = ?').get(id);
-  if (!key) return; // nog geen koppeling: blijft in de wachtrij, zichtbaar in de admin
+  if (!m) return;
+  // Voorbeeldklanten (proefdata) krijgen nooit echte mail.
+  if (m.customer_id && (settings.get('proefklant_ids') || []).includes(m.customer_id)) {
+    db.prepare("UPDATE emails SET status = 'proefklant' WHERE id = ?").run(id); return;
+  }
+  const from = process.env.MAIL_FROM || 'info@gingergold.nl';
   try {
-    const r = await fetch('https://mandrillapp.com/api/1.0/messages/send', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key, message: { html: m.html, subject: m.subject, from_email: process.env.MAIL_FROM || 'info@gingergold.nl', from_name: 'Ginger Gold', to: [{ email: m.to_email }] } }),
-    });
-    if (!r.ok) throw new Error('Mailchimp ' + r.status);
+    if (key) {
+      const to = [{ email: m.to_email }]; if (m.bcc) to.push({ email: m.bcc, type: 'bcc' });
+      const r = await fetch('https://mandrillapp.com/api/1.0/messages/send', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key, message: { html: m.html, subject: m.subject, from_email: from, from_name: 'Ginger Gold', to, preserve_recipients: false } }),
+      });
+      if (!r.ok) throw new Error('Mailchimp ' + r.status);
+    } else {
+      const inbox = require('./inbox');
+      const tr = inbox.sendReady() ? inbox.transport() : null;
+      if (!tr) return; // nog geen koppeling: blijft in de wachtrij, zichtbaar in de admin
+      await tr.sendMail({ from: { name: 'Ginger Gold', address: process.env.MAIL_FROM || inbox.config().address }, to: m.to_email, bcc: m.bcc || undefined, subject: m.subject, html: m.html, text: toText(m.html) });
+    }
     db.prepare("UPDATE emails SET status = 'verstuurd', sent_at = CURRENT_TIMESTAMP WHERE id = ?").run(id);
   } catch (e) {
     db.prepare("UPDATE emails SET status = 'mislukt', error = ? WHERE id = ?").run(String(e.message), id);
   }
 }
 
+// Trustpilot (Automatic Feedback Service): BCC naar het uitnodigingsadres, met de gegevens als vast blokje in de mail.
+function trustpilotFor(kind, orderId) {
+  if (!orderId || !settings.get('trustpilot_on') || kind !== settings.get('trustpilot_moment')) return null;
+  const bcc = String(settings.get('trustpilot_bcc') || '').trim();
+  if (!/^[^\s@]+@invite\.trustpilot\.com$/i.test(bcc)) return null;
+  const o = db.prepare('SELECT number, email, first_name, last_name FROM orders WHERE id = ?').get(orderId);
+  if (!o || !o.email) return null;
+  const data = JSON.stringify({ recipientName: [o.first_name, o.last_name].filter(Boolean).join(' '), recipientEmail: o.email, referenceId: String(o.number) }).replace(/</g, '\\u003c');
+  return { bcc, snippet: `<script type="application/json+trustpilot">${data}</script>` };
+}
+
 function send({ to, subject, title, body, kind, customer_id = null, order_id = null }) {
-  const page = layout(title || subject, body);
-  const r = db.prepare('INSERT INTO emails (to_email, subject, html, kind, customer_id, order_id) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(to, subject, page, kind, customer_id, order_id);
+  let page = layout(title || subject, body);
+  const tp = trustpilotFor(kind, order_id);
+  if (tp) page = page.replace('</body>', tp.snippet + '</body>');
+  const r = db.prepare('INSERT INTO emails (to_email, subject, html, kind, customer_id, order_id, bcc) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(to, subject, page, kind, customer_id, order_id, tp ? tp.bcc : null);
   deliver(r.lastInsertRowid);
   return r.lastInsertRowid;
 }

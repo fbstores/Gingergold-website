@@ -33,6 +33,24 @@ function waitlistForm(req, { title = 'Laat me weten wanneer jullie leveren', kin
   </form>`;
 }
 
+// Trustpilot (Frank 9 dec): eigen blok in de huisstijl, zonder script van buiten (sneller, geen cookies).
+function trustpilotSection() {
+  const d = settings.get('trustpilot_domain') || 'gingergold.nl';
+  const star = (fill) => raw(`<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect width="24" height="24" rx="2" fill="${fill}"/><path d="M12 4.5l2.2 5.1 5.5.4-4.2 3.6 1.3 5.4L12 16.1 7.2 19l1.3-5.4L4.3 10l5.5-.4z" fill="#fff"/></svg>`);
+  return html`<section class="section black">
+  <div class="wrap narrow center">
+    <p class="eyebrow">Reviews</p>
+    <h2>Wat vind jij van <span class="gold">Ginger Gold?</span></h2>
+    <p class="tp-stars" aria-hidden="true">${[1, 2, 3, 4, 5].map(() => star('#00b67a'))}</p>
+    <p class="muted">We zijn net begonnen en verzamelen onze eerste reviews op Trustpilot. Heb je Ginger Gold geproefd? Laat weten wat je ervan vindt. Na elke bestelling krijg je ook een uitnodiging per mail.</p>
+    <div class="actions" style="justify-content:center">
+      <a class="btn" href="https://nl.trustpilot.com/evaluate/${d}" target="_blank" rel="noopener">Schrijf een review</a>
+      <a class="btn ghost" href="https://nl.trustpilot.com/review/${d}" target="_blank" rel="noopener">Bekijk reviews op Trustpilot</a>
+    </div>
+  </div>
+</section>`;
+}
+
 function home(req) {
   const b = delivery.bannerInfo();
   return html`
@@ -147,16 +165,7 @@ function home(req) {
   </div>
 </section>
 
-<section class="section black">
-  <div class="wrap">
-    <p class="eyebrow center">Reviews</p>
-    <h2 class="center">Wat proevers zeggen</h2>
-    <div class="grid3" style="margin-top:32px">
-      ${[1, 2, 3].map(() => html`<div class="card black"><span class="placeholder-note">Plek voor review</span><p class="gold" style="font-size:1.2rem">★★★★★</p><p class="muted">Hier komen echte reviews van Trustpilot, over smaak en sterkte.</p></div>`)}
-    </div>
-    <p class="center small muted" style="margin-top:20px">Alleen klanten die echt besteld hebben, kunnen een review schrijven.</p>
-  </div>
-</section>
+${settings.get('trustpilot_site') ? trustpilotSection() : ''}
 
 <section class="section" id="wachtlijst">
   <div class="wrap">
