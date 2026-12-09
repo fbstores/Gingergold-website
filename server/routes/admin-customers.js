@@ -21,6 +21,8 @@ const itemsText = (its) => its.map((i) => { const p = pricing.product(i.product_
 // Wijzigingslog van abonnementen: wanneer, wat, door wie.
 const logTable = (ev) => (ev.length ? html`<div class="scroll-x"><table class="table tight logt"><thead><tr><th>Wanneer</th><th>Wijziging</th><th>Door</th></tr></thead><tbody>
   ${ev.map((e) => html`<tr><td>${T.numDateTime(e.created_at)}</td><td class="wrap">${SUB.describeEvent(e)}</td><td>${SUB.whoText(e)}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">Nog geen wijzigingen.</p>`);
+// Korte datum voor smalle tabellen op de telefoon: 09-12-26.
+const kort = (d) => { const x = T.num(d); return x ? x.slice(0, 6) + x.slice(8) : ''; };
 const SORTS = { nr: 'c.id', naam: 'c.last_name COLLATE NOCASE', sinds: 'c.created_at', best: 'n', besteed: 'spent' };
 r.get('/klanten', need('klanten'), (req, res) => {
   const sort = SORTS[req.query.sort] ? req.query.sort : 'sinds';
@@ -87,8 +89,8 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
   <div>
     <div>
       <div class="panel"><h2>Abonnementen</h2>${subs.length ? subs.map((s) => html`<p><a href="/admin/abonnementen/${s.id}">${SUB.freqText(s.frequency_weeks)}</a> ${statusBadge(s.status)} <span class="small muted">${itemsText(SUB.items(s))}${s.next_delivery && s.status === 'actief' ? ` · volgende ${T.num(s.next_delivery)}` : ''}</span></p>`) : html`<p class="muted">Geen.</p>`}</div>
-      <div class="panel"><h2>Bestellingen</h2>${os.length ? html`<div class="scroll-x"><table class="table tight"><thead><tr><th>Nummer</th><th>Betaald</th><th>Levering</th><th class="r">Bedrag</th><th>Status</th></tr></thead><tbody>
-        ${os.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a></td><td>${o.paid_at ? T.num(String(o.paid_at).slice(0, 10)) : '–'}</td><td>${T.num(o.delivery_date)}</td><td class="r">${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td></tr>`)}
+      <div class="panel"><h2>Bestellingen</h2>${os.length ? html`<div class="scroll-x"><table class="table tight klist olist-t"><thead><tr><th>Nr</th><th>Betaald</th><th>Lever</th><th class="r">Bedrag</th><th>Status</th></tr></thead><tbody>
+        ${os.map((o) => html`<tr><td><a class="nrlink" href="/admin/bestellingen/${o.id}">${o.number}</a></td><td>${o.paid_at ? kort(String(o.paid_at).slice(0, 10)) : '–'}</td><td>${kort(o.delivery_date)}</td><td class="r">${euro(o.total_cents)}</td><td><span class="st st-${o.status}">${o.status}</span></td></tr>`)}
       </tbody></table></div>` : html`<p class="muted">Nog geen.</p>`}</div>
       ${subs.length ? html`<details class="panel logbox"><summary><h2>Wijzigingen abonnement <span class="small muted">(${ev.length})</span></h2></summary>${logTable(ev)}</details>` : ''}
       <div class="panel"><h2>Verstuurde e-mails</h2>${mails.map((m) => html`<p class="small" style="margin:3px 0">${T.numDateTime(m.created_at)} · ${m.subject} <span class="muted">(${m.status})</span></p>`)}</div>
