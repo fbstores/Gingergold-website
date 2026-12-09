@@ -62,7 +62,7 @@ function subscribeConfirm(req, { q, next, frequency, customer, error }) {
     <h3>Bezorgadres</h3>
     <label class="f">E-mailadres<input type="email" value="${customer.email}" disabled></label>
     ${S.addressFields(customer)}
-    <label class="check"><input type="checkbox" name="newsletter" value="1" ${customer.newsletter ? raw('checked') : ''}> <span>Ja, ik wil nieuws van Ginger Gold ontvangen (ongeveer eens per maand).</span></label>
+    <label class="check"><input type="checkbox" name="newsletter" value="1" ${customer.newsletter ? raw('checked') : ''}> <span>Ja, ik wil nieuws van GingerGold ontvangen (ongeveer eens per maand).</span></label>
     <p class="small muted">Je betaalt nu de eerste levering. Je geeft ons toestemming om de volgende leveringen automatisch af te schrijven, steeds na de wijzigingstermijn. Opzeggen kan altijd, direct en kosteloos.</p>
     <button class="btn block" type="submit">Betalen en starten · ${euro(q.total_cents)}</button>
   </form>
@@ -93,7 +93,7 @@ ${next === '/abonnement/bevestigen' ? html`<p class="muted">Voor een abonnement 
     <label class="f">Achternaam<input type="text" name="last_name" required autocomplete="family-name"></label></div>
     <label class="f">E-mailadres<input type="email" name="email" required autocomplete="email"></label>
     <label class="f">Wachtwoord <span class="opt">(minimaal 8 tekens)</span><input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
-    <label class="check"><input type="checkbox" name="newsletter" value="1"> <span>Ja, ik wil nieuws van Ginger Gold ontvangen.</span></label>
+    <label class="check"><input type="checkbox" name="newsletter" value="1"> <span>Ja, ik wil nieuws van GingerGold ontvangen.</span></label>
     <button class="btn" type="submit">Account aanmaken</button>
   </form>
 </div></section>`;
@@ -172,7 +172,7 @@ function dashboard(req, { customer, subs, orders, invoices, msg, rewardsAvailabl
     ${S.addressFields(customer)}
     <div class="two"><label class="f">Bedrijfsnaam <span class="opt">(optioneel)</span><input type="text" name="company" value="${customer.company || ''}"></label>
     <label class="f">Btw-nummer <span class="opt">(optioneel)</span><input type="text" name="vat_number" value="${customer.vat_number || ''}"></label></div>
-    <label class="check"><input type="checkbox" name="newsletter" value="1" ${customer.newsletter ? raw('checked') : ''}> <span>Ik wil nieuws van Ginger Gold ontvangen.</span></label>
+    <label class="check"><input type="checkbox" name="newsletter" value="1" ${customer.newsletter ? raw('checked') : ''}> <span>Ik wil nieuws van GingerGold ontvangen.</span></label>
     <button class="btn small" type="submit">Opslaan</button>
   </form>
   <form method="post" action="/account/uitloggen">${csrf(req)}<button class="linkbtn">Uitloggen</button></form>

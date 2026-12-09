@@ -138,7 +138,7 @@ function checkoutPage(req, { q, next, values = {}, error, customer, refCode = ''
     <details><summary class="small" style="cursor:pointer;color:var(--gold-hi)">Heb je een campagnecode?</summary>
       <label class="f" style="margin-top:12px">Campagnecode <span class="opt">(geen korting, alleen zodat we weten waar je ons zag)</span><input type="text" name="campaign_code" value="${v.campaign_code || ''}"></label>
     </details>
-    <label class="check"><input type="checkbox" name="newsletter" value="1" ${v.newsletter ? raw('checked') : ''}> <span>Ja, ik wil nieuws van Ginger Gold ontvangen (ongeveer eens per maand).</span></label>
+    <label class="check"><input type="checkbox" name="newsletter" value="1" ${v.newsletter ? raw('checked') : ''}> <span>Ja, ik wil nieuws van GingerGold ontvangen (ongeveer eens per maand).</span></label>
     <p class="small muted">Door te bestellen ga je akkoord met de <a href="/algemene-voorwaarden">algemene voorwaarden</a>. Omdat het een vers product is, kun je na levering niet herroepen. Is er iets mis met je levering? Stuur een foto via WhatsApp of e-mail, dan lossen we het op.</p>
     <button class="btn block" type="submit">Betalen · ${euro(q.total_cents)}</button>
     <p class="small muted center">iDEAL, creditcard, Apple Pay, Google Pay of PayPal</p>

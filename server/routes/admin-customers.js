@@ -185,7 +185,7 @@ subAct('overslaan', (req, s) => { SUB.skip(s, req.admin.id); return 'Volgende le
 subAct('verschuiven', (req, s) => { SUB.shift(s, req.body.date, req.admin.id); return 'Verschoven.'; });
 subAct('pauzeren', (req, s) => { SUB.pause(s, req.body.until || null, req.admin.id); return 'Gepauzeerd.'; });
 subAct('hervatten', (req, s) => { SUB.resume({ ...s, pause_until: null }, req.admin.id); return 'Hervat.'; });
-subAct('opzeggen', (req, s) => { SUB.cancel(s, 'Door Ginger Gold', null, req.admin.id); return 'Opgezegd.'; });
+subAct('opzeggen', (req, s) => { SUB.cancel(s, 'Door GingerGold', null, req.admin.id); return 'Opgezegd.'; });
 subAct('wijzigen', (req, s) => {
   const items = pricing.products().map((p) => ({ product_id: p.id, qty: Number(req.body[`qty_${p.id}`]) || 0 })).filter((i) => i.qty > 0);
   const q = pricing.quote(items, { subscription: true });
@@ -198,8 +198,8 @@ subAct('wijzigen', (req, s) => {
 const TEMPLATES = {
   vertraging: ['Je levering komt later', 'Hoi {voornaam},\n\nHelaas komt je levering een dag later dan gepland. Sorry voor het ongemak!\n\nMet vriendelijke groet,\nFrank van den Bor\nGingerGold'],
   verschoven: ['Je leverdag is verschoven', 'Hoi {voornaam},\n\nJe levering schuift op naar een andere dag. In je account zie je de nieuwe datum.\n\nMet vriendelijke groet,\nFrank van den Bor\nGingerGold'],
-  pauze: ['Ginger Gold neemt even pauze', 'Hoi {voornaam},\n\nWe nemen even pauze. Je abonnement schuift automatisch op en je hoeft niets te doen.\n\nMet vriendelijke groet,\nFrank van den Bor\nGingerGold'],
-  terugroepen: ['Belangrijk: niet drinken', 'Hoi {voornaam},\n\nUit voorzorg vragen we je om de Ginger Gold uit batch {batch} niet te drinken. Je krijgt je geld terug of een nieuwe fles. Stuur ons even een berichtje via WhatsApp of e-mail.\n\nSorry voor het ongemak.\n\nMet vriendelijke groet,\nFrank van den Bor\nGingerGold'],
+  pauze: ['GingerGold neemt even pauze', 'Hoi {voornaam},\n\nWe nemen even pauze. Je abonnement schuift automatisch op en je hoeft niets te doen.\n\nMet vriendelijke groet,\nFrank van den Bor\nGingerGold'],
+  terugroepen: ['Belangrijk: niet drinken', 'Hoi {voornaam},\n\nUit voorzorg vragen we je om de GingerGold uit batch {batch} niet te drinken. Je krijgt je geld terug of een nieuwe fles. Stuur ons even een berichtje via WhatsApp of e-mail.\n\nSorry voor het ongemak.\n\nMet vriendelijke groet,\nFrank van den Bor\nGingerGold'],
   vrij: ['', 'Hoi {voornaam},\n\n\n\nMet vriendelijke groet,\nFrank van den Bor\nGingerGold'],
 };
 function recipients(q) {

@@ -1,4 +1,4 @@
-// Ginger Gold webshop – Express-app.
+// GingerGold webshop – Express-app.
 const path = require('path');
 const express = require('express');
 const db = require('./lib/db');
@@ -65,7 +65,7 @@ app.use(require('./routes/shop'));
 app.use(require('./routes/account'));
 // Admin als app op het beginscherm van de telefoon (manifest + service worker voor meldingen).
 app.get('/admin/manifest.webmanifest', (req, res) => res.type('application/manifest+json').send(JSON.stringify({
-  name: 'Ginger Gold Admin', short_name: 'GG Admin', start_url: '/admin/inbox', scope: '/admin/', display: 'standalone',
+  name: 'GingerGold Admin', short_name: 'GG Admin', start_url: '/admin/inbox', scope: '/admin/', display: 'standalone',
   background_color: '#0f2a20', theme_color: '#0f2a20',
   icons: [{ src: '/img/admin-app-192.png', sizes: '192x192', type: 'image/png' }, { src: '/img/admin-app-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
 })));

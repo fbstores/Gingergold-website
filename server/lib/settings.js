@@ -22,7 +22,7 @@ const DEFAULTS = {
   contact_email: 'info@gingergold.nl',
   instagram_url: 'https://www.instagram.com/',
   tiktok_url: 'https://www.tiktok.com/',
-  company_line: 'Ginger Gold is een handelsnaam van FB Stores B.V., gevestigd in Baarn',
+  company_line: 'GingerGold is een handelsnaam van FB Stores B.V., gevestigd in Baarn',
   kvk: '90236513',
   btw: 'NL865251496B01',
   address: '[adres]',

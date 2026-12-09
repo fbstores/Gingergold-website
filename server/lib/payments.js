@@ -20,7 +20,7 @@ async function checkout(req, order, lines, { saveForLater = false, customer = nu
   if (!stripe) return { url: `/betalen/demo/${order.id}?t=${token}`, token };
   const items = lines.filter((l) => l.unit_cents > 0).map((l) => ({
     quantity: l.qty,
-    price_data: { currency: 'eur', unit_amount: l.unit_cents, product_data: { name: 'Ginger Gold – ' + l.name } },
+    price_data: { currency: 'eur', unit_amount: l.unit_cents, product_data: { name: 'GingerGold – ' + l.name } },
   }));
   if (order.shipping_cents) items.push({ quantity: 1, price_data: { currency: 'eur', unit_amount: order.shipping_cents, product_data: { name: 'Verzendkosten' } } });
   const params = {

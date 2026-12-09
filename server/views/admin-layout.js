@@ -33,7 +33,7 @@ function adminPage(req, { title, body, wide = false }) {
   let inboxOpen = 0;
   if (u && can(u, 'inbox')) { try { inboxOpen = require('../lib/inbox').counts().open || 0; } catch (e) { /* inbox nog niet klaar */ } }
   return String(html`<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · Admin Ginger Gold</title><meta name="robots" content="noindex">
+<title>${title} · Admin GingerGold</title><meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.svg"><link rel="manifest" href="/admin/manifest.webmanifest"><meta name="theme-color" content="#0f2a20">
 <link rel="apple-touch-icon" href="/img/admin-app-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="GG Admin"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="/css/site.css?v=7"><link rel="stylesheet" href="/css/admin.css?v=31"></head>
 <body class="admin">
@@ -44,7 +44,7 @@ function adminPage(req, { title, body, wide = false }) {
     <div class="a-user small muted">${u.name}${u.is_owner ? ' · hoofdbeheerder' : ''}<br><a href="/admin/wachtwoord">Wachtwoord</a> · <form method="post" action="/admin/uitloggen" style="display:inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><button class="linkbtn">Uitloggen</button></form> · <a href="/" target="_blank">Website</a></div>
   </aside>` : ''}
   <main class="a-main ${wide ? 'wide' : ''} ${u ? '' : 'a-login'}">
-    ${u ? '' : html`<a class="a-login-logo" href="/" aria-label="Ginger Gold">${logo}<span class="gold">Ginger Gold</span></a>`}
+    ${u ? '' : html`<a class="a-login-logo" href="/" aria-label="GingerGold">${logo}<span class="gold">GingerGold</span></a>`}
     ${flash ? html`<div class="alert ${flash.type || 'ok'}">${flash.text}</div>` : ''}
     <h1 class="a-title">${title}</h1>
     ${body}

@@ -52,7 +52,7 @@ function start(portOverride) {
   } catch (e) { console.error('Inbox: TLS-certificaat niet leesbaar, ontvangen zonder STARTTLS'); }
   server = new SMTPServer({
     name: process.env.INBOX_HOSTNAME || 'gingergold.nl',
-    banner: 'Ginger Gold',
+    banner: 'GingerGold',
     size: MAX_SIZE, maxClients: 20, socketTimeout: 60000, closeTimeout: 30000,
     authOptional: true,
     disabledCommands: tls.key ? ['AUTH'] : ['AUTH', 'STARTTLS'],

@@ -134,7 +134,7 @@ function winnerMail(id) {
   const e = get(id);
   if (!e || e.status !== 'winnaar') return { error: 'Alleen winnaars krijgen deze mail.' };
   mail.send({ to: e.email, kind: 'challenge_winnaar', subject: 'Je hebt gewonnen! 🏆', title: 'Gefeliciteerd, je hebt gewonnen!',
-    body: html`<p>Hoi ${e.name.split(' ')[0]},</p><p>Jouw filmpje hoort bij de leukste van ${monthName(e.month)} in de #GingerGoldChallenge. Je wint een fles Ginger Gold (300 ml)!</p>
+    body: html`<p>Hoi ${e.name.split(' ')[0]},</p><p>Jouw filmpje hoort bij de leukste van ${monthName(e.month)} in de #GingerGoldChallenge. Je wint een fles GingerGold (300 ml)!</p>
 <p>Stuur ons binnen 14 dagen een antwoord op deze mail met je naam en afleveradres, dan sturen we je fles op.</p>
 <p>Met vriendelijke groet,<br>Frank van den Bor<br>GingerGold</p>` });
   db.prepare('UPDATE challenge_entries SET winner_mail_at = CURRENT_TIMESTAMP WHERE id = ?').run(id);

@@ -73,7 +73,7 @@ function markPaid(orderId, { paymentIntent = null, method = null } = {}) {
   const paid = get(orderId);
   mail.send({
     to: paid.email, kind: 'orderbevestiging', customer_id: paid.customer_id, order_id: paid.id,
-    subject: `Je bestelling ${paid.number} bij Ginger Gold`, title: `Dank je wel, ${paid.first_name}!`,
+    subject: `Je bestelling ${paid.number} bij GingerGold`, title: `Dank je wel, ${paid.first_name}!`,
     body: html`<p>We hebben je bestelling ontvangen. We persen hem vers op <b>${T.nice(paid.delivery_date)}</b> en versturen hem dezelfde dag.</p>
       ${mail.orderTable(paid, items(orderId))}
       <p style="font-size:13px;color:#9fb3a3">Factuur ${inv} vind je in je account (of vraag hem op via WhatsApp of e-mail).</p>`,

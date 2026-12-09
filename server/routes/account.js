@@ -94,7 +94,7 @@ r.post('/account/wachtwoord-vergeten', (req, res) => {
     const token = crypto.randomBytes(24).toString('hex');
     db.prepare('INSERT INTO password_resets (token, kind, user_id, expires) VALUES (?,?,?,?)').run(token, 'klant', c.id, Date.now() + 3600000);
     const base = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
-    mail.send({ to: c.email, kind: 'wachtwoord', customer_id: c.id, subject: 'Nieuw wachtwoord voor Ginger Gold', title: 'Nieuw wachtwoord kiezen',
+    mail.send({ to: c.email, kind: 'wachtwoord', customer_id: c.id, subject: 'Nieuw wachtwoord voor GingerGold', title: 'Nieuw wachtwoord kiezen',
       body: html`<p>Klik op de link om een nieuw wachtwoord te kiezen. De link werkt een uur.</p><p><a style="color:#f0d488" href="${base}/account/nieuw-wachtwoord/${token}">Nieuw wachtwoord kiezen</a></p>` });
   }
   res.send(page(req, { title: 'Wachtwoord vergeten', body: A.simpleForm(req, { title: 'Check je mail', action: '/account/wachtwoord-vergeten', button: 'Opnieuw sturen',

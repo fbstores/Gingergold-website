@@ -173,7 +173,7 @@ r.post('/bestellingen/:id/leverdag', need('bestellingen', 'aanpassen'), (req, re
   const o = load(req, res); if (!o) return;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(req.body.date || '')) return back(res, o);
   db.prepare('UPDATE orders SET delivery_date = ? WHERE id = ?').run(req.body.date, o.id);
-  if (req.body.notify) mail.send({ to: o.email, kind: 'levering_verschoven', customer_id: o.customer_id, order_id: o.id, subject: `Je Ginger Gold-bestelling komt ${T.nice(req.body.date)}`, title: 'Nieuwe leverdag', body: html`<p>Hoi ${o.first_name}, je bestelling ${o.number} komt op <b>${T.nice(req.body.date)}</b>.</p>` });
+  if (req.body.notify) mail.send({ to: o.email, kind: 'levering_verschoven', customer_id: o.customer_id, order_id: o.id, subject: `Je GingerGold-bestelling komt ${T.nice(req.body.date)}`, title: 'Nieuwe leverdag', body: html`<p>Hoi ${o.first_name}, je bestelling ${o.number} komt op <b>${T.nice(req.body.date)}</b>.</p>` });
   log(req, 'leverdag verzet', 'order', o.id, { from: o.delivery_date, to: req.body.date });
   flash(req, 'Leverdag verzet.'); back(res, o);
 });
@@ -184,7 +184,7 @@ r.post('/bestellingen/:id/verzonden', need('bestellingen', 'aanpassen'), (req, r
 });
 function markShipped(req, o, tracking, notify) {
   db.prepare("UPDATE orders SET status = CASE WHEN status = 'betaald' THEN 'verzonden' ELSE status END, tracking_code = COALESCE(NULLIF(?, ''), tracking_code), shipped_at = COALESCE(shipped_at, CURRENT_TIMESTAMP) WHERE id = ?").run(tracking, o.id);
-  if (notify) mail.send({ to: o.email, kind: 'verzonden', customer_id: o.customer_id, order_id: o.id, subject: 'Je Ginger Gold is onderweg', title: 'Je bestelling is onderweg',
+  if (notify) mail.send({ to: o.email, kind: 'verzonden', customer_id: o.customer_id, order_id: o.id, subject: 'Je GingerGold is onderweg', title: 'Je bestelling is onderweg',
     body: html`<p>Hoi ${o.first_name}, je bestelling ${o.number} is vandaag vers geperst en verstuurd met ${o.carrier || 'de vervoerder'}.${tracking ? html` Je track-and-trace-code is <b>${tracking}</b>.` : ''}</p><p>Zet je pakket bij aankomst meteen in de koelkast. Proost!</p>` });
   log(req, 'verzonden', 'order', o.id, { tracking });
 }
@@ -228,7 +228,7 @@ r.post('/bestellingen/:id/terugbetalen', need('terugbetalen', 'aanpassen'), asyn
     require('../lib/referral').onRefund(o.id);
     const vat = Math.round(amount - amount / (1 + settings.get('vat_rate') / 100));
     const cn = orders.createInvoice(o, 'creditfactuur', amount, vat);
-    mail.send({ to: o.email, kind: 'terugbetaling', customer_id: o.customer_id, order_id: o.id, subject: 'Terugbetaling Ginger Gold', title: 'We hebben je geld teruggestort',
+    mail.send({ to: o.email, kind: 'terugbetaling', customer_id: o.customer_id, order_id: o.id, subject: 'Terugbetaling GingerGold', title: 'We hebben je geld teruggestort',
       body: html`<p>Hoi ${o.first_name}, we hebben ${euro(amount)} teruggestort voor bestelling ${o.number}. Het staat binnen een paar werkdagen op je rekening. Creditfactuur: ${cn}.</p>` });
     log(req, 'terugbetaald', 'order', o.id, { amount, creditnote: cn });
     flash(req, `${euro(amount)} terugbetaald. Creditfactuur ${cn} is aangemaakt.`); back(res, o);
@@ -236,7 +236,7 @@ r.post('/bestellingen/:id/terugbetalen', need('terugbetalen', 'aanpassen'), asyn
 });
 r.post('/bestellingen/:id/bevestiging', need('bestellingen', 'aanpassen'), (req, res) => {
   const o = load(req, res); if (!o) return;
-  mail.send({ to: o.email, kind: 'orderbevestiging', customer_id: o.customer_id, order_id: o.id, subject: `Je bestelling ${o.number} bij Ginger Gold`, title: `Dank je wel, ${o.first_name}!`,
+  mail.send({ to: o.email, kind: 'orderbevestiging', customer_id: o.customer_id, order_id: o.id, subject: `Je bestelling ${o.number} bij GingerGold`, title: `Dank je wel, ${o.first_name}!`,
     body: html`<p>Je bestelling komt op <b>${T.nice(o.delivery_date)}</b>.</p>${mail.orderTable(o, orders.items(o.id))}` });
   flash(req, 'Bevestiging opnieuw gemaild.'); back(res, o);
 });

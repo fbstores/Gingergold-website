@@ -29,11 +29,11 @@ function shopFacts() {
   const euro = (c) => '€' + (c / 100).toFixed(2).replace('.', ',');
   const prods = require('./pricing').products().map((p) => `- ${p.name}: ${p.tiers.map((t) => `vanaf ${t.min} stuks ${euro(t.price)} per stuk (abonnement ${euro(t.sub_price)})`).join('; ')}${p.min_qty > 1 ? ` (minimaal ${p.min_qty})` : ''}`).join('\n');
   const status = { prelaunch: `We zijn nog niet begonnen met leveren. Klanten kunnen zich op de wachtlijst zetten op gingergold.nl. De eerste leverdag is gepland op ${s.first_delivery_date}.`, pauze: `Leveren staat tijdelijk op pauze${s.pause_until ? ' tot ' + s.pause_until : ''}.`, open: 'We leveren en nemen bestellingen aan.' }[s.delivery_status] || '';
-  return `# Over Ginger Gold
-- Ginger Gold is gembersap: 90% gember en 10% citroen, verder niets. Rauw geperst, niet gepasteuriseerd, niet gefilterd. Heel sterk.
+  return `# Over GingerGold
+- GingerGold is gembersap: 90% gember en 10% citroen, verder niets. Rauw geperst, niet gepasteuriseerd, niet gefilterd. Heel sterk.
 - Je drinkt het niet in één keer: rustig van nippen, zoals een goede whisky. Ook lekker met water, in thee of in een smoothie.
 - Glazen flessen met een gouden dop. Fles 300 ml en shot 30 ml.
-- Ginger Gold is een handelsnaam van FB Stores B.V. in Baarn. Eigenaar: Frank van den Bor.
+- GingerGold is een handelsnaam van FB Stores B.V. in Baarn. Eigenaar: Frank van den Bor.
 - Website: gingergold.nl. Contact: ${s.contact_email}.
 
 # Nu (stand van de webshop)
@@ -49,7 +49,7 @@ ${FAQ.map(([g, qs]) => `## ${g}\n` + qs.map(([q, a]) => `- ${q} ${strip(a)}`).jo
 
 function systemPrompt() {
   const organic = settings.get('organic_enabled');
-  return `Je schrijft voorstel-antwoorden op klantmails voor Ginger Gold. Frank (de eigenaar) leest elk voorstel en verstuurt het, past het aan of schrijft zelf iets. Soms gaat een voorstel automatisch de deur uit, maar alleen als het een eerder door Frank goedgekeurd antwoord is.
+  return `Je schrijft voorstel-antwoorden op klantmails voor GingerGold. Frank (de eigenaar) leest elk voorstel en verstuurt het, past het aan of schrijft zelf iets. Soms gaat een voorstel automatisch de deur uit, maar alleen als het een eerder door Frank goedgekeurd antwoord is.
 
 Hoe je schrijft:
 - Nederlands, tenzij de klant in een andere taal schrijft: antwoord dan in die taal.
@@ -104,7 +104,7 @@ function customerBlock(thread) {
 
 function conversation(threadId) {
   const ms = db.prepare('SELECT * FROM inbox_messages WHERE thread_id = ? ORDER BY id').all(threadId).slice(-12);
-  return ms.map((m) => `<mail van="${m.direction === 'in' ? 'klant' : 'Ginger Gold'}" datum="${m.created_at}">\n${String(m.body_text || '').slice(0, 8000)}\n</mail>`).join('\n\n');
+  return ms.map((m) => `<mail van="${m.direction === 'in' ? 'klant' : 'GingerGold'}" datum="${m.created_at}">\n${String(m.body_text || '').slice(0, 8000)}\n</mail>`).join('\n\n');
 }
 
 let clientOverride = null;
