@@ -63,7 +63,7 @@ function shippingFor(lines) {
   const bottles = lines.filter((l) => l.kind === 'fles').reduce((s, l) => s + l.qty, 0);
   const shots = lines.filter((l) => l.kind === 'shot').reduce((s, l) => s + l.qty, 0);
   if (!bottles && shots <= settings.get('shipping_shots_max')) return { cents: settings.get('shipping_shots_cents'), carrier: 'PostNL' };
-  return { cents: settings.get('shipping_cents'), carrier: 'Trunkrs' };
+  return { cents: settings.get('shipping_cents'), carrier: settings.get('carrier_bottles') || 'PostNL' };
 }
 
 module.exports = { products, product, tierFor, unitPrice, quote };
