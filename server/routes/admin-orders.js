@@ -215,7 +215,11 @@ function dayOrders(date) {
 r.get('/pakdag', need('pakdag'), (req, res) => {
   const upcoming = delivery.upcoming(6);
   const recent = db.prepare("SELECT DISTINCT delivery_date d FROM orders WHERE delivery_date < ? AND status IN ('betaald','verzonden') ORDER BY d DESC LIMIT 6").all(T.today()).map((x) => x.d);
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : (delivery.isDeliveryDay(T.today()) ? T.today() : upcoming[0] && upcoming[0].date);
+  // Ook leverdagen met bestellingen die (nog) niet in de leverkalender staan, bijv. tijdens pre-launch.
+  const withOrders = db.prepare("SELECT DISTINCT delivery_date d FROM orders WHERE delivery_date >= ? AND status IN ('betaald','verzonden') ORDER BY d LIMIT 12").all(T.today()).map((x) => x.d);
+  const todayHas = withOrders.includes(T.today());
+  const firstCandidate = [withOrders[0], upcoming[0] && upcoming[0].date].filter(Boolean).sort()[0];
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : (todayHas || (delivery.isDeliveryDay(T.today()) && !withOrders.length) ? T.today() : firstCandidate);
   if (!date) return res.send(adminPage(req, { title: 'Pakdag', body: html`<p>Geen leverdag gepland.</p>` }));
   const os = dayOrders(date);
   const all = os.flatMap((o) => orders.items(o.id));
@@ -229,7 +233,7 @@ r.get('/pakdag', need('pakdag'), (req, res) => {
   const edit = can(req.admin, 'pakdag', 'aanpassen');
   const code = 'GG-' + date.slice(2).replace(/-/g, '');
   res.send(adminPage(req, { title: `Pakdag ${T.nice(date)}`, body: html`
-  <form class="filters no-print"><select name="date" onchange="this.form.submit()">${[...new Set([date, ...upcoming.map((u) => u.date), ...recent])].sort().map((d) => html`<option value="${d}" ${d === date ? raw('selected') : ''}>${T.nice(d)}</option>`)}</select>
+  <form class="filters no-print"><select name="date" onchange="this.form.submit()">${[...new Set([date, ...withOrders, ...upcoming.map((u) => u.date), ...recent])].sort().map((d) => html`<option value="${d}" ${d === date ? raw('selected') : ''}>${T.nice(d)}</option>`)}</select>
     <a class="btn small ghost" href="/admin/pakdag/print?date=${date}" target="_blank">Paklijsten printen</a></form>
   <div class="panel"><h2>Productielijst</h2>
     <div class="kpis"><div class="kpi"><div class="l">Flessen 300 ml</div><div class="v">${bottles}</div></div><div class="kpi"><div class="l">Shots 30 ml</div><div class="v">${shots}</div></div>
