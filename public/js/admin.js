@@ -8,3 +8,8 @@ document.addEventListener('click', function (e) {
   var t = b.textContent; b.textContent = b.getAttribute('data-confirm'); b.classList.add('ghost');
   setTimeout(function () { delete b.dataset.armed; b.textContent = t; b.classList.remove('ghost'); }, 4000);
 });
+
+// Datumkiezer: direct openen na kiezen van een dag.
+document.addEventListener('change', function (e) {
+  if (e.target.matches('[data-autosubmit]') && e.target.value) e.target.form.submit();
+});

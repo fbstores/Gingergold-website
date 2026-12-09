@@ -106,7 +106,9 @@ function delta(a, b) {
   return p >= 0 ? html`<span class="up">▲ ${p}%</span>` : html`<span class="down">▼ ${Math.abs(p)}%</span>`;
 }
 r.get('/', need('dashboard'), (req, res) => {
-  const today = T.today();
+  const realToday = T.today();
+  const q = String(req.query.dag || '');
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= realToday ? q : realToday;  // gekozen dag (standaard vandaag)
   const next = delivery.upcoming(1)[0];
   const nd = next ? next.date : null;
   const nextStats = nd ? db.prepare(`SELECT COUNT(DISTINCT o.id) n, COALESCE(SUM(CASE WHEN oi.kind='fles' THEN oi.qty END),0) b, COALESCE(SUM(CASE WHEN oi.kind='shot' THEN oi.qty END),0) s
@@ -118,9 +120,9 @@ r.get('/', need('dashboard'), (req, res) => {
   const prevMonthEnd = T.addDays(monthStart, -1);
   const prevMonthStart = prevMonthEnd.slice(0, 8) + '01';
   const P = {
-    vandaag: [periodStats(today, today), periodStats(T.addDays(today, -7), T.addDays(today, -7)), 'vs. zelfde dag vorige week'],
-    week: [periodStats(weekStart, today), periodStats(T.addDays(weekStart, -7), T.addDays(today, -7)), 'vs. vorige week'],
-    maand: [periodStats(monthStart, today), periodStats(prevMonthStart, prevMonthEnd), 'vs. vorige maand'],
+    [today === realToday ? 'vandaag' : T.nice(today)]: [periodStats(today, today), periodStats(T.addDays(today, -7), T.addDays(today, -7)), 'vs. zelfde dag week ervoor'],
+    [today === realToday ? 'deze week' : 'week t/m deze dag']: [periodStats(weekStart, today), periodStats(T.addDays(weekStart, -7), T.addDays(today, -7)), 'vs. week ervoor'],
+    [today === realToday ? 'deze maand' : 'maand t/m deze dag']: [periodStats(monthStart, today), periodStats(prevMonthStart, prevMonthEnd), 'vs. maand ervoor'],
   };
   const activeSubs = db.prepare("SELECT COUNT(*) n FROM subscriptions WHERE status = 'actief'").get().n;
   // Omzet laatste 8 weken: nieuw / terugkerend / abonnement
@@ -152,8 +154,16 @@ r.get('/', need('dashboard'), (req, res) => {
     <div class="bar" style="margin-top:6px"><span style="width:${Math.min(100, Math.round((delivery.used(nd) / Math.max(1, delivery.capacity(nd))) * 100))}%"></span></div>
     <p style="margin-top:12px"><a class="btn small" href="/admin/pakdag?date=${nd}">Naar pakdag</a></p>` : html`<p class="muted">Geen leverdag gepland. Kijk bij de leverkalender.</p>`}
   </div>
+  <form class="daynav panel" method="get" action="/admin">
+    <a class="btn small ghost" href="/admin?dag=${T.addDays(today, -1)}" aria-label="Vorige dag">‹</a>
+    <label class="daynav-date"><span class="small muted">Omzet bekijken van</span>
+      <input type="date" name="dag" value="${today}" max="${realToday}" data-autosubmit></label>
+    ${today < realToday ? html`<a class="btn small ghost" href="/admin?dag=${T.addDays(today, 1)}" aria-label="Volgende dag">›</a>` : html`<span class="btn small ghost disabled" aria-hidden="true">›</span>`}
+    ${today !== realToday ? html`<a class="small" href="/admin">Naar vandaag</a>` : ''}
+    <noscript><button class="btn small">Toon</button></noscript>
+  </form>
   <div class="cols2">
-    ${Object.entries(P).map(([k, [a, b, label]]) => html`<div class="panel"><h2 style="text-transform:capitalize">${k}</h2>
+    ${Object.entries(P).map(([k, [a, b, label]]) => html`<div class="panel"><h2>${k.charAt(0).toUpperCase() + k.slice(1)}</h2>
       <dl class="kv"><dt>Omzet</dt><dd>${euro(a.revenue)} ${delta(a.revenue, b.revenue)}</dd><dt>Bestellingen</dt><dd>${a.orders} ${delta(a.orders, b.orders)}</dd><dt>Nieuwe klanten</dt><dd>${a.newCustomers} ${delta(a.newCustomers, b.newCustomers)}</dd></dl>
       <p class="small muted" style="margin:8px 0 0">${label}</p></div>`)}
     <div class="panel"><h2>Abonnementen</h2><p class="kpi v" style="border:0;padding:0;background:none">${activeSubs}</p><p class="small muted">actieve abonnementen</p></div>

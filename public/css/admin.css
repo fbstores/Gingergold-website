@@ -55,3 +55,10 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .a-login form.panel { width: 100%; padding: 26px; }
 .a-login form input { width: 100%; box-sizing: border-box; padding: 12px 14px; font-size: 1rem; }
 .a-login form .btn { width: 100%; margin-top: 6px; }
+
+/* Dag kiezen op het dashboard */
+.daynav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.daynav .btn { min-width: 44px; font-size: 1.2rem; padding: 6px 12px; }
+.daynav .btn.disabled { opacity: .3; pointer-events: none; }
+.daynav-date { display: flex; flex-direction: column; gap: 2px; }
+.daynav-date input { padding: 8px 10px; width: auto; color-scheme: dark; }
