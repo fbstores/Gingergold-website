@@ -101,7 +101,7 @@ Alle e-mails gaan via **Mailchimp**. Twee soorten, die verschillend behandeld mo
 
 - Ginger Gold heeft nog **geen Skal-certificaat**. Tot dat er is: **nergens** "biologisch", "bio" of "biologische ingrediënten" op de website, in reclame of op het etiket. Ook niet met een uitleg dat het certificaat nog komt, en ook niet in het persoonlijke verhaal van Frank (bijv. "biologische gember uit Peru").
 - Het "Biologisch"-label en het "100% Bio"-zegel moeten van het etiket tot de certificering rond is. Het ontwerp bewaren.
-- Wel gebruiken: "Puur. Alleen gember en citroen. Verder niets." en "De sterkste gemberjuice van Nederland".
+- Wel gebruiken: "Puur. Alleen gember en citroen. Verder niets." en "De sterkste gembersap van Nederland".
 - Bouw de site zo dat "biologisch"-teksten en het keurmerk later met één instelling aan te zetten zijn. Na certificering: aankondigen met iets als "Vanaf nu officieel biologisch".
 
 ## Algemene schrijfregels voor de hele site
@@ -116,7 +116,7 @@ Alle e-mails gaan via **Mailchimp**. Twee soorten, die verschillend behandeld mo
 ## Homepage
 
 - Bovenaan een **filmpje van mensen die schrikken van de eerste slok**.
-- Eén krachtige zin, zoals **"De sterkste gemberjuice van Nederland"**.
+- Eén krachtige zin, zoals **"De sterkste gembersap van Nederland"**.
 - De fles goed in beeld, met een knop **"Bestel nu"**.
 - Eerstvolgende leverdag duidelijk zichtbaar ("Volgende levering: woensdag [datum]. Bestel voor maandag 12:00."), of "uitverkocht – bestel voor [volgende datum]" als de capaciteit vol is.
 - **Nog geen productieproces tonen** (geen pers, ozon of koeling). Dat komt later, als het nieuwe bedrijfspand en de Angel 140K er staan.

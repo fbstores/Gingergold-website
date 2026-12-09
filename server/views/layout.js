@@ -37,7 +37,7 @@ function page(req, { title, description, body, active = '', bare = false }) {
   const s = settings.all();
   const count = cartCount(req);
   const wa = s.whatsapp_number ? `https://wa.me/${s.whatsapp_number.replace(/\D/g, '')}` : '/contact';
-  const fullTitle = title ? `${title} · Ginger Gold` : 'Ginger Gold · De sterkste gemberjuice van Nederland';
+  const fullTitle = title ? `${title} · Ginger Gold` : 'Ginger Gold · De sterkste gembersap van Nederland';
   return String(html`<!doctype html>
 <html lang="nl">
 <head>

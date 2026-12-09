@@ -86,7 +86,7 @@ Stuur ons binnen 14 dagen na de bestelling een bericht met je naam en de naam va
 Ja. Alle betaalde leveringen tellen mee voor de €24,95. Je krijgt één beloning per nieuwe klant, niet voor elke levering.
 
 **Krijgt mijn vriend ook korting?**
-Op dit moment niet. Jouw vriend krijgt wel de sterkste gemberjuice die er is.
+Op dit moment niet. Jouw vriend krijgt wel de sterkste gembersap die er is.
 
 ### Beloningen
 

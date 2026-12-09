@@ -38,7 +38,7 @@ function home(req) {
   <div class="wrap grid2">
     <div>
       <p class="eyebrow">Ginger Gold · gembersap met citroen</p>
-      <h1>De <span class="gold">sterkste</span> gemberjuice van Nederland</h1>
+      <h1>De <span class="gold">sterkste</span> gembersap van Nederland</h1>
       <p class="tagline">Puur. Alleen gember &amp; citroen. Verder niets!</p>
       <div class="ratio" aria-label="90 procent gember, 10 procent citroen">
         <div class="ratio-bar" aria-hidden="true"><span></span><span></span></div>
