@@ -174,7 +174,14 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .ib-row { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--green-2); color: var(--cream); text-decoration: none; }
 .ib-row:hover { border-color: var(--gold-lo); }
 .ib-row.unread { border-left: 4px solid var(--gold); }
-.ib-row.unread .ib-l2 { font-weight: 700; }
+.ib-row.unread .ib-l2, .ib-row.unread .ib-naam { font-weight: 700; }
+.ib-row.read { background: transparent; }
+.ib-row.read .ib-naam, .ib-row.read .ib-l2 { font-weight: 400; color: #d9d2bd; }
+.ib-naam { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.ib-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); flex: 0 0 auto; }
+.ib-kop { font-family: inherit; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--gold); margin: 14px 0 6px; }
+.ib-kop:first-child { margin-top: 0; }
+.ib-ongelezen { margin-top: 10px; }
 .ib-l1 { display: flex; justify-content: space-between; gap: 10px; }
 .ib-l2 { margin: 2px 0; }
 .ib-l3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 6px; }
