@@ -5,6 +5,7 @@ const { logo } = require('./layout');
 
 const MENU = [
   ['/admin', 'Dashboard', 'dashboard'],
+  ['/admin/inbox', 'Inbox', 'inbox'],
   ['/admin/pakdag', 'Pakdag', 'pakdag'],
   ['/admin/bestellingen', 'Bestellingen', 'bestellingen'],
   ['/admin/klanten', 'Klanten', 'klanten'],
@@ -29,14 +30,17 @@ function adminPage(req, { title, body, wide = false }) {
   const items = u ? MENU.filter(([, , s]) => (s === 'owner' ? u.is_owner : can(u, s))) : [];
   const path = req.originalUrl.split('?')[0];
   const flash = req.session.flash; delete req.session.flash;
+  let inboxOpen = 0;
+  if (u && can(u, 'inbox')) { try { inboxOpen = require('../lib/inbox').counts().open || 0; } catch (e) { /* inbox nog niet klaar */ } }
   return String(html`<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · Admin Ginger Gold</title><meta name="robots" content="noindex">
-<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/site.css?v=6"><link rel="stylesheet" href="/css/admin.css?v=25"></head>
+<link rel="icon" href="/img/logo.svg"><link rel="manifest" href="/admin/manifest.webmanifest"><meta name="theme-color" content="#0f2a20">
+<link rel="apple-touch-icon" href="/img/admin-app-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="GG Admin"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="/css/site.css?v=6"><link rel="stylesheet" href="/css/admin.css?v=26"></head>
 <body class="admin">
 <div class="a-shell ${u ? '' : 'no-side'}">
   ${u ? html`<aside class="a-side">
     <a class="brand" href="/admin">${logo}<span class="gold">Admin</span></a>
-    <nav class="a-nav">${items.map(([href, label]) => html`<a href="${href}" class="${(href === '/admin' ? path === '/admin' : path.startsWith(href)) ? 'on' : ''}">${label}</a>`)}</nav>
+    <nav class="a-nav">${items.map(([href, label]) => html`<a href="${href}" class="${(href === '/admin' ? path === '/admin' : path.startsWith(href)) ? 'on' : ''}">${label}${href === '/admin/inbox' && inboxOpen ? html` <span class="ib-count">${inboxOpen}</span>` : ''}</a>`)}</nav>
     <div class="a-user small muted">${u.name}${u.is_owner ? ' · hoofdbeheerder' : ''}<br><a href="/admin/wachtwoord">Wachtwoord</a> · <form method="post" action="/admin/uitloggen" style="display:inline"><input type="hidden" name="_csrf" value="${req.session.csrf}"><button class="linkbtn">Uitloggen</button></form> · <a href="/" target="_blank">Website</a></div>
   </aside>` : ''}
   <main class="a-main ${wide ? 'wide' : ''} ${u ? '' : 'a-login'}">
@@ -46,7 +50,7 @@ function adminPage(req, { title, body, wide = false }) {
     ${body}
   </main>
 </div>
-<script src="/js/admin.js?v=5" defer></script>
+<script src="/js/admin.js?v=6" defer></script>
 </body></html>`);
 }
 

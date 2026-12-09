@@ -48,7 +48,12 @@ r.get('/contact', (req, res) => res.send(page(req, { title: 'Contact', active: '
 r.post('/contact', (req, res) => {
   const { name, email, message } = req.body;
   if (!email || !message || req.body.website) return res.redirect('/contact');
-  db.prepare('INSERT INTO contact_messages (name, email, message) VALUES (?, ?, ?)').run(String(name || '').slice(0, 120), String(email).slice(0, 200), String(message).slice(0, 5000));
+  // Het bericht komt in de admin-inbox (daar beantwoordt Frank het); in contact_messages als afgehandeld voor het archief.
+  db.prepare('INSERT INTO contact_messages (name, email, message, handled) VALUES (?, ?, ?, 1)').run(String(name || '').slice(0, 120), String(email).slice(0, 200), String(message).slice(0, 5000));
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email).trim())) {
+    const stored = require('../lib/inbox').fromContactForm({ name: String(name || '').slice(0, 120) || null, email: String(email).trim().slice(0, 200), message: String(message).slice(0, 5000) });
+    if (stored) require('../lib/inbox-worker').handle(stored).catch((e) => console.error('Inbox (contactformulier):', e));
+  }
   res.redirect('/contact?verstuurd=1');
 });
 

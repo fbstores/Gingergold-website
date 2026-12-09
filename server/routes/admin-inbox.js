@@ -1,0 +1,324 @@
+// Admin: inbox met klantmails, voorstel-antwoorden van Claude, standaardantwoorden en meldingen.
+const fs = require('fs');
+const express = require('express');
+const db = require('../lib/db');
+const T = require('../lib/time');
+const settings = require('../lib/settings');
+const inbox = require('../lib/inbox');
+const ai = require('../lib/inbox-ai');
+const push = require('../lib/push');
+const worker = require('../lib/inbox-worker');
+const { log, can } = require('../lib/admin-auth');
+const { html, raw } = require('../lib/html');
+const { adminPage } = require('../views/admin-layout');
+const { csrf, flash, need, ownerOnly } = require('./admin-common');
+
+const r = express.Router();
+const meta = (t) => { try { return t.draft_meta ? JSON.parse(t.draft_meta) : null; } catch (e) { return null; } };
+const edit = need('inbox', 'aanpassen');
+// Alleen cijfers zijn een gesprek-id; '/inbox/nieuw' en dergelijke gaan door naar hun eigen route.
+r.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : next('route')));
+r.param('mid', (req, res, next, id) => (/^\d+$/.test(id) ? next() : next('route')));
+
+// Citaten van eerdere mails ("Op ... schreef ...", regels met >) inklappen.
+function splitQuoted(text) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  let cut = lines.findIndex((l, i) => /^(op .+ (schreef|wrote)|on .+ wrote|-{2,} ?(oorspronkelijk|original) bericht|van: .+|from: .+)/i.test(l.trim()) && i > 0);
+  if (cut < 0) cut = lines.findIndex((l, i) => /^>/.test(l) && i > 0);
+  if (cut < 0) return [String(text || '').trim(), ''];
+  return [lines.slice(0, cut).join('\n').trim(), lines.slice(cut).join('\n').trim()];
+}
+
+function setupNotice(req) {
+  const c = inbox.config();
+  const missing = [];
+  if (!c.password) missing.push('de mailbox info@gingergold.nl');
+  if (!c.anthropicKey) missing.push('Claude (voor voorstel-antwoorden)');
+  if (!missing.length) {
+    const st = worker.status();
+    return st.lastError ? html`<div class="alert error">Mail ophalen lukt niet: ${st.lastError}${req.admin.is_owner ? html` · <a href="/admin/inbox/koppeling">Koppeling controleren</a>` : ''}</div>` : '';
+  }
+  return html`<div class="alert">Nog niet gekoppeld: ${missing.join(' en ')}.${req.admin.is_owner ? html` <a href="/admin/inbox/koppeling">Nu koppelen</a>` : ' Vraag de hoofdbeheerder om dit te koppelen.'}</div>`;
+}
+
+const pushBox = (req) => html`<div class="panel ib-push" data-push data-key="${push.publicKey()}" data-csrf="${req.session.csrf}" hidden>
+  <p class="small" data-push-text>Wil je een melding op je telefoon als er een mail binnenkomt?</p>
+  <button class="btn small" type="button" data-push-on>Meldingen aanzetten</button>
+  <p class="small muted" data-push-ios hidden>Op een iPhone: tik eerst onderin op het deel-icoon en kies <b>Zet op beginscherm</b>. Open de admin daarna via het icoon en tik hier opnieuw.</p>
+</div>`;
+
+// ---- Lijst ----
+const TABS = [['te-doen', 'Te doen'], ['beantwoord', 'Beantwoord'], ['overig', 'Overig'], ['alles', 'Alles']];
+r.get('/inbox', need('inbox'), (req, res) => {
+  const tab = TABS.some(([k]) => k === req.query.tab) ? req.query.tab : 'te-doen';
+  const q = String(req.query.q || '').trim();
+  const where = { 'te-doen': "kind = 'klant' AND status = 'open'", beantwoord: "kind = 'klant' AND status IN ('beantwoord','gearchiveerd')", overig: "kind != 'klant'", alles: '1=1' }[tab];
+  const args = [];
+  let sql = `SELECT t.*, (SELECT body_text FROM inbox_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) last_text,
+    (SELECT auto FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) last_auto
+    FROM inbox_threads t WHERE ${where}`;
+  if (q) { sql += ' AND (t.email LIKE ? OR t.name LIKE ? OR t.subject LIKE ? OR EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND m.body_text LIKE ?))'; args.push(...Array(4).fill(`%${q}%`)); }
+  sql += ' ORDER BY t.last_at DESC LIMIT 200';
+  const rows = db.prepare(sql).all(...args);
+  const n = inbox.counts();
+  res.send(adminPage(req, { title: 'Inbox', body: html`
+  ${setupNotice(req)}
+  ${pushBox(req)}
+  <div class="ib-top">
+    <div class="seg-tabs">${TABS.map(([k, l]) => html`<a class="${tab === k ? 'on' : ''}" href="/admin/inbox?tab=${k}">${l}${k === 'te-doen' && n.open ? ` (${n.open})` : ''}</a>`)}</div>
+    <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden">Standaardantwoorden</a></div>
+  </div>
+  <form class="zoekbox" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}"><input type="text" name="q" value="${q}" placeholder="Zoek op naam, e-mail of tekst"></form>
+  <div class="ib-list">
+    ${rows.length ? rows.map((t) => {
+      const m = meta(t);
+      const label = t.status === 'open'
+        ? (t.draft_status === 'klaar' ? (m && m.needs_frank ? html`<span class="badge warn">kijk even mee</span>` : html`<span class="badge ok">antwoord klaar</span>`) : t.draft_status === 'bezig' ? html`<span class="badge">Claude schrijft…</span>` : html`<span class="badge">nieuw</span>`)
+        : t.status === 'beantwoord' ? html`<span class="badge">${t.last_auto ? 'automatisch beantwoord' : 'beantwoord'}</span>` : html`<span class="badge">${t.kind === 'klant' ? 'gearchiveerd' : t.kind}</span>`;
+      return html`<a class="ib-row ${t.unread && t.status === 'open' ? 'unread' : ''}" href="/admin/inbox/${t.id}">
+        <div class="ib-l1"><b>${t.name || t.email}</b><span class="small muted">${T.numDateTime(t.last_at)}</span></div>
+        <div class="ib-l2">${t.subject}${t.source === 'contactformulier' ? html` <span class="small muted">(contactformulier)</span>` : ''}</div>
+        <div class="ib-l3 small muted">${String(splitQuoted(t.last_text)[0]).slice(0, 140)}</div>
+        <div>${label}</div></a>`;
+    }) : html`<p class="muted">${tab === 'te-doen' ? 'Niets te doen. Alle mails zijn beantwoord.' : 'Geen mails.'}</p>`}
+  </div>` }));
+});
+
+// ---- Eén gesprek ----
+r.get('/inbox/:id', need('inbox'), (req, res) => {
+  const t = db.prepare('SELECT * FROM inbox_threads WHERE id = ?').get(req.params.id);
+  if (!t) return res.redirect('/admin/inbox');
+  if (t.unread) db.prepare('UPDATE inbox_threads SET unread = 0 WHERE id = ?').run(t.id);
+  // Nog geen voorstel? Laat Claude er nu een maken (op de achtergrond).
+  if (t.kind === 'klant' && t.status === 'open' && t.draft_status === 'geen' && ai.ready()) { t.draft_status = 'bezig'; ai.draft(t.id); }
+  const msgs = db.prepare('SELECT * FROM inbox_messages WHERE thread_id = ? ORDER BY id').all(t.id);
+  const m = meta(t);
+  const c = t.customer_id ? db.prepare('SELECT * FROM customers WHERE id = ?').get(t.customer_id) : db.prepare('SELECT * FROM customers WHERE email = ?').get(t.email);
+  const orders = c ? db.prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 3').all(c.id) : [];
+  const k = m && m.knowledge_id ? db.prepare('SELECT * FROM inbox_knowledge WHERE id = ?').get(m.knowledge_id) : null;
+  const mayEdit = can(req.admin, 'inbox', 'aanpassen');
+  const bezig = t.draft_status === 'bezig';
+  const text = t.draft || (t.draft_status === 'mislukt' || !ai.ready() ? 'Hoi' + (t.name ? ' ' + t.name.split(' ')[0] : '') + ',\n\n\n\n' + settings.get('inbox_signature') : '');
+  res.send(adminPage(req, { title: t.subject, body: html`
+  ${bezig ? raw('<meta http-equiv="refresh" content="4">') : ''}
+  <p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
+  <div class="panel ib-who"><b>${t.name || t.email}</b> <span class="small muted">${t.email}</span>
+    ${c ? html` · <a class="small" href="/admin/klanten/${c.id}">klantkaart</a>` : html` <span class="small muted">· geen klant</span>`}
+    ${orders.map((o) => html`<div class="small"><a href="/admin/bestellingen/${o.id}">${o.number}</a> · ${o.status} · levering ${T.num(o.delivery_date)}</div>`)}
+  </div>
+  <div class="ib-thread">
+    ${msgs.map((x) => {
+      const [main, quoted] = splitQuoted(x.body_text);
+      const att = x.attachments ? JSON.parse(x.attachments) : [];
+      return html`<div class="ib-msg ${x.direction}">
+        <div class="small muted">${x.direction === 'in' ? (x.from_name || x.from_email) : x.auto ? 'Automatisch antwoord (Claude)' : 'Ginger Gold'} · ${T.numDateTime(x.created_at)}${x.status === 'mislukt' ? html` · <span class="badge warn">niet verstuurd</span> ${x.error}` : ''}</div>
+        <div class="ib-body">${main}</div>
+        ${quoted ? html`<details class="small muted"><summary>Eerdere tekst</summary><div class="ib-body">${quoted}</div></details>` : ''}
+        ${att.length ? html`<div class="small">${att.map((a) => a.file ? html`<a class="badge" href="/admin/inbox/bijlage/${x.id}/${encodeURIComponent(a.file)}">📎 ${a.name}</a> ` : html`<span class="badge">${a.name} (te groot)</span> `)}</div>` : ''}
+      </div>`;
+    })}
+  </div>
+  ${mayEdit && t.kind === 'klant' ? html`
+  <div class="panel ib-reply">
+    <h2>Antwoord</h2>
+    ${bezig ? html`<p class="muted">Claude schrijft een voorstel… (dit duurt een paar seconden)</p>` : ''}
+    ${t.draft_status === 'mislukt' && m && m.error ? html`<div class="alert error small">Geen voorstel gelukt: ${m.error}</div>` : ''}
+    ${m && m.reply ? html`<div class="ib-why small ${m.needs_frank ? 'warn' : ''}">
+      ${m.needs_frank ? html`<b>Kijk even mee.</b> ` : ''}${m.reason}
+      ${k ? html`<br>Gebaseerd op standaardantwoord <a href="/admin/inbox/antwoorden#k${k.id}">"${k.topic || k.question.slice(0, 40)}"</a>${m.match === 'zelfde' ? ' (zelfde vraag)' : ' (vergelijkbaar)'}.` : html`<br>Nieuwe vraag: nog geen standaardantwoord.`}
+      ${/\[VUL IN/i.test(t.draft || '') ? html`<br><b>Let op:</b> vul de stukken met [VUL IN] zelf in.` : ''}
+    </div>` : ''}
+    ${!bezig ? html`<form method="post" action="/admin/inbox/${t.id}/versturen" class="form">${csrf(req)}
+      <textarea name="text" rows="14" required>${text}</textarea>
+      <label class="check"><input type="checkbox" name="remember" value="1" ${!m || m.match !== 'zelfde' ? raw('checked') : ''}> <span>${m && m.match === 'zelfde' ? 'Vervang het standaardantwoord door deze tekst' : 'Onthoud dit antwoord, zodat Claude het de volgende keer weet'}</span></label>
+      <label class="check"><input type="checkbox" name="auto_ok" value="1" ${k && k.auto_ok ? raw('checked') : ''}> <span>Bij dezelfde vraag mag dit antwoord voortaan automatisch</span></label>
+      <div class="ib-btns"><button class="btn">Versturen</button></div>
+    </form>
+    ${ai.ready() ? html`<form method="post" action="/admin/inbox/${t.id}/voorstel" class="form ib-again">${csrf(req)}
+      <input name="instruction" placeholder="Nieuw voorstel, bijv. korter, of: zeg dat het donderdag wordt">
+      <button class="btn small ghost">Nieuw voorstel</button></form>` : ''}` : ''}
+  </div>
+  <div class="ib-btns">
+    ${t.status !== 'gearchiveerd' ? html`<form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="gearchiveerd"><button class="btn small ghost">Archiveren (geen antwoord nodig)</button></form>`
+      : html`<form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="open"><button class="btn small ghost">Terug naar Te doen</button></form>`}
+    <form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="spam"><button class="btn small ghost" data-confirm="Zeker? Tik nog eens">Spam</button></form>
+  </div>` : ''}
+  ${mayEdit && t.kind !== 'klant' ? html`<form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="klant"><button class="btn small ghost">Dit is wél een klantmail</button></form>` : ''}` }));
+});
+
+r.post('/inbox/:id/versturen', edit, async (req, res) => {
+  const t = db.prepare('SELECT * FROM inbox_threads WHERE id = ?').get(req.params.id);
+  if (!t) return res.redirect('/admin/inbox');
+  const m = meta(t);
+  const text = String(req.body.text || '').replace(/\r/g, '').trim();
+  const autoOk = !!req.body.auto_ok;
+  let knowledgeId = m && m.match === 'zelfde' ? m.knowledge_id : null;
+  if (/\[VUL IN/i.test(text)) {
+    flash(req, 'Er staat nog [VUL IN] in je antwoord. Vul dat eerst in.', 'error');
+    db.prepare('UPDATE inbox_threads SET draft = ? WHERE id = ?').run(text, t.id);
+    return res.redirect(`/admin/inbox/${t.id}`);
+  }
+  try {
+    await inbox.reply(t.id, text, { adminUserId: req.admin.id, knowledgeId });
+  } catch (e) {
+    flash(req, 'Niet verstuurd: ' + e.message, 'error');
+    db.prepare('UPDATE inbox_threads SET draft = ? WHERE id = ?').run(text, t.id);
+    return res.redirect(`/admin/inbox/${t.id}`);
+  }
+  // Leren van dit antwoord.
+  const lastIn = db.prepare("SELECT body_text FROM inbox_messages WHERE thread_id = ? AND direction = 'in' ORDER BY id DESC LIMIT 1").get(t.id);
+  if (req.body.remember) {
+    if (knowledgeId) db.prepare('UPDATE inbox_knowledge SET answer = ?, auto_ok = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(text, autoOk ? 1 : 0, knowledgeId);
+    else knowledgeId = inbox.remember({ question: (m && m.question_summary) || splitQuoted(lastIn && lastIn.body_text)[0].slice(0, 500), answer: text, topic: m && m.topic, threadId: t.id, by: req.admin.name, autoOk });
+  } else if (knowledgeId) db.prepare('UPDATE inbox_knowledge SET auto_ok = ? WHERE id = ?').run(autoOk ? 1 : 0, knowledgeId);
+  log(req, 'mail beantwoord', 'inbox_threads', t.id, { onthouden: !!req.body.remember, automatisch: autoOk });
+  flash(req, `Verstuurd naar ${t.email}.${req.body.remember ? ' Claude onthoudt dit antwoord.' : ''}`);
+  const next = db.prepare("SELECT id FROM inbox_threads WHERE kind = 'klant' AND status = 'open' AND id != ? ORDER BY last_at LIMIT 1").get(t.id);
+  res.redirect(next ? `/admin/inbox/${next.id}` : '/admin/inbox');
+});
+
+r.post('/inbox/:id/voorstel', edit, async (req, res) => {
+  await ai.draft(Number(req.params.id), { instruction: String(req.body.instruction || '').slice(0, 500) });
+  res.redirect(`/admin/inbox/${req.params.id}`);
+});
+
+r.post('/inbox/:id/status', edit, (req, res) => {
+  const id = Number(req.params.id);
+  const s = req.body.status;
+  if (s === 'spam') db.prepare("UPDATE inbox_threads SET kind = 'spam', status = 'gearchiveerd' WHERE id = ?").run(id);
+  else if (s === 'klant') db.prepare("UPDATE inbox_threads SET kind = 'klant', status = 'open', draft_status = 'geen' WHERE id = ?").run(id);
+  else if (s === 'open' || s === 'gearchiveerd') db.prepare('UPDATE inbox_threads SET status = ? WHERE id = ?').run(s, id);
+  log(req, 'inbox status ' + s, 'inbox_threads', id);
+  res.redirect(s === 'klant' || s === 'open' ? `/admin/inbox/${id}` : '/admin/inbox');
+});
+
+r.get('/inbox/bijlage/:mid/:file', need('inbox'), (req, res) => {
+  const m = db.prepare('SELECT attachments FROM inbox_messages WHERE id = ?').get(req.params.mid);
+  const a = m && m.attachments && JSON.parse(m.attachments).find((x) => x.file === req.params.file);
+  const p = a && inbox.attachmentPath(req.params.mid, a.file);
+  if (!p || !fs.existsSync(p)) return res.status(404).send('Bijlage niet gevonden');
+  const image = /^image\/(png|jpe?g|gif|webp|heic)$/i.test(a.type);
+  res.set('Content-Type', image ? a.type : 'application/octet-stream');
+  res.set('Content-Disposition', `${image ? 'inline' : 'attachment'}; filename="${String(a.name).replace(/[^\w.\- ]+/g, '_')}"`);
+  res.set('Content-Security-Policy', "default-src 'none'");
+  res.sendFile(p);
+});
+
+// ---- Zelf een nieuwe mail sturen ----
+r.get('/inbox/nieuw', edit, (req, res) => res.send(adminPage(req, { title: 'Nieuwe mail', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
+  <form class="panel form" method="post">${csrf(req)}
+  <label class="f">Aan (e-mailadres)<input type="email" name="to" value="${req.query.aan || ''}" required></label>
+  <label class="f">Onderwerp<input name="subject" required></label>
+  <label class="f">Bericht<textarea name="text" rows="12" required>${'Hoi,\n\n\n\n' + settings.get('inbox_signature')}</textarea></label>
+  <button class="btn">Versturen</button></form>` })));
+r.post('/inbox/nieuw', edit, async (req, res) => {
+  const to = String(req.body.to || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { flash(req, 'Dat e-mailadres klopt niet.', 'error'); return res.redirect('/admin/inbox/nieuw'); }
+  const c = db.prepare('SELECT id, first_name, last_name FROM customers WHERE email = ?').get(to);
+  const ins = db.prepare("INSERT INTO inbox_threads (email, name, subject, source, status, unread, customer_id) VALUES (?, ?, ?, 'mail', 'beantwoord', 0, ?)")
+    .run(to, c ? [c.first_name, c.last_name].filter(Boolean).join(' ') || null : null, String(req.body.subject || '').slice(0, 300), c ? c.id : null);
+  const id = Number(ins.lastInsertRowid);
+  // Een nieuw gesprek: geen "Re:" in het onderwerp.
+  db.prepare('UPDATE inbox_threads SET subject = ? WHERE id = ?').run('Re: ' + String(req.body.subject || ''), id);
+  try { await inbox.reply(id, req.body.text, { adminUserId: req.admin.id }); flash(req, `Verstuurd naar ${to}.`); }
+  catch (e) { flash(req, 'Niet verstuurd: ' + e.message, 'error'); }
+  db.prepare('UPDATE inbox_threads SET subject = ? WHERE id = ?').run(String(req.body.subject || ''), id);
+  log(req, 'nieuwe mail', 'inbox_threads', id);
+  res.redirect(`/admin/inbox/${id}`);
+});
+
+// ---- Standaardantwoorden (wat Claude geleerd heeft) ----
+r.get('/inbox/antwoorden', need('inbox'), (req, res) => {
+  const ks = db.prepare('SELECT * FROM inbox_knowledge WHERE active = 1 ORDER BY topic, id').all();
+  const mayEdit = can(req.admin, 'inbox', 'aanpassen');
+  const autoOn = settings.get('inbox_auto_enabled');
+  res.send(adminPage(req, { title: 'Standaardantwoorden', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
+  <div class="panel"><h2>Automatisch beantwoorden</h2>
+    <p class="small">Staat dit aan, dan verstuurt Claude zelf een antwoord als een klant precies dezelfde vraag stelt als een standaardantwoord met het vinkje <b>automatisch</b>. Nooit bij klachten, geld, kapotte flessen, gezondheid of opzeggen: die krijg je altijd zelf te zien. Per gesprek gaat er hooguit één automatisch antwoord uit.</p>
+    ${mayEdit ? html`<form method="post" action="/admin/inbox/antwoorden/auto">${csrf(req)}<input type="hidden" name="on" value="${autoOn ? '' : '1'}">
+      <button class="btn small ${autoOn ? 'ghost' : ''}">${autoOn ? 'Automatisch beantwoorden UITzetten' : 'Automatisch beantwoorden AANzetten'}</button> <span class="small muted">Nu: ${autoOn ? 'aan' : 'uit'}</span></form>` : html`<p>Nu: ${autoOn ? 'aan' : 'uit'}</p>`}
+  </div>
+  <p class="small muted">Elk antwoord dat je verstuurt met het vinkje "Onthoud dit antwoord" komt hier. Claude gebruikt ze als voorbeeld voor nieuwe mails. Je kunt ze hier aanpassen of weggooien.</p>
+  ${ks.map((k) => html`<form class="panel form" id="k${k.id}" method="post" action="/admin/inbox/antwoorden/${k.id}">${csrf(req)}
+    <label class="f">Onderwerp<input name="topic" value="${k.topic || ''}"></label>
+    <label class="f">Vraag<textarea name="question" rows="2">${k.question}</textarea></label>
+    <label class="f">Antwoord<textarea name="answer" rows="8">${k.answer}</textarea></label>
+    <label class="check"><input type="checkbox" name="auto_ok" value="1" ${k.auto_ok ? raw('checked') : ''}> <span>Mag automatisch verstuurd worden</span></label>
+    <p class="small muted">${k.times_used}× gebruikt · ${T.numDateTime(k.created_at)}${k.created_by ? ' · ' + k.created_by : ''}</p>
+    ${mayEdit ? html`<div class="ib-btns"><button class="btn small">Opslaan</button> <button class="btn small ghost" name="delete" value="1" data-confirm="Zeker weggooien? Tik nog eens">Weggooien</button></div>` : ''}
+  </form>`)}
+  ${mayEdit ? html`<form class="panel form" method="post" action="/admin/inbox/antwoorden/nieuw">${csrf(req)}<h2>Zelf een standaardantwoord toevoegen</h2>
+    <label class="f">Onderwerp<input name="topic" placeholder="bijv. houdbaarheid"></label>
+    <label class="f">Vraag<textarea name="question" rows="2" required placeholder="Hoe lang is een fles houdbaar?"></textarea></label>
+    <label class="f">Antwoord<textarea name="answer" rows="8" required>${'Hoi,\n\n\n\n' + settings.get('inbox_signature')}</textarea></label>
+    <label class="check"><input type="checkbox" name="auto_ok" value="1"> <span>Mag automatisch verstuurd worden</span></label>
+    <button class="btn small">Toevoegen</button></form>` : ''}` }));
+});
+r.post('/inbox/antwoorden/auto', edit, (req, res) => {
+  settings.set('inbox_auto_enabled', !!req.body.on); log(req, 'automatisch beantwoorden ' + (req.body.on ? 'aan' : 'uit'));
+  flash(req, req.body.on ? 'Automatisch beantwoorden staat aan.' : 'Automatisch beantwoorden staat uit.'); res.redirect('/admin/inbox/antwoorden');
+});
+r.post('/inbox/antwoorden/nieuw', edit, (req, res) => {
+  if (String(req.body.question || '').trim() && String(req.body.answer || '').trim()) inbox.remember({ question: req.body.question.trim(), answer: req.body.answer.replace(/\r/g, '').trim(), topic: req.body.topic, by: req.admin.name, autoOk: !!req.body.auto_ok });
+  res.redirect('/admin/inbox/antwoorden');
+});
+r.post('/inbox/antwoorden/:id', edit, (req, res) => {
+  if (req.body.delete) db.prepare('UPDATE inbox_knowledge SET active = 0 WHERE id = ?').run(req.params.id);
+  else db.prepare('UPDATE inbox_knowledge SET topic = ?, question = ?, answer = ?, auto_ok = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+    .run(String(req.body.topic || '').trim() || null, String(req.body.question || '').trim(), String(req.body.answer || '').replace(/\r/g, '').trim(), req.body.auto_ok ? 1 : 0, req.params.id);
+  log(req, req.body.delete ? 'standaardantwoord weggegooid' : 'standaardantwoord aangepast', 'inbox_knowledge', Number(req.params.id));
+  flash(req, req.body.delete ? 'Weggegooid.' : 'Opgeslagen.');
+  res.redirect('/admin/inbox/antwoorden' + (req.body.delete ? '' : '#k' + req.params.id));
+});
+
+// ---- Koppeling (alleen hoofdbeheerder): mailbox-wachtwoord en Claude-sleutel ----
+r.get('/inbox/koppeling', ownerOnly, (req, res) => {
+  const c = inbox.config();
+  const fromEnv = (k) => (process.env[k] ? html` <span class="small muted">(staat in .env op de server)</span>` : '');
+  res.send(adminPage(req, { title: 'Inbox koppelen', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
+  <form class="panel form" method="post" autocomplete="off">${csrf(req)}
+    <h2>1. Mailbox</h2>
+    <p class="small">Maak bij TransIP (Domeinen › gingergold.nl › E-mail) een mailbox <b>info@gingergold.nl</b> aan en vul hier het wachtwoord van die mailbox in. De webshop haalt de mails elke minuut op. Je hoeft die mailbox nergens anders in te stellen.</p>
+    <label class="f">E-mailadres${fromEnv('INBOX_EMAIL')}<input type="email" name="inbox_email" value="${c.address}"></label>
+    <label class="f">Wachtwoord van de mailbox${fromEnv('INBOX_PASSWORD')}<input type="password" name="inbox_password" placeholder="${c.password ? '•••••••• (ingevuld, laat leeg om te houden)' : ''}" autocomplete="new-password"></label>
+    <h2>2. Claude</h2>
+    <p class="small">Maak op <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> een sleutel (API key) aan en zet er wat tegoed op. Plak de sleutel hier.</p>
+    <label class="f">Claude-sleutel${fromEnv('ANTHROPIC_API_KEY')}<input type="password" name="anthropic_api_key" placeholder="${c.anthropicKey ? '•••••••• (ingevuld, laat leeg om te houden)' : 'sk-ant-…'}" autocomplete="new-password"></label>
+    <label class="check"><input type="checkbox" name="inbox_ai_enabled" value="1" ${settings.get('inbox_ai_enabled') ? raw('checked') : ''}> <span>Claude stelt bij elke mail een antwoord voor</span></label>
+    <h2>3. Ondertekening</h2>
+    <label class="f">Onder elk antwoord<textarea name="inbox_signature" rows="3">${settings.get('inbox_signature')}</textarea></label>
+    <div class="ib-btns"><button class="btn">Opslaan</button> <button class="btn ghost" name="test" value="1">Opslaan en testen</button></div>
+  </form>
+  <p class="small muted">De sleutel en het wachtwoord worden alleen op de server bewaard en nooit meer getoond.</p>` }));
+});
+r.post('/inbox/koppeling', ownerOnly, async (req, res) => {
+  if (req.body.inbox_email) settings.set('inbox_email', String(req.body.inbox_email).trim().toLowerCase());
+  if (req.body.inbox_password) settings.set('inbox_password', String(req.body.inbox_password));
+  if (req.body.anthropic_api_key) settings.set('anthropic_api_key', String(req.body.anthropic_api_key).trim());
+  settings.set('inbox_ai_enabled', !!req.body.inbox_ai_enabled);
+  if (req.body.inbox_signature) settings.set('inbox_signature', String(req.body.inbox_signature).replace(/\r/g, '').trim());
+  log(req, 'inbox-koppeling gewijzigd');
+  if (!req.body.test) { flash(req, 'Opgeslagen.'); return res.redirect('/admin/inbox/koppeling'); }
+  const out = [];
+  try { const n = await worker.fetchMail(); out.push(`Mailbox: verbonden (${n} nieuwe mail${n === 1 ? '' : 's'} opgehaald).`); } catch (e) { out.push('Mailbox: lukt niet (' + e.message + ').'); }
+  try { const tr = inbox.transport(); if (!tr) throw new Error('geen wachtwoord'); await tr.verify(); out.push('Versturen: werkt.'); } catch (e) { out.push('Versturen: lukt niet (' + e.message + ').'); }
+  const key = inbox.config().anthropicKey;
+  if (key) {
+    try { const Anthropic = require('@anthropic-ai/sdk'); await new Anthropic({ apiKey: key }).models.retrieve(ai.MODEL); out.push('Claude: werkt.'); } catch (e) { out.push('Claude: lukt niet (' + e.message + ').'); }
+  } else out.push('Claude: nog geen sleutel.');
+  flash(req, out.join(' '), out.some((x) => x.includes('lukt niet')) ? 'error' : 'ok');
+  res.redirect('/admin/inbox/koppeling');
+});
+
+// ---- Meldingen op de telefoon ----
+r.post('/inbox/push', need('inbox'), (req, res) => {
+  try { push.subscribe(req.admin.id, req.body.subscription, req.get('user-agent')); res.json({ ok: true }); }
+  catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
+r.post('/inbox/push/uit', need('inbox'), (req, res) => { push.unsubscribe(req.body.endpoint); res.json({ ok: true }); });
+r.post('/inbox/push/test', need('inbox'), async (req, res) => {
+  const n = await push.notify({ title: 'Ginger Gold', body: 'Meldingen werken! Zo zie je het als er een mail binnenkomt.', url: '/admin/inbox', tag: 'test' });
+  res.json({ ok: n > 0, sent: n });
+});
+
+module.exports = r;

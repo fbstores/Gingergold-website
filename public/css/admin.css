@@ -165,3 +165,30 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 /* Grafiek: smalle versie op telefoon, brede lage versie op laptop (Frank 9 dec) */
 .gg-chart.wide { display: none; }
 @media (min-width: 760px) { .gg-chart.narrow { display: none; } .gg-chart.wide { display: block; max-height: 280px; } }
+
+/* ---- Inbox ---- */
+.ib-count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--gold); color: var(--ink); font-size: .72rem; font-weight: 700; text-align: center; line-height: 20px; }
+.ib-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ib-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ib-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.ib-row { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--green-2); color: var(--cream); text-decoration: none; }
+.ib-row:hover { border-color: var(--gold-lo); }
+.ib-row.unread { border-left: 4px solid var(--gold); }
+.ib-row.unread .ib-l2 { font-weight: 700; }
+.ib-l1 { display: flex; justify-content: space-between; gap: 10px; }
+.ib-l2 { margin: 2px 0; }
+.ib-l3 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 6px; }
+.ib-thread { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.ib-msg { max-width: 92%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--green-2); }
+.ib-msg.uit { align-self: flex-end; background: rgba(212, 175, 90, .1); border-color: var(--gold-lo); }
+.ib-body { white-space: pre-wrap; word-break: break-word; margin-top: 4px; }
+.ib-why { padding: 10px 12px; border-radius: var(--radius); background: rgba(159, 211, 166, .08); border: 1px solid var(--ok); margin-bottom: 12px; }
+.ib-why.warn { background: rgba(240, 160, 138, .08); border-color: var(--danger); }
+.ib-reply textarea { min-height: 260px; font-family: var(--sans); line-height: 1.5; }
+.ib-btns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.ib-btns form { margin: 0; }
+.ib-again { display: flex; gap: 8px; margin-top: 12px; }
+.ib-again input { flex: 1; }
+.ib-push { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ib-push p { margin: 0; flex: 1 1 220px; }
+@media (max-width: 700px) { .ib-msg { max-width: 100%; } .ib-again { flex-direction: column; } }
