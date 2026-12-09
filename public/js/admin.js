@@ -47,3 +47,38 @@ document.querySelectorAll('.gg-chart').forEach(function (svg) {
   });
   document.addEventListener('pointerdown', function (e) { if (!svg.contains(e.target) && !tip.contains(e.target)) hide(); });
 });
+
+// Admin als app: service worker + meldingen op de telefoon bij nieuwe klantmail.
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' }).catch(function () {});
+  var box = document.querySelector('[data-push]');
+  if (!box) return;
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var text = box.querySelector('[data-push-text]'), btn = box.querySelector('[data-push-on]');
+  function b64(s) { var p = '='.repeat((4 - s.length % 4) % 4), r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); var a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+  function post(url, body) { return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': box.dataset.csrf }, body: JSON.stringify(body || {}), credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+  if (!('PushManager' in window) || !('Notification' in window)) {
+    if (ios && !standalone) { box.hidden = false; btn.style.display = 'none'; box.querySelector('[data-push-ios]').hidden = false; }
+    return;
+  }
+  navigator.serviceWorker.ready.then(function (reg) {
+    return reg.pushManager.getSubscription().then(function (sub) {
+      if (sub && Notification.permission === 'granted') { post('/admin/inbox/push', { subscription: sub.toJSON() }); return; } // al aan: verversen
+      if (Notification.permission === 'denied') { box.hidden = false; btn.style.display = 'none'; text.textContent = 'Meldingen zijn geblokkeerd. Zet ze aan in de instellingen van je telefoon (meldingen voor deze app of website).'; return; }
+      box.hidden = false;
+      btn.addEventListener('click', function () {
+        btn.disabled = true;
+        Notification.requestPermission().then(function (perm) {
+          if (perm !== 'granted') { text.textContent = 'Geen toestemming gekregen. Je kunt het later opnieuw proberen.'; btn.disabled = false; return; }
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(box.dataset.key) }).then(function (s) {
+            return post('/admin/inbox/push', { subscription: s.toJSON() });
+          }).then(function () { return post('/admin/inbox/push/test'); }).then(function () {
+            text.textContent = 'Meldingen staan aan. Je krijgt nu een testmelding.'; btn.style.display = 'none';
+          });
+        }).catch(function (e) { text.textContent = 'Dat lukte niet: ' + e.message; btn.disabled = false; });
+      });
+    });
+  });
+})();

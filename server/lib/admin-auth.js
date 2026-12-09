@@ -7,6 +7,7 @@ const SECTIONS = [
   ['pakdag', 'Pakdag, paklijsten en verzending', ['zien', 'aanpassen']],
   ['bestellingen', 'Bestellingen', ['zien', 'aanpassen']],
   ['terugbetalen', 'Terugbetalen (apart vinkje)', ['aanpassen']],
+  ['inbox', 'Inbox: klantmails lezen en beantwoorden', ['zien', 'aanpassen']],
   ['klanten', 'Klanten', ['zien', 'aanpassen']],
   ['contact_verbergen', 'Contactgegevens van klanten verbergen', ['aan']],
   ['abonnementen', 'Abonnementen', ['zien', 'aanpassen']],
@@ -22,7 +23,7 @@ const SECTIONS = [
 ];
 const PRESETS = {
   Inpakker: { pakdag: 'aanpassen', bestellingen: 'zien', batches: 'zien' },
-  Klantenservice: { dashboard: 'zien', klanten: 'aanpassen', bestellingen: 'aanpassen', abonnementen: 'aanpassen', berichten: 'aanpassen', lijsten: 'zien' },
+  Klantenservice: { dashboard: 'zien', inbox: 'aanpassen', klanten: 'aanpassen', bestellingen: 'aanpassen', abonnementen: 'aanpassen', berichten: 'aanpassen', lijsten: 'zien' },
   Boekhouding: { facturen: 'zien', rapportages: 'zien', bestellingen: 'zien' },
 };
 

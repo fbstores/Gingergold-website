@@ -120,6 +120,7 @@ r.get('/', need('dashboard'), (req, res) => {
   const nd = [withOrders && withOrders.d, next && next.date].filter(Boolean).sort()[0];
   const open = {
     'Mislukte betalingen': [db.prepare("SELECT COUNT(*) n FROM orders WHERE status = 'mislukt'").get().n, '/admin/bestellingen?status=mislukt'],
+    'Mails te beantwoorden': [require('../lib/inbox').counts().open || 0, '/admin/inbox'],
     'Onbeantwoorde contactberichten': [db.prepare('SELECT COUNT(*) n FROM contact_messages WHERE handled = 0').get().n, '/admin/lijsten#contact'],
     'Mislukte e-mails': [db.prepare("SELECT COUNT(*) n FROM emails WHERE status = 'mislukt'").get().n, '/admin/emails'],
   };
@@ -355,5 +356,6 @@ r.use(require('./admin-orders'));
 r.use(require('./admin-customers'));
 r.use(require('./admin-referral'));
 r.use(require('./admin-challenge'));
+r.use(require('./admin-inbox'));
 
 module.exports = r;

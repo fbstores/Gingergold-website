@@ -11,3 +11,4 @@ require('./lib/orders').shortenOrderNumbers();
 // Frank (9 dec): geen abonnementen langer dan elke 4 weken.
 require('./lib/db').prepare('UPDATE subscriptions SET frequency_weeks = 4 WHERE frequency_weeks > 4').run();
 jobs.start();
+require('./lib/inbox-worker').start(); // klantmails ophalen (elke minuut)
