@@ -235,3 +235,4 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .ib-feiten li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .ib-again textarea { min-height: 64px; height: 64px; }
 .ib-again.nodig { margin-bottom: 12px; }
+[data-mic].rec { border-color: #e0605a; color: #ff8f88; }

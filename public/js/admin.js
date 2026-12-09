@@ -95,22 +95,27 @@ function ggSwitch(cb) {
 }
 
 // Inspreken in plaats van typen (Frank 9 dec): spraakherkenning van de browser, Nederlands.
+// Blijft luisteren tot Frank zelf op Stop tikt (de browser stopt na een stilte; dan starten we opnieuw).
 (function () {
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   document.querySelectorAll('[data-mic]').forEach(function (btn) {
     if (!SR) return; // knop blijft verborgen; het microfoontje op het toetsenbord werkt altijd
     var field = btn.closest('form').querySelector('textarea, input[type=text]');
     btn.hidden = false;
-    var rec = null;
-    btn.addEventListener('click', function () {
-      if (rec) { rec.stop(); return; }
-      rec = new SR(); rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = false;
-      var start = field.value ? field.value.replace(/\s*$/, ' ') : '';
-      btn.textContent = '⏺ Luistert… tik om te stoppen';
-      rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; field.value = start + t; };
-      rec.onend = function () { rec = null; btn.textContent = '🎤 Inspreken'; field.focus(); };
-      rec.onerror = function () { btn.textContent = '🎤 Inspreken'; };
+    var rec = null, on = false, base = '';
+    function idle() { btn.textContent = '🎤 Inspreken'; btn.classList.remove('rec'); }
+    function begin() {
+      rec = new SR(); rec.lang = 'nl-NL'; rec.interimResults = true; rec.continuous = true;
+      base = field.value ? field.value.replace(/\s*$/, ' ') : '';
+      rec.onresult = function (e) { var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; field.value = base + t; };
+      rec.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { on = false; idle(); } };
+      rec.onend = function () { rec = null; if (on) { try { begin(); } catch (x) { on = false; idle(); } } else { idle(); field.focus(); } };
       rec.start();
+    }
+    btn.addEventListener('click', function () {
+      if (on) { on = false; if (rec) rec.stop(); idle(); return; }
+      on = true; btn.textContent = '⏹ Stop met inspreken'; btn.classList.add('rec');
+      begin();
     });
   });
 })();
