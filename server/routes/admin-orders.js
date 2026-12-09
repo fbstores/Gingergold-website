@@ -14,7 +14,7 @@ const { html, raw, euro } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
 const { statusBadge } = require('../views/account');
 const { invoice } = require('../views/invoice');
-const { csrf, flash, need, csv } = require('./admin-common');
+const { csrf, flash, need, csv, klantnr, klantIdFromQuery } = require('./admin-common');
 
 const r = express.Router();
 const STATUSES = ['open', 'betaald', 'verzonden', 'mislukt', 'geannuleerd', 'terugbetaald'];
@@ -29,13 +29,13 @@ r.get('/bestellingen', need('bestellingen'), (req, res) => {
   if (q.status) { where.push('status = ?'); args.push(q.status); }
   if (q.leverdag) { where.push('delivery_date = ?'); args.push(q.leverdag); }
   if (q.type) { where.push('type = ?'); args.push(q.type); }
-  if (q.zoek) { where.push('(number LIKE ? OR email LIKE ? OR last_name LIKE ? OR first_name LIKE ? OR postcode LIKE ?)'); const z = `%${q.zoek}%`; args.push(z, z, z, z, z); }
+  if (q.zoek) { where.push('(number LIKE ? OR email LIKE ? OR last_name LIKE ? OR first_name LIKE ? OR postcode LIKE ? OR customer_id = ?)'); const z = `%${q.zoek}%`; args.push(z, z, z, z, z, klantIdFromQuery(q.zoek) || -1); }
   if (q.bron) { where.push('(source LIKE ? OR campaign_code LIKE ? OR how_found LIKE ?)'); const z = `%${q.bron}%`; args.push(z, z, z); }
   const rows = db.prepare(`SELECT * FROM orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT 300`).all(...args);
   const days = db.prepare('SELECT DISTINCT delivery_date d FROM orders ORDER BY d DESC LIMIT 30').all();
   res.send(adminPage(req, { title: 'Bestellingen', body: html`
   <form class="filters">
-    <input name="zoek" placeholder="Zoek naam, e-mail, postcode, nummer" value="${q.zoek || ''}">
+    <input name="zoek" placeholder="Zoek naam, e-mail, postcode, order- of klantnr" value="${q.zoek || ''}">
     <select name="status"><option value="">Alle statussen</option>${STATUSES.map((s) => html`<option ${q.status === s ? raw('selected') : ''}>${s}</option>`)}</select>
     <select name="leverdag"><option value="">Alle leverdagen</option>${days.map((d) => html`<option value="${d.d}" ${q.leverdag === d.d ? raw('selected') : ''}>${T.nice(d.d)}</option>`)}</select>
     <select name="type"><option value="">Los + abonnement</option><option value="los" ${q.type === 'los' ? raw('selected') : ''}>Los</option><option value="abonnement" ${q.type === 'abonnement' ? raw('selected') : ''}>Abonnement</option></select>
@@ -43,9 +43,10 @@ r.get('/bestellingen', need('bestellingen'), (req, res) => {
     <button class="btn small">Filter</button>
     ${can(req.admin, 'bestellingen', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/bestellingen/nieuw">+ Handmatige bestelling</a>` : ''}
   </form>
-  <div class="panel scroll-x"><table class="table"><thead><tr><th>Nummer</th><th>Klant</th><th>Inhoud</th><th>Leverdag</th><th>Bedrag</th><th>Status</th><th>Bron</th></tr></thead><tbody>
+  <div class="panel show-m mlist">${rows.map((o) => html`<a class="mrow" href="/admin/bestellingen/${o.id}"><span class="m-main">${o.first_name} ${o.last_name} <span class="muted">${klantnr(o.customer_id)} · ${o.number}</span><br><span class="small">${itemsText(o.id)} · ${T.nice(o.delivery_date, false)}</span></span><span class="m-amt">${euro(o.total_cents)}<br>${statusBadge(o.status)}</span></a>`)}${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>
+  <div class="panel scroll-x hide-m"><table class="table"><thead><tr><th>Nummer</th><th>Klant</th><th>Inhoud</th><th>Leverdag</th><th>Bedrag</th><th>Status</th><th>Bron</th></tr></thead><tbody>
   ${rows.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a>${o.type === 'abonnement' ? html`<br><span class="small muted">abonnement</span>` : ''}</td>
-    <td>${o.first_name} ${o.last_name}<br><span class="small muted">${o.postcode} ${o.city}</span></td><td class="small">${itemsText(o.id)}</td><td>${T.nice(o.delivery_date)}</td><td>${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td>
+    <td>${o.first_name} ${o.last_name}<br><span class="small muted">${klantnr(o.customer_id)} · ${o.postcode} ${o.city}</span></td><td class="small">${itemsText(o.id)}</td><td>${T.nice(o.delivery_date)}</td><td>${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td>
     <td class="small muted">${[o.source, o.campaign_code, o.how_found].filter(Boolean).join(' · ')}</td></tr>`)}
   </tbody></table>${!rows.length ? html`<p class="muted">Geen bestellingen gevonden.</p>` : ''}</div>` }));
 });
@@ -93,7 +94,7 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
   <div class="cols2">
     <div class="panel"><h2>Overzicht ${statusBadge(o.status)}</h2>
       <dl class="kv"><dt>Leverdag</dt><dd>${T.nice(o.delivery_date)}</dd><dt>Type</dt><dd>${o.type}${o.subscription_id ? html` · <a href="/admin/abonnementen/${o.subscription_id}">abonnement</a>` : ''}</dd>
-      <dt>Klant</dt><dd>${o.customer_id ? html`<a href="/admin/klanten/${o.customer_id}">${o.first_name} ${o.last_name}</a>` : `${o.first_name} ${o.last_name}`}${o.company ? html`<br>${o.company} ${o.vat_number || ''}` : ''}</dd>
+      <dt>Klant</dt><dd>${o.customer_id ? html`<a href="/admin/klanten/${o.customer_id}">${o.first_name} ${o.last_name}</a> <span class="muted">(klantnr ${klantnr(o.customer_id)})</span>` : `${o.first_name} ${o.last_name}`}${o.company ? html`<br>${o.company} ${o.vat_number || ''}` : ''}</dd>
       <dt>E-mail</dt><dd>${contact(req, o.email)}</dd><dt>Telefoon</dt><dd>${contact(req, o.phone || '–')}</dd>
       <dt>Adres</dt><dd>${contact(req, `${o.street} ${o.house_number}`)}<br>${o.postcode} ${o.city}</dd>
       <dt>Betaling</dt><dd>${o.paid_at ? `${T.niceDateTime(o.paid_at)} · ${o.payment_method || ''}` : 'nog niet betaald'}${o.stripe_payment_intent ? html`<br><span class="small muted">${o.stripe_payment_intent}</span>` : ''}${o.refunded_cents ? html`<br>Terugbetaald: ${euro(o.refunded_cents)}` : ''}</dd>

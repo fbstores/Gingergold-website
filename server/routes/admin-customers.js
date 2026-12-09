@@ -10,7 +10,7 @@ const { can, log } = require('../lib/admin-auth');
 const { html, raw, euro } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
 const { statusBadge, freqChoices } = require('../views/account');
-const { csrf, flash, need, csv } = require('./admin-common');
+const { csrf, flash, need, csv, klantnr, klantIdFromQuery } = require('./admin-common');
 
 const r = express.Router();
 const hide = (req) => can(req.admin, 'contact_verbergen');
@@ -19,16 +19,18 @@ const itemsText = (its) => its.map((i) => { const p = pricing.product(i.product_
 
 // ---- Klanten ----
 r.get('/klanten', need('klanten'), (req, res) => {
+  const kid = klantIdFromQuery(req.query.zoek);
   const z = req.query.zoek ? `%${req.query.zoek}%` : null;
   const rows = db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.status IN ('betaald','verzonden')) n,
     (SELECT COALESCE(SUM(total_cents - refunded_cents),0) FROM orders o WHERE o.customer_id = c.id AND o.status IN ('betaald','verzonden','terugbetaald')) spent,
     (SELECT COUNT(*) FROM subscriptions s WHERE s.customer_id = c.id AND s.status = 'actief') subs
-    FROM customers c ${z ? 'WHERE c.email LIKE ? OR c.first_name LIKE ? OR c.last_name LIKE ? OR c.postcode LIKE ? OR c.id IN (SELECT customer_id FROM orders WHERE number LIKE ?)' : ''}
-    ORDER BY c.id DESC LIMIT 300`).all(...(z ? [z, z, z, z, z] : []));
+    FROM customers c ${z ? 'WHERE c.email LIKE ? OR c.first_name LIKE ? OR c.last_name LIKE ? OR c.postcode LIKE ? OR c.id IN (SELECT customer_id FROM orders WHERE number LIKE ?) OR c.id = ?' : ''}
+    ORDER BY c.id DESC LIMIT 300`).all(...(z ? [z, z, z, z, z, kid || -1] : []));
   res.send(adminPage(req, { title: 'Klanten', body: html`
-  <form class="filters"><input name="zoek" placeholder="Naam, e-mail, postcode of ordernummer" value="${req.query.zoek || ''}"><button class="btn small">Zoek</button></form>
-  <div class="panel scroll-x"><table class="table"><thead><tr><th>Naam</th><th>E-mail</th><th>Plaats</th><th>Bestellingen</th><th>Besteed</th><th>Abonnee</th><th>Account</th><th>Bron</th><th>Klant sinds</th></tr></thead><tbody>
-  ${rows.map((c) => html`<tr><td><a href="/admin/klanten/${c.id}">${c.first_name || ''} ${c.last_name || ''}</a></td><td>${contact(req, c.email)}</td><td>${c.city || ''}</td><td>${c.n}</td><td>${euro(c.spent)}</td><td>${c.subs ? 'ja' : ''}</td><td>${c.password_hash ? 'ja' : 'gast'}</td><td class="small muted">${c.source || c.how_found || ''}</td><td>${T.niceDateTime(c.created_at)}</td></tr>`)}
+  <form class="filters"><input name="zoek" placeholder="Klantnummer, naam, e-mail, postcode" value="${req.query.zoek || ''}"><button class="btn small">Zoek</button></form>
+  <div class="panel show-m mlist">${rows.map((c) => html`<a class="mrow" href="/admin/klanten/${c.id}"><span class="m-id">${klantnr(c.id)}</span><span class="m-main">${c.first_name || ''} ${c.last_name || ''}<span class="muted"> · ${c.city || ''}</span></span><span class="m-amt">${c.n}× · ${euro(c.spent)}<br><span class="small ${c.subs ? 'gold' : 'muted'}">abonnee: ${c.subs ? 'ja' : 'nee'}</span></span></a>`)}${!rows.length ? html`<p class="muted">Geen klanten gevonden.</p>` : ''}</div>
+  <div class="panel scroll-x hide-m"><table class="table"><thead><tr><th>Klantnr</th><th>Naam</th><th>E-mail</th><th>Plaats</th><th>Bestellingen</th><th>Besteed</th><th>Abonnee</th><th>Account</th><th>Bron</th><th>Klant sinds</th></tr></thead><tbody>
+  ${rows.map((c) => html`<tr><td>${klantnr(c.id)}</td><td><a href="/admin/klanten/${c.id}">${c.first_name || ''} ${c.last_name || ''}</a></td><td>${contact(req, c.email)}</td><td>${c.city || ''}</td><td>${c.n}</td><td>${euro(c.spent)}</td><td>${c.subs ? 'Ja' : 'Nee'}</td><td>${c.password_hash ? 'ja' : 'gast'}</td><td class="small muted">${c.source || c.how_found || ''}</td><td>${T.niceDateTime(c.created_at)}</td></tr>`)}
   </tbody></table></div>` }));
 });
 
@@ -40,7 +42,7 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
   const mails = db.prepare('SELECT * FROM emails WHERE customer_id = ? ORDER BY id DESC LIMIT 50').all(c.id);
   const paid = os.filter((o) => ['betaald', 'verzonden', 'terugbetaald'].includes(o.status));
   const edit = can(req.admin, 'klanten', 'aanpassen');
-  res.send(adminPage(req, { title: `${c.first_name || ''} ${c.last_name || ''}`, body: html`
+  res.send(adminPage(req, { title: `${c.first_name || ''} ${c.last_name || ''} · ${klantnr(c.id)}`, body: html`
   <div class="kpis"><div class="kpi"><div class="l">Totaal besteed</div><div class="v">${euro(paid.reduce((s, o) => s + o.total_cents - o.refunded_cents, 0))}</div></div>
     <div class="kpi"><div class="l">Bestellingen</div><div class="v">${paid.length}</div></div>
     <div class="kpi"><div class="l">Klant sinds</div><div class="v" style="font-size:1.1rem">${T.niceDateTime(c.created_at)}</div></div>

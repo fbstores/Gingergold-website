@@ -78,3 +78,35 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .orow:hover { background: rgba(255,255,255,.03); }
 .o-main { min-width: 0; }
 .o-amt { font-weight: 700; white-space: nowrap; }
+
+/* Telefoon: compacter, kleinere letters, lijsten in plaats van brede tabellen */
+.a-shell { align-content: start; grid-template-rows: auto 1fr; }
+.show-m { display: none; }
+.mlist { padding: 4px 12px; }
+.mrow { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.07); text-decoration: none; color: inherit; line-height: 1.35; }
+.mrow:first-child { border-top: 0; }
+.m-id { font-variant-numeric: tabular-nums; color: var(--gold-hi); font-weight: 600; }
+.m-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-main .small { white-space: nowrap; }
+.m-amt { text-align: right; white-space: nowrap; font-weight: 600; }
+@media (min-width: 901px) { .a-shell { grid-template-rows: none; } }
+@media (max-width: 700px) {
+  body.admin { font-size: 13px; }
+  .show-m { display: block; } .hide-m { display: none; }
+  .a-main { padding: 12px 10px 60px; }
+  .a-title { font-size: 1.2rem; margin-bottom: 10px; }
+  .panel { padding: 10px 12px; margin-bottom: 10px; }
+  .panel h2 { font-size: 1rem; margin-bottom: 8px; }
+  .a-side { padding: 4px 8px; }
+  .a-nav a { padding: 5px 8px; font-size: .8rem; }
+  .testbar { font-size: .7rem; padding: 3px 8px; }
+  .kpis { gap: 8px; margin-bottom: 10px; } .kpi { padding: 8px 10px; } .kpi .v { font-size: 1.15rem; } .kpi .l { font-size: .62rem; }
+  .table { font-size: .8rem; } .table td, .table th { padding: 6px 5px; }
+  .filters { gap: 6px; } .filters input, .filters select { padding: 6px 8px; font-size: .85rem; }
+  .filters input[name=zoek] { flex: 1 1 60%; min-width: 0; } .filters select { flex: 1 1 40%; }
+  .btn.small { padding: 6px 10px; font-size: .72rem; }
+  .seg-tabs a { padding: 7px 4px; font-size: .8rem; }
+  .orow { padding: 8px 2px; }
+  .kv { grid-template-columns: 110px 1fr; font-size: .85rem; }
+  input, select, textarea { font-size: 16px; }
+}

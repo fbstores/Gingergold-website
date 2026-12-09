@@ -12,7 +12,7 @@ const { html, raw, euro } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
 
 const r = express.Router();
-const { csrf, flash, need, ownerOnly } = require('./admin-common');
+const { csrf, flash, need, ownerOnly, klantnr } = require('./admin-common');
 
 r.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -168,7 +168,7 @@ r.get('/', need('dashboard'), (req, res) => {
   <div class="panel">
     <h2>Bestellingen (${list.length})</h2>
     ${list.length ? html`<div class="olist">${list.map((o) => html`<a class="orow" href="/admin/bestellingen/${o.id}">
-      <span class="o-main"><b>${o.first_name} ${o.last_name}</b> <span class="muted small">${o.number}${o.type === 'abonnement' ? ' · abonnement' : ''}${o.status !== 'betaald' ? ' · ' + o.status : ''}</span><br>
+      <span class="o-main"><b>${o.first_name} ${o.last_name}</b> <span class="muted small">${klantnr(o.customer_id)} · ${o.number}${o.type === 'abonnement' ? ' · abonnement' : ''}${o.status !== 'betaald' ? ' · ' + o.status : ''}</span><br>
         <span class="small">${content(o.id)}</span> <span class="small muted">· ${T.niceDateTime(o.paid_at)} · levering ${T.nice(o.delivery_date)}</span></span>
       <span class="o-amt">${euro(o.total_cents)}</span></a>`)}</div>` : html`<p class="muted">Geen bestellingen in deze periode.</p>`}
   </div>
