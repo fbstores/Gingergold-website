@@ -37,13 +37,16 @@ def make(bottle_path, cap_crop, cap_cut, label_path, fill_y, cap_w, cap_bottom, 
     base = np.array([224, 172, 52], float); dark = np.array([112, 74, 16], float)
     shade = (0.35 + 0.65 * cyl ** 0.7)[..., None]
     col = dark + (base - dark) * shade
-    col = col * (0.55 + 0.45 * Lum[..., None] ** 2)
+    col = col * (0.42 + 0.58 * Lum[..., None] ** 3)
+    # binnenrand van het glas: lichte rand net binnen de buitenkant (breking)
+    rim = np.exp(-((np.abs(t) - 0.9) / 0.035) ** 2) * 0.35
+    col = col + (255 - col) * rim[..., None]
     # troebel: lichte ruis, iets donkerder bezinksel onderin, iets lichter vlak onder het oppervlak
     rng = np.random.default_rng(7)
     noise = Image.fromarray((rng.random((H, W)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.2))
     nz = (np.asarray(noise).astype(float) / 255 - 0.5) * 0.10
     vert = np.clip((Y - fill_y) / max(1, (rows[-1] - fill_y)), 0, 1)
-    col = col * (1 + nz[..., None]) * (1.06 - 0.16 * vert[..., None] ** 2)
+    col = col * (1 + nz[..., None]) * (1.10 - 0.30 * vert[..., None] ** 1.5)
     # zachte lichtstrook links en rechts (studiolicht)
     hl = np.exp(-((t + 0.55) / 0.10) ** 2) * 0.45 + np.exp(-((t - 0.72) / 0.05) ** 2) * 0.18
     col = col + (255 - col) * hl[..., None]
@@ -62,14 +65,20 @@ def make(bottle_path, cap_crop, cap_cut, label_path, fill_y, cap_w, cap_bottom, 
         u = min(max(u, 0), lw - 1)
         c = np.sqrt(1 - tt ** 2)
         s = 0.45 + 0.55 * c ** 0.8
-        spec = np.exp(-((tt + 0.5) / 0.08) ** 2) * 0.16
+        spec = np.exp(-((tt + 0.55) / 0.07) ** 2) * 0.30 + np.exp(-((tt + 0.42) / 0.03) ** 2) * 0.25 + np.exp(-((tt - 0.75) / 0.04) ** 2) * 0.10
         colm = lab[:, u, :] * s
         colm = colm + (255 - colm) * spec
-        ys = slice(label_top, label_top + label_h)
+        off = int(round(10 * c))  # rand loopt mee met de ronding
+        ys = slice(label_top + off, label_top + off + label_h)
+        colm[:2] = colm[:2] * 0.55; colm[-2:] = colm[-2:] * 0.55
         mm = m[ys, x] > 0
         seg = rgba[ys, x]
         seg[mm, :3] = colm[mm]; seg[mm, 3] = 1
         rgba[ys, x] = seg
+    win = (np.exp(-((t + 0.62) / 0.06) ** 2) * 0.55 + np.exp(-((t + 0.48) / 0.02) ** 2) * 0.35) * (m > 0) * (Y > rows[0] + 40)
+    win = win * (0.6 + 0.4 * np.clip((Y - rows[0]) / (rows[-1] - rows[0]), 0, 1))
+    rgba[..., :3] = rgba[..., :3] + (255 - rgba[..., :3]) * win[..., None]
+    rgba[..., 3] = np.maximum(rgba[..., 3], win * 0.9)
     img = Image.fromarray(rgba.clip(0, 255).astype(np.uint8) if False else np.dstack([rgba[..., :3].clip(0, 255), (rgba[..., 3] * 255).clip(0, 255)]).astype(np.uint8), 'RGBA')
     # dop uit de echte foto
     capimg = Image.open(cap_crop).convert('RGB')
@@ -80,13 +89,20 @@ def make(bottle_path, cap_crop, cap_cut, label_path, fill_y, cap_w, cap_bottom, 
     ch = int(capimg.height * cap_w / capimg.width)
     capimg = capimg.resize((cap_w, ch), Image.LANCZOS)
     # warmer goud
-    ca = np.asarray(capimg).astype(float); ca = ca * [1.0, 0.93, 0.72]; ca = ca * 0.95
+    ca = np.asarray(capimg).astype(float); ca = ca * [1.0, 0.92, 0.68]; ca = 128 + (ca - 128) * 1.25
     capimg = Image.fromarray(ca.clip(0, 255).astype(np.uint8))
     cmi = Image.fromarray((cm * 255).astype(np.uint8)).resize((cap_w, ch), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.8))
-    canvas = Image.new('RGBA', (W, H + pad_top), (0, 0, 0, 0))
-    canvas.paste(img, (0, pad_top))
+    canvas = Image.new('RGBA', (W + 120, H + pad_top + 60), (0, 0, 0, 0))
+    sh = Image.new('L', canvas.size, 0)
+    from PIL import ImageDraw
+    ImageDraw.Draw(sh).ellipse((60 + cx - r * 1.05, pad_top + rows[-1] - 14, 60 + cx + r * 1.05, pad_top + rows[-1] + 22), fill=150)
+    sh = sh.filter(ImageFilter.GaussianBlur(14))
+    shadow = Image.new('RGBA', canvas.size, (0, 0, 0, 255)); shadow.putalpha(sh)
+    canvas.alpha_composite(shadow)
+    canvas.alpha_composite(img, (60, pad_top))
     capr = capimg.convert('RGBA'); capr.putalpha(cmi)
-    canvas.alpha_composite(capr, (int(cx - cap_w / 2), pad_top + cap_bottom - ch))
+    # dop: iets meer contrast en een glanslijn
+    canvas.alpha_composite(capr, (60 + int(cx - cap_w / 2), pad_top + cap_bottom - ch))
     bb = canvas.getbbox(); canvas = canvas.crop(bb)
     canvas.save(out)
     print(out, canvas.size)

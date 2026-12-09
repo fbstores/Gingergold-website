@@ -133,6 +133,18 @@ r.post('/afrekenen', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Betaallink (handmatige bestelling vanuit de admin).
+r.get('/betalen/:id', async (req, res, next) => {
+  try {
+    const o = orders.get(req.params.id);
+    if (!o || !o.pay_token || o.pay_token !== req.query.t) return res.redirect('/');
+    if (o.status !== 'open') return res.redirect(`/bedankt?order=${o.id}&t=${o.pay_token}`);
+    const pay = await payments.checkout(req, o, orders.items(o.id));
+    db.prepare('UPDATE orders SET pay_token = ?, stripe_session_id = ? WHERE id = ?').run(pay.token, pay.sessionId || null, o.id);
+    res.redirect(303, pay.url);
+  } catch (e) { next(e); }
+});
+
 // Nagebootste betaalpagina (alleen als Stripe nog niet gekoppeld is).
 r.get('/betalen/demo/:id', (req, res) => {
   const o = orders.get(req.params.id);

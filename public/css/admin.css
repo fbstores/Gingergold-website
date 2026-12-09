@@ -17,7 +17,7 @@ body.admin { background: var(--green-deep); font-size: 15px; }
   .a-nav a { white-space: nowrap; padding: 6px 10px; font-size: .85rem; }
   .a-user { display: none; }
 }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .kpi { background: var(--green-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
 .kpi .l { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
 .kpi .v { font-family: var(--serif); font-size: 1.7rem; color: var(--gold-hi); line-height: 1.2; }
@@ -42,3 +42,5 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; font-size: .92rem; } .kv dt { color: var(--muted); } .kv dd { margin: 0; }
 .perm-table td { white-space: normal; }
 @media print { .a-side, .no-print, .testbar { display: none !important; } body.admin { background: #fff; color: #000; } .a-shell { display: block; } .panel { border: 0; background: #fff; color: #000; page-break-after: always; } .table td, .table th { color: #000; border-color: #999; } }
+@media (max-width: 600px) { .kpis { grid-template-columns: 1fr 1fr; } .kpi .v { font-size: 1.4rem; } .a-title { font-size: 1.5rem; } .panel { padding: 14px; } }
+.a-shell > * { min-width: 0; }

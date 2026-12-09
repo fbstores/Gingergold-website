@@ -164,7 +164,7 @@ p { margin: 0 0 1em; }
 @media (max-width: 560px) { .form .two, .form .three { grid-template-columns: 1fr; } }
 label.f { display: grid; gap: 6px; font-size: .85rem; font-weight: 600; color: var(--cream); }
 label.f span.opt { font-weight: 400; color: var(--muted); }
-input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=date], select, textarea {
+input:not([type]), input[type=text], input[type=email], input[type=password], input[type=tel], input[type=number], input[type=date], select, textarea {
   width: 100%; font: inherit; color: var(--cream); background: var(--green-deep); border: 1px solid var(--line); border-radius: 3px; padding: 12px 14px; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1px; border-color: transparent; }
 textarea { min-height: 120px; resize: vertical; }

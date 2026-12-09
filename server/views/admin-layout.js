@@ -30,7 +30,7 @@ function adminPage(req, { title, body, wide = false }) {
   const flash = req.session.flash; delete req.session.flash;
   return String(html`<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · Admin Ginger Gold</title><meta name="robots" content="noindex">
-<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/site.css?v=2"><link rel="stylesheet" href="/css/admin.css?v=1"></head>
+<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/site.css?v=3"><link rel="stylesheet" href="/css/admin.css?v=2"></head>
 <body class="admin">
 ${payments.mode !== 'live' ? html`<div class="testbar">Testomgeving · betalingen ${payments.mode === 'demo' ? 'nagebootst (Stripe nog niet gekoppeld)' : 'in Stripe-testmodus'}</div>` : ''}
 <div class="a-shell">
