@@ -74,13 +74,12 @@ r.get('/inbox', need('inbox'), (req, res) => {
   const n = inbox.counts();
   res.send(adminPage(req, { title: 'Inbox', body: html`
   ${setupNotice(req)}
-  ${pushBox(req)}
+  <form class="zoekbox ib-zoek" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}"><input type="search" name="q" value="${q}" placeholder="Zoeken in mail (naam, e-mail of tekst)"></form>
   <div class="ib-top">
     <div class="seg-tabs">${TABS.map(([k, l]) => html`<a class="${tab === k ? 'on' : ''}" href="/admin/inbox?tab=${k}">${l}${k === 'te-doen' && n.open ? ` (${n.open})` : ''}</a>`)}</div>
-    <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden">Standaardantwoorden</a></div>
+    <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden">Standaardantwoorden</a> <a class="btn small ghost" href="/admin/inbox/meldingen" title="Meldingen op je telefoon">🔔 Meldingen</a></div>
   </div>
   ${voorbeeld.aantal() && can(req.admin, 'inbox', 'aanpassen') ? html`<form method="post" action="/admin/inbox/voorbeeld-weg" class="ib-voorbeeld small">${csrf(req)}<span class="muted">Er staan ${voorbeeld.aantal()} voorbeeldmails in de inbox (naar @example.com, er wordt nooit echt iets verstuurd).</span> <button class="btn small ghost" data-confirm="Zeker? Tik nog eens">Voorbeeldmails verwijderen</button></form>` : ''}
-  <form class="zoekbox" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}"><input type="text" name="q" value="${q}" placeholder="Zoek op naam, e-mail of tekst"></form>
   <div class="ib-list">
     ${rows.length ? rows.map((t, i) => {
       const m = meta(t);
@@ -100,6 +99,13 @@ r.get('/inbox', need('inbox'), (req, res) => {
         <span class="ib-tijd" title="${T.numDateTime(t.last_at)}">${kortTijd(t.last_at)}</span></a>`;
     }) : html`<p class="muted">${tab === 'te-doen' ? 'Niets te doen. Alle mails zijn beantwoord.' : 'Geen mails.'}</p>`}
   </div>` }));
+});
+
+// Meldingen op de telefoon aanzetten (eigen pagina, zodat de inbox zelf rustig blijft).
+r.get('/inbox/meldingen', need('inbox'), (req, res) => {
+  res.send(adminPage(req, { title: 'Meldingen', body: html`<p><a href="/admin/inbox">‹ Inbox</a></p>
+  ${pushBox(req)}
+  <p class="small muted">Staan meldingen al aan op dit toestel, dan zie je hierboven niets en krijg je vanzelf een melding bij een nieuwe klantmail.</p>` }));
 });
 
 // ---- Eén gesprek ----
