@@ -43,8 +43,8 @@ function period(query, { allowAll = false, def = 'dag' } = {}) {
 // keep = andere queryparameters die mee moeten (filters)
 function periodNav(P, base, keep = {}) {
   const qs = (o) => `${base}?${new URLSearchParams(Object.entries({ ...keep, ...o }).filter(([, v]) => v != null && v !== ''))}`;
-  const names = { dag: 'Vandaag', week: 'Deze week', maand: 'Deze maand', alles: 'Alles' };
-  return html`<div class="seg-tabs">${P.opts.map((k) => html`<a class="${P.per === k && (P.day === P.realToday || k === 'alles') ? 'on' : P.per === k ? 'on-other' : ''}" href="${qs({ periode: k })}">${names[k]}</a>`)}</div>
+  const names = { dag: ['Vandaag', 'Vandaag'], week: ['Deze week', 'Week'], maand: ['Deze maand', 'Maand'], alles: ['Alles', 'Alles'] };
+  return html`<div class="seg-tabs">${P.opts.map((k) => html`<a class="${P.per === k && (P.day === P.realToday || k === 'alles') ? 'on' : P.per === k ? 'on-other' : ''}" href="${qs({ periode: k })}"><span class="lbl-l">${names[k][0]}</span><span class="lbl-s">${names[k][1]}</span></a>`)}</div>
   ${P.per !== 'alles' ? html`<form class="daynav" method="get" action="${base}">
     ${Object.entries({ ...keep, periode: P.per }).filter(([, v]) => v).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
     <a class="btn small ghost" href="${qs({ periode: P.per, dag: P.back })}" aria-label="Vorige">‹</a>

@@ -116,3 +116,6 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .zoekbox > summary { list-style: none; display: flex; gap: 8px; align-items: center; cursor: pointer; margin-bottom: 8px; }
 .zoekbox > summary::-webkit-details-marker { display: none; }
 .zoekbox[open] > summary .btn:first-child { background: var(--green-3); }
+
+.seg-tabs .lbl-s { display: none; }
+@media (max-width: 700px) { .seg-tabs .lbl-l { display: none; } .seg-tabs .lbl-s { display: inline; } .seg-tabs a { padding: 8px 2px; } }
