@@ -157,3 +157,5 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .st { font-size: .9em; } .st-betaald { color: #7fd69c; } .st-verzonden { color: #9fb7ff; } .st-open { color: #f3df9a; } .st-mislukt, .st-geannuleerd { color: #ff8f8f; } .st-terugbetaald { color: #c9a0ff; }
 .olist-t td.nm { max-width: 27vw; } .olist-t td, .olist-t th { padding-left: 4px !important; padding-right: 4px !important; }
 .nrlink { color: var(--gold, #d4af5a); text-decoration: none; }
+.logbox summary { cursor: pointer; list-style: none; } .logbox summary::-webkit-details-marker { display: none; } .logbox summary h2 { margin: 0; display: inline; } .logbox summary h2::after { content: ' ▸'; color: var(--gold, #d4af5a); } .logbox[open] summary h2::after { content: ' ▾'; } .logbox[open] summary { margin-bottom: 10px; }
+.table.logt { font-size: .76rem; } .table.logt td.wrap { min-width: 160px; }

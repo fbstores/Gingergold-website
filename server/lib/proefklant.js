@@ -14,7 +14,7 @@ const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
   if (PROEFKLANT_VERWIJDEREN) { verwijder(); return; }
-  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); return; }
+  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); return; }
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -39,6 +39,25 @@ function run() {
   renumber();
   zonderTest();
   proefAbos();
+  proefAboLog();
+}
+// Voorbeeldregels in de wijzigingslog van de proefabonnementen, zodat Frank ziet hoe het eruitziet.
+function proefAboLog() {
+  if (settings.get('proefdata_abolog')) return;
+  const sub = (email) => db.prepare("SELECT s.* FROM subscriptions s JOIN customers c ON c.id = s.customer_id WHERE c.email = ? AND s.stripe_payment_method = 'proefdata'").get(email);
+  const ins = db.prepare('INSERT INTO subscription_events (subscription_id, type, data, by_admin, created_at) VALUES (?,?,?,?,?)');
+  const ps = pricing.products(); const fles = ps.find((p) => p.kind === 'fles'); const shot = ps.find((p) => p.kind === 'shot');
+  const at = (days, time) => `${T.addDays(T.today(), -days)} ${time}`; // UTC, als CURRENT_TIMESTAMP
+  const plan = [
+    ['anna.deboer@gingergold.nl', [[18, '11:02:00', 'gestart', { first_delivery: T.addDays(T.today(), -14) }], [9, '20:14:00', 'gewijzigd', { items: [{ product_id: fles.id, qty: 1 }], frequency: 2, old_items: [{ product_id: fles.id, qty: 2 }], old_frequency: 2 }]]],
+    ['emma.smit@gingergold.nl', [[15, '08:40:00', 'gestart', { first_delivery: T.addDays(T.today(), -7) }], [4, '19:31:00', 'overgeslagen', { from: T.addDays(T.today(), -2), to: T.addDays(T.today(), 5) }]]],
+    ['daan.meijer@gingergold.nl', [[12, '09:15:00', 'gestart', { first_delivery: T.addDays(T.today(), -7) }], [3, '21:05:00', 'gepauzeerd', { until: T.addDays(T.today(), 35), skipped: T.addDays(T.today(), 7) }]]],
+    ['thomas.bos@gingergold.nl', [[6, '12:20:00', 'gestart', { first_delivery: T.addDays(T.today(), -2) }], [1, '17:48:00', 'gewijzigd', { items: [{ product_id: fles.id, qty: 2 }, { product_id: shot.id, qty: 3 }], frequency: 4, old_items: [{ product_id: fles.id, qty: 2 }], old_frequency: 3 }]]],
+  ];
+  db.transaction(() => {
+    for (const [email, evs] of plan) { const s = sub(email); if (!s) continue; for (const [d, t, type, data] of evs) ins.run(s.id, type, JSON.stringify(data), null, at(d, t)); }
+    settings.set('proefdata_abolog', true);
+  })();
 }
 // Frank (9 dec): "laat een paar klanten een abonnement hebben". Gemarkeerd met stripe_payment_method = 'proefdata',
 // zodat de planner ze overslaat (geen bestellingen, geen afschrijving, geen mails).

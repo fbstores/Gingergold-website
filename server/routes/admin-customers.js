@@ -18,6 +18,9 @@ const contact = (req, v) => (hide(req) ? '•••' : v);
 const itemsText = (its) => its.map((i) => { const p = pricing.product(i.product_id); return p ? `${i.qty}× ${p.kind}` : ''; }).join(', ');
 
 // ---- Klanten ----
+// Wijzigingslog van abonnementen: wanneer, wat, door wie.
+const logTable = (ev) => (ev.length ? html`<div class="scroll-x"><table class="table tight logt"><thead><tr><th>Wanneer</th><th>Wijziging</th><th>Door</th></tr></thead><tbody>
+  ${ev.map((e) => html`<tr><td>${T.numDateTime(e.created_at)}</td><td class="wrap">${SUB.describeEvent(e)}</td><td>${SUB.whoText(e)}</td></tr>`)}</tbody></table></div>` : html`<p class="muted small">Nog geen wijzigingen.</p>`);
 const SORTS = { nr: 'c.id', naam: 'c.last_name COLLATE NOCASE', sinds: 'c.created_at', best: 'n', besteed: 'spent' };
 r.get('/klanten', need('klanten'), (req, res) => {
   const sort = SORTS[req.query.sort] ? req.query.sort : 'sinds';
@@ -52,6 +55,7 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
   const os = db.prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC').all(c.id);
   const subs = db.prepare('SELECT * FROM subscriptions WHERE customer_id = ? ORDER BY id DESC').all(c.id);
   const mails = db.prepare('SELECT * FROM emails WHERE customer_id = ? ORDER BY id DESC LIMIT 50').all(c.id);
+  const ev = SUB.eventsFor('s.customer_id = ?', c.id);
   const paid = os.filter((o) => ['betaald', 'verzonden', 'terugbetaald'].includes(o.status));
   const edit = can(req.admin, 'klanten', 'aanpassen');
   res.send(adminPage(req, { title: `${c.first_name || ''} ${c.last_name || ''} · ${klantnr(c.id)}`, body: html`
@@ -86,6 +90,7 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
       <div class="panel"><h2>Bestellingen</h2>${os.length ? html`<div class="scroll-x"><table class="table tight"><thead><tr><th>Nummer</th><th>Betaald</th><th>Levering</th><th class="r">Bedrag</th><th>Status</th></tr></thead><tbody>
         ${os.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a></td><td>${o.paid_at ? T.num(String(o.paid_at).slice(0, 10)) : '–'}</td><td>${T.num(o.delivery_date)}</td><td class="r">${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td></tr>`)}
       </tbody></table></div>` : html`<p class="muted">Nog geen.</p>`}</div>
+      ${subs.length ? html`<details class="panel logbox"><summary><h2>Wijzigingen abonnement <span class="small muted">(${ev.length})</span></h2></summary>${logTable(ev)}</details>` : ''}
       <div class="panel"><h2>Verstuurde e-mails</h2>${mails.map((m) => html`<p class="small" style="margin:3px 0">${T.numDateTime(m.created_at)} · ${m.subject} <span class="muted">(${m.status})</span></p>`)}</div>
     </div>
   </div>` }));
@@ -113,7 +118,7 @@ r.get('/abonnementen/:id', need('abonnementen'), (req, res) => {
   const s = SUB.get(Number(req.params.id));
   if (!s) return res.redirect('/admin/abonnementen');
   const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(s.customer_id);
-  const ev = db.prepare('SELECT * FROM subscription_events WHERE subscription_id = ? ORDER BY id DESC').all(s.id);
+  const ev = SUB.eventsFor('e.subscription_id = ?', s.id);
   const os = db.prepare('SELECT * FROM orders WHERE subscription_id = ? ORDER BY id DESC').all(s.id);
   const edit = can(req.admin, 'abonnementen', 'aanpassen');
   const its = SUB.items(s);
@@ -139,7 +144,7 @@ r.get('/abonnementen/:id', need('abonnementen'), (req, res) => {
   </div>
   <div class="cols2">
     <div class="panel"><h2>Leveringen</h2>${os.map((o) => html`<p style="margin:3px 0"><a href="/admin/bestellingen/${o.id}">${o.number}</a> · ${T.num(o.delivery_date)} · ${euro(o.total_cents)} ${statusBadge(o.status)}</p>`)}</div>
-    <div class="panel"><h2>Geschiedenis</h2>${ev.map((e) => html`<p class="small" style="margin:3px 0">${T.numDateTime(e.created_at)} · ${e.type}${e.by_admin ? ' (admin)' : ''} <span class="muted">${e.data || ''}</span></p>`)}</div>
+    <div class="panel"><h2>Wijzigingen</h2>${logTable(ev)}</div>
   </div>` }));
 });
 const subAct = (name, fn) => r.post(`/abonnementen/:id/${name}`, need('abonnementen', 'aanpassen'), (req, res) => {
