@@ -129,9 +129,7 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
     </div>
     <div class="panel"><h2>Inhoud</h2>
       <table class="table">${its.map((i) => { const pct = i.unit_cents && i.list_unit_cents > i.unit_cents ? Math.round((1 - i.unit_cents / i.list_unit_cents) * 100) : 0;
-        return html`<tr><td>${i.qty}× ${i.name}<br><span class="small muted">${i.unit_cents ? html`${euro(i.unit_cents)} per stuk${pct ? html` · <span class="gold">−${pct}%</span> (normaal ${euro(i.list_unit_cents)})` : ''}` : i.free_reason ? `gratis (${i.free_reason})` : 'gratis'}</span></td><td style="text-align:right">${i.unit_cents ? euro(i.unit_cents * i.qty) : 'gratis'}</td></tr>`; })}
-      ${(() => { const list = its.reduce((t, i) => t + i.list_unit_cents * i.qty, 0); const paid = its.reduce((t, i) => t + i.unit_cents * i.qty, 0); const k = list - paid;
-        return k > 0 ? html`<tr><td class="gold">Korting ${o.type === 'abonnement' ? '(staffel + abonnement)' : '(staffel)'} · ${Math.round((k / list) * 100)}%</td><td style="text-align:right" class="gold">−${euro(k)}</td></tr>` : ''; })()}
+        return html`<tr><td>${i.qty}× ${i.name}${pct ? html` <span class="gold">−${pct}%</span>` : ''}</td><td style="text-align:right">${i.unit_cents ? euro(i.unit_cents * i.qty) : 'gratis'}</td></tr>`; })}
       <tr><td>Verzendkosten</td><td style="text-align:right">${euro(o.shipping_cents)}</td></tr>
       <tr><td><b>Totaal incl. btw</b></td><td style="text-align:right"><b>${euro(o.total_cents)}</b></td></tr><tr><td class="muted">waarvan btw</td><td style="text-align:right" class="muted">${euro(o.vat_cents)}</td></tr></table>
       ${o.notes ? html`<p class="small" style="white-space:pre-wrap;margin-top:10px">${o.notes}</p>` : ''}
