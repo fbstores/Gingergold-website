@@ -70,7 +70,7 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
       <label class="f">Notities<textarea name="notes">${c.notes || ''}</textarea></label>
       <div class="row-actions"><button class="btn small">Opslaan</button> <a class="btn small ghost" href="/admin/klanten/${c.id}">Annuleren</a></div></form>` : html`
   <div class="panel klant-card">
-    <div class="kc-head"><div><span class="m-id">${klantnr(c.id)}</span> <b>${c.first_name || ''} ${c.last_name || ''}</b>${c.company ? html` · ${c.company}` : ''}</div>
+    <div class="kc-head"><div><span class="m-id">${klantnr(c.id)}</span> <b>${c.first_name || ''} ${c.last_name || ''}</b>${c.company ? html` · ${c.company}` : ''}${subs.some((x) => ['actief', 'gepauzeerd'].includes(x.status)) ? html` <span class="abo-flag" title="abonnee"><span class="abo-dot"></span>abonnee</span>` : ''}</div>
       ${edit ? html`<a class="btn small ghost" href="/admin/klanten/${c.id}?bewerk=1">Aanpassen</a>` : ''}</div>
     ${hide(req) ? html`<p class="muted small">Contactgegevens zijn verborgen voor jouw account.</p>` : html`<p class="kc-lines">${c.street || ''} ${c.house_number || ''}, ${c.postcode || ''} ${c.city || ''}<br>
       <a href="mailto:${c.email}">${c.email}</a>${c.phone ? html` · <a href="tel:${c.phone}">${c.phone}</a>` : ''}</p>`}

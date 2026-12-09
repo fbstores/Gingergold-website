@@ -159,3 +159,6 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .nrlink { color: var(--gold, #d4af5a); text-decoration: none; }
 .logbox summary { cursor: pointer; list-style: none; } .logbox summary::-webkit-details-marker { display: none; } .logbox summary h2 { margin: 0; display: inline; } .logbox summary h2::after { content: ' ▸'; color: var(--gold, #d4af5a); } .logbox[open] summary h2::after { content: ' ▾'; } .logbox[open] summary { margin-bottom: 10px; }
 .table.logt { font-size: .76rem; } .table.logt td.wrap { min-width: 160px; }
+.abo-flag { float: right; font-family: var(--sans, inherit); font-size: .72rem; font-weight: 600; color: #7fd69c; display: inline-flex; align-items: center; margin-top: 4px; }
+.kc-head .abo-flag { float: none; margin-left: 6px; }
+.abo-pct { color: #7fd69c; font-size: .9em; }

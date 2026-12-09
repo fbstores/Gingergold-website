@@ -108,6 +108,7 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
   const o = orders.get(req.params.id);
   if (!o) return res.redirect('/admin/bestellingen');
   const its = orders.items(o.id);
+  const isSub = o.customer_id && db.prepare("SELECT 1 FROM subscriptions WHERE customer_id = ? AND status IN ('actief','gepauzeerd')").get(o.customer_id);
   const invs = db.prepare('SELECT * FROM invoices WHERE order_id = ?').all(o.id);
   const edit = can(req.admin, 'bestellingen', 'aanpassen');
   const batch = o.batch_id ? db.prepare('SELECT * FROM batches WHERE id = ?').get(o.batch_id) : null;
@@ -115,7 +116,7 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
   const mails = db.prepare('SELECT * FROM emails WHERE order_id = ? ORDER BY id DESC').all(o.id);
   res.send(adminPage(req, { title: `Bestelling ${o.number}`, body: html`
   <div class="cols2">
-    <div class="panel"><h2>Overzicht ${statusBadge(o.status)}</h2>
+    <div class="panel"><h2>Overzicht ${statusBadge(o.status)}${isSub ? html`<span class="abo-flag" title="abonnee"><span class="abo-dot"></span>abonnee</span>` : ''}</h2>
       <dl class="kv"><dt>Leverdag</dt><dd>${T.num(o.delivery_date)}</dd><dt>Type</dt><dd>${o.type}${o.subscription_id ? html` · <a href="/admin/abonnementen/${o.subscription_id}">abonnement</a>` : ''}</dd>
       <dt>Klant</dt><dd>${o.customer_id ? html`<a href="/admin/klanten/${o.customer_id}">${o.first_name} ${o.last_name}</a> <span class="muted">(klantnr ${klantnr(o.customer_id)})</span>` : `${o.first_name} ${o.last_name}`}${o.company ? html`<br>${o.company} ${o.vat_number || ''}` : ''}</dd>
       <dt>E-mail</dt><dd>${contact(req, o.email)}</dd><dt>Telefoon</dt><dd>${contact(req, o.phone || '–')}</dd>
@@ -129,7 +130,12 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
     </div>
     <div class="panel"><h2>Inhoud</h2>
       <table class="table">${its.map((i) => { const pct = i.unit_cents && i.list_unit_cents > i.unit_cents ? Math.round((1 - i.unit_cents / i.list_unit_cents) * 100) : 0;
-        return html`<tr><td>${i.qty}× ${i.name}${pct ? html` <span class="gold">−${pct}%</span>` : ''}</td><td style="text-align:right">${i.unit_cents ? euro(i.unit_cents * i.qty) : 'gratis'}</td></tr>`; })}
+        // Bij een abonnementslevering: staffel- en abonnementskorting apart.
+        const p = o.type === 'abonnement' && i.unit_cents && i.product_id ? pricing.product(i.product_id) : null;
+        const t = p ? pricing.tierFor(p, i.qty) : null;
+        const st = t && i.list_unit_cents > t.price ? Math.round((1 - t.price / i.list_unit_cents) * 100) : 0;
+        const ab = t && t.price > i.unit_cents ? Math.round((1 - i.unit_cents / t.price) * 100) : 0;
+        return html`<tr><td>${i.qty}× ${i.name}${p ? html`${st ? html` <span class="gold">−${st}%</span>` : ''}${ab ? html` <span class="abo-pct">abo −${ab}%</span>` : ''}` : pct ? html` <span class="gold">−${pct}%</span>` : ''}</td><td style="text-align:right">${i.unit_cents ? euro(i.unit_cents * i.qty) : 'gratis'}</td></tr>`; })}
       <tr><td>Verzendkosten</td><td style="text-align:right">${euro(o.shipping_cents)}</td></tr>
       <tr><td><b>Totaal incl. btw</b></td><td style="text-align:right"><b>${euro(o.total_cents)}</b></td></tr><tr><td class="muted">waarvan btw</td><td style="text-align:right" class="muted">${euro(o.vat_cents)}</td></tr></table>
       ${o.notes ? html`<p class="small" style="white-space:pre-wrap;margin-top:10px">${o.notes}</p>` : ''}
