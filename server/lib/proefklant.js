@@ -14,7 +14,7 @@ const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
   if (PROEFKLANT_VERWIJDEREN) { verwijder(); return; }
-  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); proefAboLog2(); proefReferral(); proefIps(); return; }
+  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); proefAboLog2(); proefReferral(); proefIps(); proefFacturen(); return; }
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -43,6 +43,7 @@ function run() {
   proefAboLog2();
   proefReferral();
   proefIps();
+  proefFacturen();
 }
 // Voorbeelden Breng een vriend (Frank 9 dec): een paar aanbrengers, zodat de admin-pagina iets laat zien.
 function proefReferral() {
@@ -67,6 +68,31 @@ function proefReferral() {
       if (status === 'approved') db.prepare('INSERT INTO rewards (customer_id, referral_id, earned_at, expires_at) VALUES (?,?,?,?)').run(a.id, id, o.paid_at, R.addMonths(String(o.paid_at).slice(0, 10), 12));
     }
     settings.set('proefdata_referral', true);
+  })();
+}
+// Frank (9 dec): facturen van de voorbeeldbestellingen, en twee zakelijke klanten (bedrijfsnaam + btw-nummer).
+// Factuurnummers lopen door vanaf de hoogste; na verwijderen van de proefdata begint de nummering weer bij 1.
+function proefFacturen() {
+  if (settings.get('proefdata_facturen')) return;
+  const ids = testIds();
+  if (!ids.length) return;
+  const q = ids.map(() => '?').join(',');
+  const orders = require('./orders');
+  db.transaction(() => {
+    const biz = [['sophie.jansen@gingergold.nl', 'Jansen Fysiotherapie', 'NL000099998B57'], ['lucas.bakker@gingergold.nl', 'Bakker Sportschool B.V.', 'NL000099997B79']];
+    for (const [email, company, vat] of biz) {
+      const c = db.prepare('SELECT id FROM customers WHERE email = ?').get(email); if (!c) continue;
+      db.prepare('UPDATE customers SET company = ?, vat_number = ? WHERE id = ?').run(company, vat, c.id);
+      db.prepare('UPDATE orders SET company = ?, vat_number = ? WHERE customer_id = ?').run(company, vat, c.id);
+    }
+    db.prepare(`UPDATE orders SET payment_method = COALESCE(payment_method, 'iDEAL') WHERE customer_id IN (${q}) AND paid_at IS NOT NULL`).run(...ids);
+    const rows = db.prepare(`SELECT o.* FROM orders o WHERE o.customer_id IN (${q}) AND o.status IN ('betaald','verzonden','terugbetaald') AND o.paid_at IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.order_id = o.id) ORDER BY o.paid_at, o.id`).all(...ids);
+    for (const o of rows) {
+      const nr = orders.createInvoice(o);
+      db.prepare('UPDATE invoices SET issued_at = ? WHERE number = ?').run(o.paid_at, nr);
+    }
+    settings.set('proefdata_facturen', true);
   })();
 }
 // Frank (9 dec): bij elke klant de laatste IP-adressen zien. Voorbeelden voor de proefklanten (Emma en Marieke delen een IP).
@@ -187,6 +213,7 @@ function verwijder() {
   if (!ids.length) return;
   const q = ids.map(() => '?').join(',');
   db.transaction(() => {
+    db.prepare(`DELETE FROM invoices WHERE order_id IN (SELECT id FROM orders WHERE customer_id IN (${q}))`).run(...ids);
     db.prepare(`DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE customer_id IN (${q}))`).run(...ids);
     db.prepare(`DELETE FROM orders WHERE customer_id IN (${q})`).run(...ids);
     db.prepare(`DELETE FROM subscription_events WHERE subscription_id IN (SELECT id FROM subscriptions WHERE customer_id IN (${q}))`).run(...ids);

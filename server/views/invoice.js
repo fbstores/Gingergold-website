@@ -26,7 +26,7 @@ td { padding: 8px 4px; border-bottom: 1px solid #eee; } td.r, th.r { text-align:
 </style></head><body>
 <div class="top">
   <div><h1>GingerGold</h1><div class="muted">${s.company_line}<br>${s.address}<br>KvK ${s.kvk} · btw ${s.btw}<br>${s.contact_email}</div></div>
-  <div style="text-align:right"><b style="font-size:18px">${inv.type === 'creditfactuur' ? 'Creditfactuur' : 'Factuur'}</b><br>Nummer: ${inv.number}<br>Datum: ${T.niceDateTime(inv.issued_at).split(' ').slice(0, 3).join(' ')}<br>Bestelling: ${order.number}<br>Leverdatum: ${T.nice(order.delivery_date, false)}</div>
+  <div style="text-align:right"><b style="font-size:18px">${inv.type === 'creditfactuur' ? 'Creditfactuur' : 'Factuur'}</b><br>Nummer: ${inv.number}<br>Datum: ${T.num(String(inv.issued_at).slice(0, 10))}<br>Bestelling: ${order.number}<br>Leverdatum: ${T.num(order.delivery_date)}</div>
 </div>
 <div><b>${order.company || `${order.first_name} ${order.last_name}`}</b><br>${order.company ? html`t.a.v. ${order.first_name} ${order.last_name}<br>` : ''}${order.street} ${order.house_number}<br>${order.postcode} ${order.city}<br>${order.vat_number ? html`Btw-nummer: ${order.vat_number}<br>` : ''}${order.email}</div>
 <table>
@@ -42,7 +42,7 @@ td { padding: 8px 4px; border-bottom: 1px solid #eee; } td.r, th.r { text-align:
   <tr><td>Btw ${rate}%</td><td class="r">${euro(sign * vat)}</td></tr>
   <tr class="big"><td>Totaal incl. btw</td><td class="r">${euro(sign * total)}</td></tr>
 </table>
-<p class="muted">${order.paid_at ? `Betaald via ${order.payment_method || 'Stripe'}${order.stripe_payment_intent ? ` (referentie ${order.stripe_payment_intent})` : ''}.` : 'Nog niet betaald.'}</p>
+<p class="muted">${order.paid_at ? `Betaald${order.payment_method ? ` via ${order.payment_method}` : ''}${order.stripe_payment_intent ? ` (referentie ${order.stripe_payment_intent})` : ''}.` : 'Nog niet betaald.'}</p>
 <button class="print" onclick="window.print()">Afdrukken of opslaan als pdf</button>
 </body></html>`);
 }
