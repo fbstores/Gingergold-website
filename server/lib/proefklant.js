@@ -14,11 +14,11 @@ const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
   if (PROEFKLANT_VERWIJDEREN) {
-    db.prepare("DELETE FROM orders WHERE number LIKE 'TEST-%'").run();
+    db.prepare("DELETE FROM orders WHERE source = 'test' AND customer_id IN (SELECT id FROM customers WHERE email LIKE 'proef%@gingergold.nl')").run();
     db.prepare("DELETE FROM customers WHERE email LIKE 'proef%@gingergold.nl'").run();
     return;
   }
-  if (settings.get('proefklant_2026_12_08')) return moreTestOrders();
+  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); return; }
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -40,6 +40,18 @@ function run() {
     settings.set('proefklant_2026_12_08', true);
   })();
   moreTestOrders();
+  renumber();
+}
+// Frank (9 dec): geen "TEST-" voor de nummers. Proefbestellingen krijgen gewone nummers (GG2026-00001 …) op volgorde van betaling;
+// ze blijven herkenbaar aan source = 'test' en de proefklant-e-mailadressen, zodat ze in één keer weg kunnen.
+function renumber() {
+  const rows = db.prepare("SELECT id FROM orders WHERE number LIKE 'TEST-%' ORDER BY paid_at, id").all();
+  if (!rows.length) return;
+  const year = T.today().slice(0, 4);
+  const taken = db.prepare("SELECT COUNT(*) n FROM orders WHERE number LIKE ?").get(`GG${year}-%`).n;
+  if (taken) return; // er zijn al echte nummers: niet door elkaar heen nummeren
+  const up = db.prepare('UPDATE orders SET number = ? WHERE id = ?');
+  db.transaction(() => rows.forEach((r, i) => up.run(`GG${year}-${String(i + 1).padStart(5, '0')}`, r.id)))();
 }
 
 // Leverdag bij een betaaldatum: eerstvolgende woensdag waarvan de besteltermijn (maandag) nog niet voorbij is.

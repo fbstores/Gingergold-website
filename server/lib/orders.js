@@ -7,7 +7,7 @@ const { html, euro } = require('./html');
 function nextNumber(prefix, table, col) {
   const year = T.today().slice(0, 4);
   const like = `${prefix}${year}-%`;
-  const last = db.prepare(`SELECT ${col} AS n FROM ${table} WHERE ${col} LIKE ? ORDER BY id DESC LIMIT 1`).get(like);
+  const last = db.prepare(`SELECT ${col} AS n FROM ${table} WHERE ${col} LIKE ? ORDER BY ${col} DESC LIMIT 1`).get(like);
   const seq = last ? Number(last.n.split('-').pop()) + 1 : 1;
   return `${prefix}${year}-${String(seq).padStart(5, '0')}`;
 }
