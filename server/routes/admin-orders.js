@@ -14,7 +14,7 @@ const { html, raw, euro } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
 const { statusBadge } = require('../views/account');
 const { invoice } = require('../views/invoice');
-const { csrf, flash, need, csv, klantnr, klantIdFromQuery } = require('./admin-common');
+const { csrf, flash, need, csv, klantnr, klantIdFromQuery, period, periodNav } = require('./admin-common');
 
 const r = express.Router();
 const STATUSES = ['open', 'betaald', 'verzonden', 'mislukt', 'geannuleerd', 'terugbetaald'];
@@ -25,7 +25,9 @@ const contact = (req, v) => (hideContact(req) ? '•••' : v);
 // ---- Bestellingen ----
 r.get('/bestellingen', need('bestellingen'), (req, res) => {
   const q = req.query;
+  const P = period(q, { allowAll: true, def: 'alles' });
   const where = []; const args = [];
+  if (P.from) { where.push('date(COALESCE(paid_at, created_at)) BETWEEN ? AND ?'); args.push(P.from, P.to); }
   if (q.status) { where.push('status = ?'); args.push(q.status); }
   if (q.leverdag) { where.push('delivery_date = ?'); args.push(q.leverdag); }
   if (q.type) { where.push('type = ?'); args.push(q.type); }
@@ -33,8 +35,12 @@ r.get('/bestellingen', need('bestellingen'), (req, res) => {
   if (q.bron) { where.push('(source LIKE ? OR campaign_code LIKE ? OR how_found LIKE ?)'); const z = `%${q.bron}%`; args.push(z, z, z); }
   const rows = db.prepare(`SELECT * FROM orders ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY id DESC LIMIT 300`).all(...args);
   const days = db.prepare('SELECT DISTINCT delivery_date d FROM orders ORDER BY d DESC LIMIT 30').all();
+  const keep = { zoek: q.zoek, status: q.status, leverdag: q.leverdag, type: q.type, bron: q.bron };
+  const sum = rows.filter((o) => ['betaald', 'verzonden'].includes(o.status)).reduce((t, o) => t + o.total_cents, 0);
   res.send(adminPage(req, { title: 'Bestellingen', body: html`
-  <form class="filters">
+  <div class="panel dash">${periodNav(P, '/admin/bestellingen', keep)}
+    <p class="small" style="margin:0"><b>${rows.length}</b> bestellingen · betaald <b>${euro(sum)}</b></p></div>
+  <form class="filters">${P.per !== 'alles' ? html`<input type="hidden" name="periode" value="${P.per}"><input type="hidden" name="dag" value="${P.day}">` : ''}
     <input name="zoek" placeholder="Zoek naam, e-mail, postcode, order- of klantnr" value="${q.zoek || ''}">
     <select name="status"><option value="">Alle statussen</option>${STATUSES.map((s) => html`<option ${q.status === s ? raw('selected') : ''}>${s}</option>`)}</select>
     <select name="leverdag"><option value="">Alle leverdagen</option>${days.map((d) => html`<option value="${d.d}" ${q.leverdag === d.d ? raw('selected') : ''}>${T.nice(d.d)}</option>`)}</select>

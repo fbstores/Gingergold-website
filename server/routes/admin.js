@@ -12,7 +12,7 @@ const { html, raw, euro } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
 
 const r = express.Router();
-const { csrf, flash, need, ownerOnly, klantnr } = require('./admin-common');
+const { csrf, flash, need, ownerOnly, klantnr, period, periodNav } = require('./admin-common');
 
 r.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -106,29 +106,8 @@ function delta(a, b) {
   return p >= 0 ? html`<span class="up">▲ ${p}%</span>` : html`<span class="down">▼ ${Math.abs(p)}%</span>`;
 }
 r.get('/', need('dashboard'), (req, res) => {
-  const realToday = T.today();
-  const q = String(req.query.dag || '');
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(q) && q <= realToday ? q : realToday;
-  const per = ['dag', 'week', 'maand'].includes(req.query.periode) ? req.query.periode : 'dag';
-  // Periode bepalen rond de gekozen dag
-  const wd = (T.weekday(day) + 6) % 7; // maandag = 0
-  let from, to, prevFrom, prevTo, back, fwd, label;
-  if (per === 'dag') {
-    from = to = day; prevFrom = prevTo = T.addDays(day, -7);
-    back = T.addDays(day, -1); fwd = T.addDays(day, 1);
-    label = day === realToday ? 'Vandaag' : T.nice(day);
-  } else if (per === 'week') {
-    from = T.addDays(day, -wd); to = T.addDays(from, 6); prevFrom = T.addDays(from, -7); prevTo = T.addDays(to, -7);
-    back = T.addDays(from, -7); fwd = T.addDays(from, 7);
-    label = `Week ${T.nice(from, false)} – ${T.nice(to, false)}`;
-  } else {
-    from = day.slice(0, 8) + '01';
-    const nm = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 1)).toISOString().slice(0, 10);
-    to = T.addDays(nm, -1); prevTo = T.addDays(from, -1); prevFrom = prevTo.slice(0, 8) + '01';
-    back = prevFrom; fwd = nm;
-    label = (m => m[0].toUpperCase() + m.slice(1))(T.MONTHS[Number(day.slice(5, 7)) - 1]) + ` ${day.slice(0, 4)}`;
-  }
-  if (fwd > realToday) fwd = null;
+  const P = period(req.query);
+  const { per, day, realToday, from, to, prevFrom, prevTo } = P;
   const a = periodStats(from, to), b = periodStats(prevFrom, prevTo);
   const list = db.prepare(`SELECT * FROM orders WHERE status IN ('betaald','verzonden','terugbetaald') AND date(paid_at) BETWEEN ? AND ? ORDER BY paid_at DESC`).all(from, to);
   const items = list.length ? db.prepare(`SELECT oi.order_id, oi.kind, oi.qty, oi.free_reason FROM order_items oi WHERE oi.order_id IN (${list.map(() => '?').join(',')})`).all(...list.map((o) => o.id)) : [];
@@ -144,19 +123,9 @@ r.get('/', need('dashboard'), (req, res) => {
     'Mislukte e-mails': [db.prepare("SELECT COUNT(*) n FROM emails WHERE status = 'mislukt'").get().n, '/admin/emails'],
   };
   const openItems = Object.entries(open).filter(([, [n]]) => n);
-  const link = (o) => `/admin?periode=${o.periode || per}&dag=${o.dag || day}`;
   res.send(adminPage(req, { title: 'Dashboard', body: html`
   <div class="panel dash">
-    <div class="seg-tabs">
-      ${[['dag', 'Vandaag'], ['week', 'Deze week'], ['maand', 'Deze maand']].map(([k, t]) => html`<a class="${per === k && day === realToday ? 'on' : per === k ? 'on-other' : ''}" href="/admin?periode=${k}">${t}</a>`)}
-    </div>
-    <form class="daynav" method="get" action="/admin">
-      <input type="hidden" name="periode" value="${per}">
-      <a class="btn small ghost" href="${link({ dag: back })}" aria-label="Vorige">‹</a>
-      <div class="daynav-mid"><b>${label}</b>
-        <input type="date" name="dag" value="${day}" max="${realToday}" data-autosubmit aria-label="Kies een dag"></div>
-      ${fwd ? html`<a class="btn small ghost" href="${link({ dag: fwd })}" aria-label="Volgende">›</a>` : html`<span class="btn small ghost disabled" aria-hidden="true">›</span>`}
-    </form>
+    ${periodNav(P, '/admin')}
     <div class="kpis">
       <div class="kpi"><div class="l">Omzet</div><div class="v">${euro(a.revenue)}</div><div class="small">${delta(a.revenue, b.revenue)}</div></div>
       <div class="kpi"><div class="l">Bestellingen</div><div class="v">${a.orders}</div><div class="small">${delta(a.orders, b.orders)}</div></div>
