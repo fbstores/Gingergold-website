@@ -124,6 +124,13 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
   const k = m && m.knowledge_id ? db.prepare('SELECT * FROM inbox_knowledge WHERE id = ?').get(m.knowledge_id) : null;
   const mayEdit = can(req.admin, 'inbox', 'aanpassen');
   const bezig = t.draft_status === 'bezig';
+  const nodig = /\[VUL IN/i.test(t.draft || '') || !!(m && m.needs_frank);
+  const zegForm = ai.ready() ? html`<form method="post" action="/admin/inbox/${t.id}/voorstel" class="form ib-again ${/\[VUL IN/i.test(t.draft || '') || (m && m.needs_frank) ? 'nodig' : ''}">${csrf(req)}
+      <label class="f">Zeg het tegen Claude
+        <textarea name="instruction" rows="2" placeholder="Bijv.: nee, cadeauverpakking doen we niet. Of: korter. Of: zeg dat het donderdag wordt."></textarea></label>
+      <button type="button" class="btn small ghost" data-mic hidden>🎤 Inspreken</button>
+      <label class="check"><input type="checkbox" name="onthoud" value="1" checked> <span>Onthoud dit, zodat Claude het de volgende keer zelf weet</span></label>
+      <button class="btn small">Herschrijf het antwoord</button></form>` : '';
   const text = t.draft || (t.draft_status === 'mislukt' || !ai.ready() ? 'Hoi' + (t.name ? ' ' + t.name.split(' ')[0] : '') + ',\n\n\n\n' + settings.get('inbox_signature') : '');
   res.send(adminPage(req, { title: t.subject, body: html`
   ${bezig ? raw('<meta http-equiv="refresh" content="4">') : ''}
@@ -152,17 +159,16 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
     ${m && m.reply ? html`<div class="ib-why small ${m.needs_frank ? 'warn' : ''}">
       ${m.needs_frank ? html`<b>Kijk even mee.</b> ` : ''}${m.reason}
       ${k ? html`<br>Gebaseerd op standaardantwoord <a href="/admin/inbox/antwoorden#k${k.id}">"${k.topic || k.question.slice(0, 40)}"</a>${m.match === 'zelfde' ? ' (zelfde vraag)' : ' (vergelijkbaar)'}.` : html`<br>Nieuwe vraag: nog geen standaardantwoord.`}
-      ${/\[VUL IN/i.test(t.draft || '') ? html`<br><b>Let op:</b> vul de stukken met [VUL IN] zelf in.` : ''}
+      ${/\[VUL IN/i.test(t.draft || '') ? html`<br><b>Claude weet iets niet.</b> Vertel het hieronder bij "Zeg het tegen Claude", dan schrijft Claude het antwoord opnieuw.` : ''}
     </div>` : ''}
+    ${nodig && !bezig ? zegForm : ''}
     ${!bezig ? html`<form method="post" action="/admin/inbox/${t.id}/versturen" class="form">${csrf(req)}
       <textarea name="text" rows="14" required>${text}</textarea>
       <label class="check"><input type="checkbox" name="remember" value="1" ${!m || m.match !== 'zelfde' ? raw('checked') : ''}> <span>${m && m.match === 'zelfde' ? 'Vervang het standaardantwoord door deze tekst' : 'Onthoud dit antwoord, zodat Claude het de volgende keer weet'}</span></label>
       <label class="check"><input type="checkbox" name="auto_ok" value="1" ${k && k.auto_ok ? raw('checked') : ''}> <span>Bij dezelfde vraag mag dit antwoord voortaan automatisch</span></label>
       <div class="ib-btns"><button class="btn">Versturen</button></div>
     </form>
-    ${ai.ready() ? html`<form method="post" action="/admin/inbox/${t.id}/voorstel" class="form ib-again">${csrf(req)}
-      <input name="instruction" placeholder="Nieuw voorstel, bijv. korter, of: zeg dat het donderdag wordt">
-      <button class="btn small ghost">Nieuw voorstel</button></form>` : ''}` : ''}
+    ${!nodig ? zegForm : ''}` : ''}
   </div>
   <div class="ib-btns">
     ${t.status !== 'gearchiveerd' ? html`<form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="gearchiveerd"><button class="btn small ghost">Archiveren (geen antwoord nodig)</button></form>`
@@ -205,7 +211,13 @@ r.post('/inbox/:id/versturen', edit, async (req, res) => {
 });
 
 r.post('/inbox/:id/voorstel', edit, async (req, res) => {
-  await ai.draft(Number(req.params.id), { instruction: String(req.body.instruction || '').slice(0, 500) });
+  const instruction = String(req.body.instruction || '').trim().slice(0, 500);
+  // Iets wat Claude moet weten (geen stijlwens als "korter") bewaren we, zodat het de volgende keer vanzelf goed gaat.
+  if (instruction && req.body.onthoud && !/^(korter|langer|formeler|vriendelijker|anders|opnieuw)\.?$/i.test(instruction)) {
+    inbox.addFeit(instruction, { threadId: Number(req.params.id), by: req.admin.name });
+    log(req, 'inbox: Claude onthoudt "' + instruction.slice(0, 80) + '"', 'inbox_threads', Number(req.params.id));
+  }
+  await ai.draft(Number(req.params.id), { instruction });
   res.redirect(`/admin/inbox/${req.params.id}`);
 });
 
@@ -267,11 +279,21 @@ r.post('/inbox/nieuw', edit, async (req, res) => {
 });
 
 // ---- Standaardantwoorden (wat Claude geleerd heeft) ----
+r.post('/inbox/feit/:id/weg', edit, (req, res) => {
+  db.prepare('UPDATE inbox_feiten SET active = 0 WHERE id = ?').run(Number(req.params.id));
+  res.redirect('/admin/inbox/antwoorden#feiten');
+});
+
 r.get('/inbox/antwoorden', need('inbox'), (req, res) => {
   const ks = db.prepare('SELECT * FROM inbox_knowledge WHERE active = 1 ORDER BY topic, id').all();
+  const fs = inbox.feiten();
   const mayEdit = can(req.admin, 'inbox', 'aanpassen');
   const autoOn = settings.get('inbox_auto_enabled');
   res.send(adminPage(req, { title: 'Standaardantwoorden', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
+  <div class="panel" id="feiten"><h2>Wat Claude van je weet</h2>
+    <p class="small muted">Wat je bij een mail tegen Claude zegt (bijv. "nee, cadeauverpakking doen we niet") komt hier. Claude gebruikt het bij elk antwoord.</p>
+    ${fs.length ? html`<ul class="ib-feiten">${fs.map((f) => html`<li><span>${f.text}</span> <span class="small muted">${T.numDateTime(f.created_at)}</span>${mayEdit ? html` <form method="post" action="/admin/inbox/feit/${f.id}/weg" style="display:inline">${csrf(req)}<button class="btn small ghost" data-confirm="Zeker? Tik nog eens">Weg</button></form>` : ''}</li>`)}</ul>` : html`<p class="muted small">Nog niets.</p>`}
+  </div>
   <div class="panel"><h2>Automatisch beantwoorden</h2>
     <p class="small">Staat dit aan, dan verstuurt Claude zelf een antwoord als een klant precies dezelfde vraag stelt als een standaardantwoord met het vinkje <b>automatisch</b>. Nooit bij klachten, geld, kapotte flessen, gezondheid of opzeggen: die krijg je altijd zelf te zien. Per gesprek gaat er hooguit één automatisch antwoord uit.</p>
     ${mayEdit ? html`<form method="post" action="/admin/inbox/antwoorden/auto">${csrf(req)}<input type="hidden" name="on" value="${autoOn ? '' : '1'}">
