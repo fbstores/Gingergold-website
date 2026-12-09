@@ -8,6 +8,7 @@ const inbox = require('../lib/inbox');
 const ai = require('../lib/inbox-ai');
 const push = require('../lib/push');
 const worker = require('../lib/inbox-worker');
+const smtpIn = require('../lib/smtp-in');
 const { log, can } = require('../lib/admin-auth');
 const { html, raw } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
@@ -32,13 +33,11 @@ function splitQuoted(text) {
 function setupNotice(req) {
   const c = inbox.config();
   const missing = [];
-  if (!c.password) missing.push('de mailbox info@gingergold.nl');
+  if (!inbox.sendReady()) missing.push('versturen (Mailservice)');
   if (!c.anthropicKey) missing.push('Claude (voor voorstel-antwoorden)');
-  if (!missing.length) {
-    const st = worker.status();
-    return st.lastError ? html`<div class="alert error">Mail ophalen lukt niet: ${st.lastError}${req.admin.is_owner ? html` · <a href="/admin/inbox/koppeling">Koppeling controleren</a>` : ''}</div>` : '';
-  }
-  return html`<div class="alert">Nog niet gekoppeld: ${missing.join(' en ')}.${req.admin.is_owner ? html` <a href="/admin/inbox/koppeling">Nu koppelen</a>` : ' Vraag de hoofdbeheerder om dit te koppelen.'}</div>`;
+  const errs = [worker.status().lastError, smtpIn.status().lastError].filter(Boolean);
+  return html`${missing.length ? html`<div class="alert">Nog niet gekoppeld: ${missing.join(' en ')}.${req.admin.is_owner ? html` <a href="/admin/inbox/koppeling">Nu koppelen</a>` : ' Vraag de hoofdbeheerder om dit te koppelen.'}</div>` : ''}
+  ${errs.length ? html`<div class="alert error">Probleem met de mail: ${errs.join(' · ')}${req.admin.is_owner ? html` · <a href="/admin/inbox/koppeling">Koppeling controleren</a>` : ''}</div>` : ''}`;
 }
 
 const pushBox = (req) => html`<div class="panel ib-push" data-push data-key="${push.publicKey()}" data-csrf="${req.session.csrf}" hidden>
@@ -271,28 +270,42 @@ r.post('/inbox/antwoorden/:id', edit, (req, res) => {
   res.redirect('/admin/inbox/antwoorden' + (req.body.delete ? '' : '#k' + req.params.id));
 });
 
-// ---- Koppeling (alleen hoofdbeheerder): mailbox-wachtwoord en Claude-sleutel ----
+// ---- Koppeling (alleen hoofdbeheerder): versturen (Mailservice), Claude-sleutel ----
 r.get('/inbox/koppeling', ownerOnly, (req, res) => {
   const c = inbox.config();
+  const st = smtpIn.status();
+  const last = db.prepare("SELECT created_at, from_email FROM inbox_messages WHERE direction = 'in' ORDER BY id DESC LIMIT 1").get();
   const fromEnv = (k) => (process.env[k] ? html` <span class="small muted">(staat in .env op de server)</span>` : '');
+  const kept = (v) => (v ? '•••••••• (ingevuld, laat leeg om te houden)' : '');
   res.send(adminPage(req, { title: 'Inbox koppelen', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
+  <div class="panel"><h2>Ontvangen</h2>
+    <p class="small">Mail naar ${st.domains.map((d) => '…@' + d).join(', ')} komt rechtstreeks op de webshopserver binnen.</p>
+    <dl class="kv"><dt>Server</dt><dd>${st.listening ? 'luistert' : 'staat uit'}</dd>
+    <dt>Laatste mail</dt><dd>${last ? `${T.numDateTime(last.created_at)} van ${last.from_email}` : 'nog geen'}</dd></dl>
+    <p class="small muted">Test: stuur vanaf je eigen mail een berichtje naar info@gingergold.nl. Binnen een minuut staat het in de inbox.</p>
+  </div>
   <form class="panel form" method="post" autocomplete="off">${csrf(req)}
-    <h2>1. Mailbox</h2>
-    <p class="small">Maak bij TransIP (Domeinen › gingergold.nl › E-mail) een mailbox <b>info@gingergold.nl</b> aan en vul hier het wachtwoord van die mailbox in. De webshop haalt de mails elke minuut op. Je hoeft die mailbox nergens anders in te stellen.</p>
-    <label class="f">E-mailadres${fromEnv('INBOX_EMAIL')}<input type="email" name="inbox_email" value="${c.address}"></label>
-    <label class="f">Wachtwoord van de mailbox${fromEnv('INBOX_PASSWORD')}<input type="password" name="inbox_password" placeholder="${c.password ? '•••••••• (ingevuld, laat leeg om te houden)' : ''}" autocomplete="new-password"></label>
+    <h2>1. Versturen (Mailservice van de VPS)</h2>
+    <p class="small">Bij TransIP: <b>VPS › Mailservice</b> › tandwiel › <b>Gebruikersnaam en wachtwoord</b>. Neem die twee hier over.</p>
+    <label class="f">Gebruikersnaam${fromEnv('MAILSERVICE_USER')}<input name="mailservice_user" value="${c.relayUser}" autocomplete="off"></label>
+    <label class="f">Wachtwoord${fromEnv('MAILSERVICE_PASSWORD')}<input type="password" name="mailservice_password" placeholder="${kept(c.relayPassword)}" autocomplete="new-password"></label>
+    <label class="f">Afzender<input type="email" name="inbox_email" value="${c.address}"></label>
     <h2>2. Claude</h2>
     <p class="small">Maak op <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> een sleutel (API key) aan en zet er wat tegoed op. Plak de sleutel hier.</p>
-    <label class="f">Claude-sleutel${fromEnv('ANTHROPIC_API_KEY')}<input type="password" name="anthropic_api_key" placeholder="${c.anthropicKey ? '•••••••• (ingevuld, laat leeg om te houden)' : 'sk-ant-…'}" autocomplete="new-password"></label>
+    <label class="f">Claude-sleutel${fromEnv('ANTHROPIC_API_KEY')}<input type="password" name="anthropic_api_key" placeholder="${c.anthropicKey ? kept(true) : 'sk-ant-…'}" autocomplete="new-password"></label>
     <label class="check"><input type="checkbox" name="inbox_ai_enabled" value="1" ${settings.get('inbox_ai_enabled') ? raw('checked') : ''}> <span>Claude stelt bij elke mail een antwoord voor</span></label>
     <h2>3. Ondertekening</h2>
     <label class="f">Onder elk antwoord<textarea name="inbox_signature" rows="3">${settings.get('inbox_signature')}</textarea></label>
+    <details class="small"><summary>Toch een TransIP-mailbox gebruiken? (niet nodig)</summary>
+      <label class="f">Wachtwoord van de mailbox${fromEnv('INBOX_PASSWORD')}<input type="password" name="inbox_password" placeholder="${kept(c.password)}" autocomplete="new-password"></label></details>
     <div class="ib-btns"><button class="btn">Opslaan</button> <button class="btn ghost" name="test" value="1">Opslaan en testen</button></div>
   </form>
-  <p class="small muted">De sleutel en het wachtwoord worden alleen op de server bewaard en nooit meer getoond.</p>` }));
+  <p class="small muted">Wachtwoorden en sleutels worden alleen op de server bewaard en nooit meer getoond.</p>` }));
 });
 r.post('/inbox/koppeling', ownerOnly, async (req, res) => {
   if (req.body.inbox_email) settings.set('inbox_email', String(req.body.inbox_email).trim().toLowerCase());
+  if (req.body.mailservice_user !== undefined) settings.set('mailservice_user', String(req.body.mailservice_user).trim());
+  if (req.body.mailservice_password) settings.set('mailservice_password', String(req.body.mailservice_password));
   if (req.body.inbox_password) settings.set('inbox_password', String(req.body.inbox_password));
   if (req.body.anthropic_api_key) settings.set('anthropic_api_key', String(req.body.anthropic_api_key).trim());
   settings.set('inbox_ai_enabled', !!req.body.inbox_ai_enabled);
@@ -300,8 +313,9 @@ r.post('/inbox/koppeling', ownerOnly, async (req, res) => {
   log(req, 'inbox-koppeling gewijzigd');
   if (!req.body.test) { flash(req, 'Opgeslagen.'); return res.redirect('/admin/inbox/koppeling'); }
   const out = [];
-  try { const n = await worker.fetchMail(); out.push(`Mailbox: verbonden (${n} nieuwe mail${n === 1 ? '' : 's'} opgehaald).`); } catch (e) { out.push('Mailbox: lukt niet (' + e.message + ').'); }
-  try { const tr = inbox.transport(); if (!tr) throw new Error('geen wachtwoord'); await tr.verify(); out.push('Versturen: werkt.'); } catch (e) { out.push('Versturen: lukt niet (' + e.message + ').'); }
+  out.push(smtpIn.status().listening ? 'Ontvangen: server luistert.' : 'Ontvangen: lukt niet (server luistert niet).');
+  if (inbox.config().password) { try { const n = await worker.fetchMail(); out.push(`Mailbox: verbonden (${n} opgehaald).`); } catch (e) { out.push('Mailbox: lukt niet (' + e.message + ').'); } }
+  try { const tr = inbox.transport(); if (!tr) throw new Error('nog geen gegevens'); await tr.verify(); out.push('Versturen: werkt.'); } catch (e) { out.push('Versturen: lukt niet (' + e.message + ').'); }
   const key = inbox.config().anthropicKey;
   if (key) {
     try { const Anthropic = require('@anthropic-ai/sdk'); await new Anthropic({ apiKey: key }).models.retrieve(ai.MODEL); out.push('Claude: werkt.'); } catch (e) { out.push('Claude: lukt niet (' + e.message + ').'); }
