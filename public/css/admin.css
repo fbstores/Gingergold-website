@@ -216,3 +216,4 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .switch input:checked + span::before { transform: translateX(20px); background: #fff; }
 .switch input:disabled + span { opacity: .6; }
 .switch input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ib-voorbeeld { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
