@@ -97,9 +97,9 @@ r.post('/wachtwoord', (req, res) => {
 
 // ---- Dashboard ----
 function periodStats(from, to) {
-  const o = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(total_cents),0) rev FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ?`).get(from, to);
+  const o = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(total_cents),0) rev, COALESCE(SUM(vat_cents),0) vat FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ?`).get(from, to);
   const nc = db.prepare(`SELECT COUNT(*) n FROM orders WHERE status IN ('betaald','verzonden') AND is_first_order = 1 AND date(paid_at) BETWEEN ? AND ?`).get(from, to).n;
-  return { orders: o.n, revenue: o.rev, newCustomers: nc };
+  return { orders: o.n, revenue: o.rev, revenueEx: o.rev - o.vat, newCustomers: nc };
 }
 function delta(a, b) {
   if (!b) return a ? html`<span class="up">▲ nieuw</span>` : html`<span class="muted">–</span>`;
@@ -128,12 +128,12 @@ r.get('/', need('dashboard'), (req, res) => {
   <div class="panel dash">
     ${periodNav(P, '/admin')}
     <div class="kpis">
-      <div class="kpi"><div class="l">Omzet</div><div class="v">${euro(a.revenue)}</div><div class="small">${delta(a.revenue, b.revenue)}</div></div>
+      <div class="kpi"><div class="l">Omzet incl. btw</div><div class="v">${euro(a.revenue)}</div><div class="small">${delta(a.revenue, b.revenue)} <span class="muted">· excl. ${euro(a.revenueEx)}</span></div></div>
       <div class="kpi"><div class="l">Bestellingen</div><div class="v">${a.orders}</div><div class="small">${delta(a.orders, b.orders)}</div></div>
       <div class="kpi"><div class="l">Flessen · shots</div><div class="v">${bottles} · ${shots}</div></div>
       <div class="kpi"><div class="l">Nieuwe klanten</div><div class="v">${a.newCustomers}</div><div class="small">${delta(a.newCustomers, b.newCustomers)}</div></div>
     </div>
-    <p class="small muted" style="margin:6px 0 0">Vergeleken met ${per === 'dag' ? 'dezelfde dag een week eerder' : per === 'week' ? 'de week ervoor' : 'de maand ervoor'}. Telt betaalde bestellingen op de dag van betaling.</p>
+    <p class="small muted" style="margin:6px 0 0">Vergeleken met ${per === 'dag' ? 'dezelfde dag een week eerder' : per === 'week' ? 'de week ervoor' : 'de maand ervoor'}. Omzet is inclusief 9% btw en verzendkosten. Telt betaalde bestellingen op de dag van betaling.</p>
   </div>
   <div class="panel">
     <h2>Bestellingen · ${P.label} (${list.length})</h2>

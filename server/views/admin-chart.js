@@ -29,13 +29,14 @@ function chartPanel(query, keep) {
     back = T.addDays(end, -30); fwd = end < today ? (T.addDays(end, 30) > today ? today : T.addDays(end, 30)) : null;
     label = `${T.nice(from, false)} – ${T.nice(to, false)}`;
   }
-  const rev = Object.fromEntries(db.prepare(`SELECT date(paid_at) d, SUM(total_cents) v, COUNT(*) n, SUM(is_first_order) nc FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ? GROUP BY d`).all(from, to).map((r) => [r.d, r]));
+  const rev = Object.fromEntries(db.prepare(`SELECT date(paid_at) d, SUM(total_cents) v, SUM(vat_cents) vat, COUNT(*) n, SUM(is_first_order) nc FROM orders WHERE status IN ('betaald','verzonden') AND date(paid_at) BETWEEN ? AND ? GROUP BY d`).all(from, to).map((r) => [r.d, r]));
   const bot = Object.fromEntries(db.prepare(`SELECT date(o.paid_at) d, SUM(CASE WHEN oi.kind='fles' THEN oi.qty ELSE 0 END) b FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.status IN ('betaald','verzonden') AND date(o.paid_at) BETWEEN ? AND ? GROUP BY d`).all(from, to).map((r) => [r.d, r.b]));
   const days = []; for (let d = from; d <= to; d = T.addDays(d, 1)) days.push(d);
   const val = (d) => (what === 'omzet' ? (rev[d] ? rev[d].v / 100 : 0) : what === 'best' ? (rev[d] ? rev[d].n : 0) : bot[d] || 0);
   const vals = days.map(val);
   const total = vals.reduce((a, b) => a + b, 0);
   const totRev = days.reduce((a, d) => a + (rev[d] ? rev[d].v : 0), 0);
+  const totEx = days.reduce((a, d) => a + (rev[d] ? rev[d].v - rev[d].vat : 0), 0);
   const totOrd = days.reduce((a, d) => a + (rev[d] ? rev[d].n : 0), 0);
   const totBot = days.reduce((a, d) => a + (bot[d] || 0), 0);
   const max = niceMax(Math.max(...vals), what !== 'omzet');
@@ -45,7 +46,7 @@ function chartPanel(query, keep) {
   const fmt = (v) => (what === 'omzet' ? (v >= 1000 ? `€${(v / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })}k` : `€${Math.round(v)}`) : String(Math.round(v * 10) / 10));
   const ticks = [0, max / 3, (2 * max) / 3, max];
   const tip = (d) => { const r = rev[d] || { v: 0, n: 0, nc: 0 }; const b = bot[d] || 0;
-    return `${T.nice(d)}\nOmzet ${euro(r.v)}\n${r.n} ${r.n === 1 ? 'bestelling' : 'bestellingen'} · ${b} ${b === 1 ? 'fles' : 'flessen'}\n${r.nc || 0} ${r.nc === 1 ? 'nieuwe klant' : 'nieuwe klanten'}`; };
+    return `${T.nice(d)}\nOmzet ${euro(r.v)} incl. btw\n${r.n} ${r.n === 1 ? 'bestelling' : 'bestellingen'} · ${b} ${b === 1 ? 'fles' : 'flessen'}\n${r.nc || 0} ${r.nc === 1 ? 'nieuwe klant' : 'nieuwe klanten'}`; };
   const bars = days.map((d, i) => {
     const v = vals[i]; const x = i * bw + gap / 2; const w = Math.max(1, bw - gap); const yy = y(v); const h = top + ph - yy;
     const r = Math.min(3, w / 2, h);
@@ -63,9 +64,9 @@ function chartPanel(query, keep) {
       <div class="seg-tabs mini"><a class="${mode === '30' ? 'on' : ''}" href="${qs({ g: '30', gm: '', ge: '' })}">30 dagen</a><a class="${mode === 'maand' ? 'on' : ''}" href="${qs({ g: 'maand', gm: '', ge: '' })}">Maand</a></div>
       <div class="chart-nav"><a class="btn small ghost" href="${qs(nav(back))}" aria-label="Eerder">←</a><b>${label}</b>${fwd ? html`<a class="btn small ghost" href="${qs(nav(fwd))}" aria-label="Later">→</a>` : html`<span class="btn small ghost disabled">→</span>`}</div>
     </div>
-    <dl class="chart-sum"><dt>Omzet</dt><dd>${euro(totRev)}</dd><dt>Bestellingen</dt><dd>${totOrd}</dd><dt>Flessen</dt><dd>${totBot}</dd></dl>
+    <dl class="chart-sum"><dt>Omzet incl. btw</dt><dd>${euro(totRev)}</dd><dt>Omzet excl. btw</dt><dd>${euro(totEx)}</dd><dt>Bestellingen</dt><dd>${totOrd}</dd><dt>Flessen</dt><dd>${totBot}</dd></dl>
     <div class="chart-wrap">${raw(svg)}<div class="chart-tip" hidden></div></div>
-    <div class="seg-tabs mini" style="margin:8px 0 0">${[['omzet', 'Omzet'], ['best', 'Bestellingen'], ['fles', 'Flessen']].map(([k, t]) => html`<a class="${what === k ? 'on' : ''}" href="${qs({ gw: k })}">${t}</a>`)}</div>
+    <div class="seg-tabs mini" style="margin:8px 0 0">${[['omzet', 'Omzet incl. btw'], ['best', 'Bestellingen'], ['fles', 'Flessen']].map(([k, t]) => html`<a class="${what === k ? 'on' : ''}" href="${qs({ gw: k })}">${t}</a>`)}</div>
     <p class="small muted" style="margin:6px 0 0">Schuif met je vinger over de staven voor de details van elke dag.${total ? '' : ' Nog geen bestellingen in deze periode.'}</p>
   </div>`;
 }
