@@ -65,7 +65,9 @@ r.get('/inbox', need('inbox'), (req, res) => {
   const where = { 'te-doen': "kind = 'klant' AND status = 'open'", beantwoord: "kind = 'klant' AND status IN ('beantwoord','gearchiveerd')", overig: "kind != 'klant'", alles: '1=1' }[tab];
   const args = [];
   let sql = `SELECT t.*, (SELECT body_text FROM inbox_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) last_text,
-    (SELECT auto FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) last_auto
+    (SELECT auto FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) last_auto,
+    (SELECT COUNT(*) FROM inbox_messages m WHERE m.thread_id = t.id) n_msgs,
+    (SELECT direction FROM inbox_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) last_dir
     FROM inbox_threads t WHERE ${where}`;
   if (q) { sql += ' AND (t.email LIKE ? OR t.name LIKE ? OR t.subject LIKE ? OR EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND m.body_text LIKE ?))'; args.push(...Array(4).fill(`%${q}%`)); }
   // Zoals Gmail: ongelezen bovenaan, daaronder de gelezen mails (allebei nieuwste eerst).
@@ -86,14 +88,14 @@ r.get('/inbox', need('inbox'), (req, res) => {
       // Compact zoals Gmail: afzender + tijd, daaronder onderwerp met begin van de tekst (één regel), klein label.
       const tag = t.status === 'open'
         ? (t.draft_status === 'klaar' ? (m && m.needs_frank ? html`<span class="ib-tag warn">kijk mee</span>` : html`<span class="ib-tag ok">antwoord klaar</span>`) : t.draft_status === 'bezig' ? html`<span class="ib-tag">Claude schrijft…</span>` : '')
-        : t.status === 'beantwoord' ? (tab === 'beantwoord' && !t.last_auto ? '' : html`<span class="ib-tag">${t.last_auto ? 'automatisch' : 'beantwoord'}</span>`)
+        : t.status === 'beantwoord' ? (t.last_auto ? html`<span class="ib-tag">automatisch</span>` : '')
         : html`<span class="ib-tag">${t.kind === 'klant' ? 'gearchiveerd' : t.kind}</span>`;
       const kop = rows.some((x) => x.unread) && rows.some((x) => !x.unread)
         ? (i === 0 && t.unread ? html`<h3 class="ib-kop">Ongelezen</h3>` : !t.unread && (i === 0 || rows[i - 1].unread) ? html`<h3 class="ib-kop">Gelezen</h3>` : '')
         : '';
       const snip = String(splitQuoted(t.last_text)[0]).replace(/\s+/g, ' ').trim().slice(0, 160);
       return html`${kop}<a class="ib-row ${t.unread ? 'unread' : 'read'}" href="/admin/inbox/${t.id}">
-        <span class="ib-from">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}<span class="ib-naam">${t.name || t.email}</span></span>
+        <span class="ib-from">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}<span class="ib-naam">${t.name || t.email}</span>${t.n_msgs > 1 ? html`<span class="ib-n">${t.n_msgs}</span>` : ''}${t.last_dir === 'uit' ? html`<span class="ib-re" title="Beantwoord">↩ beantwoord</span>` : ''}</span>
         <span class="ib-tekst"><span class="ib-sub">${t.subject}</span><span class="ib-snip"> – ${snip}</span></span>
         <span class="ib-tags">${t.source === 'contactformulier' ? html`<span class="ib-tag">formulier</span>` : ''}${tag}</span>
         <span class="ib-tijd" title="${T.numDateTime(t.last_at)}">${kortTijd(t.last_at)}</span></a>`;

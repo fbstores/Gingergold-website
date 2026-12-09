@@ -227,3 +227,5 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .switch input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
 .ib-voorbeeld { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .ib-zoek input { width: 100%; border-radius: 999px; padding: 10px 16px; background: var(--green-2); color: var(--cream); border: 1px solid var(--line); font: inherit; -webkit-appearance: none; appearance: none; }
+.ib-n { font-size: 12px; color: #9d9783; font-weight: 400; flex: 0 0 auto; }
+.ib-re { font-size: 11px; color: var(--gold); white-space: nowrap; flex: 0 0 auto; }
