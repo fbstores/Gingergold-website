@@ -99,7 +99,7 @@ function home(req) {
     <p class="eyebrow center">Zo drink je GingerGold</p>
     <h2 class="center" style="max-width:20em;margin:0 auto 40px">Niet achteroverslaan. <span class="gold">Nippen, zoals een goede whisky.</span></h2>
     <div class="grid3">
-      <div class="feature"><div class="num gold">01</div><h3>Goed schudden</h3><p class="muted">Er zit vruchtvlees in, en dat hoort zo. Even schudden en alles zit weer door elkaar.</p></div>
+      <div class="feature"><div class="num gold">01</div><h3>Goed schudden</h3><p class="muted">Er zit vruchtvlees en zetmeel van de gember in, en dat zakt naar de bodem. Dat hoort zo. Even schudden en alles zit weer door elkaar.</p></div>
       <div class="feature"><div class="num gold">02</div><h3>Klein glaasje</h3><p class="muted">Schenk een bodempje in. Puur, of met wat water, in je thee of door een smoothie.</p></div>
       <div class="feature"><div class="num gold">03</div><h3>Rustig nippen</h3><p class="muted">Neem de tijd. Eerst de citroen, dan komt het vuur van de gember. Proost.</p></div>
     </div>
