@@ -182,13 +182,12 @@ r.get('/leveren', need('instellingen', 'aanpassen'), (req, res) => {
     <button class="btn">Opslaan</button>
   </form>
   <div class="panel"><h2>Komende 12 weken</h2>
-    <p class="small muted">Sluit een dag (vakantie, feestdag), geef een dag een eigen maximum, of voeg een extra leverdag toe.</p>
-    <div class="scroll-x"><table class="table"><thead><tr><th>Datum</th><th>Status</th><th>Bezetting</th><th>Aanpassen</th></tr></thead><tbody>
-    ${days.map((x) => html`<tr><td>${T.num(x.date)}</td><td>${x.open ? html`<span class="badge ok">levert</span>` : html`<span class="badge warn">gesloten</span>`}${x.ex && x.ex.note ? html` <span class="small muted">${x.ex.note}</span>` : ''}</td>
-      <td>${Math.round(x.used * 10) / 10} / ${x.cap}</td>
-      <td><form class="inline" method="post" action="/admin/leveren/dag">${csrf(req)}<input type="hidden" name="date" value="${x.date}">
-        <select name="action" style="width:auto;padding:6px"><option value="">–</option><option value="sluiten">Sluiten</option><option value="openen">Weer openen</option><option value="maximum">Eigen maximum</option></select>
-        <input name="value" placeholder="max of notitie" style="width:120px;padding:6px"> <button class="btn small">OK</button></form></td></tr>`)}
+    <p class="small muted">Zet een dag uit om hem te sluiten (vakantie, feestdag). Wordt direct opgeslagen.</p>
+    <div class="scroll-x"><table class="table tight klist"><thead><tr><th>Datum</th><th>Bezetting</th><th>Open</th></tr></thead><tbody>
+    ${days.map((x) => html`<tr><td>${wd[T.weekday(x.date)]} ${T.num(x.date)}${x.ex && x.ex.extra ? html` <span class="small muted">extra</span>` : ''}</td>
+      <td>${String(Math.round(x.used * 10) / 10).replace(".", ",")} / ${String(x.cap).replace(".", ",")}</td>
+      <td><form method="post" action="/admin/leveren/dag" class="sw-form">${csrf(req)}<input type="hidden" name="date" value="${x.date}"><input type="hidden" name="action" value="${x.open ? 'sluiten' : 'openen'}">
+        <label class="switch" title="${x.open ? 'Open: klik om te sluiten' : 'Gesloten: klik om te openen'}"><input type="checkbox" ${x.open ? raw('checked') : ''} onchange="ggSwitch(this)"><span></span></label></form></td></tr>`)}
     </tbody></table></div>
     <form class="filters" method="post" action="/admin/leveren/dag" style="margin-top:14px">${csrf(req)}<input type="hidden" name="action" value="extra">
       <label class="f">Extra leverdag toevoegen<input type="date" name="date" required></label><button class="btn small">Toevoegen</button></form>
@@ -216,11 +215,16 @@ r.post('/leveren/dag', need('instellingen', 'aanpassen'), (req, res) => {
   const up = (cols) => db.prepare(`INSERT INTO delivery_days (date, closed, extra, capacity, note) VALUES (@date, @closed, @extra, @capacity, @note)
     ON CONFLICT(date) DO UPDATE SET closed = @closed, extra = @extra, capacity = @capacity, note = @note`).run({ date, closed: 0, extra: 0, capacity: null, note: null, ...db.prepare('SELECT closed, extra, capacity, note FROM delivery_days WHERE date = ?').get(date), ...cols });
   if (action === 'sluiten') up({ closed: 1, extra: 0, note: value || null });
-  if (action === 'openen') db.prepare('DELETE FROM delivery_days WHERE date = ?').run(date);
+  if (action === 'openen') {
+    // Gewone leverdag: uitzondering weghalen. Andere dag: als extra leverdag open laten.
+    if (settings.get('delivery_weekdays').includes(T.weekday(date))) db.prepare('DELETE FROM delivery_days WHERE date = ?').run(date);
+    else up({ extra: 1, closed: 0 });
+  }
   if (action === 'maximum') up({ capacity: Number(String(value).replace(',', '.')) || 0 });
   if (action === 'extra') up({ extra: 1, closed: 0 });
   log(req, `leverdag ${action}`, 'delivery_day', null, { date, value });
   require('../lib/jobs').run();
+  if (req.get('x-requested-with') === 'fetch') return res.json({ ok: true, open: delivery.isDeliveryDay(date) });
   res.redirect('/admin/leveren');
 });
 

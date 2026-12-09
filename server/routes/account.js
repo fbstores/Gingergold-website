@@ -1,6 +1,7 @@
 // Mijn account, inloggen, abonnement afsluiten en zelf beheren.
 const crypto = require('crypto');
 const express = require('express');
+const iplog = require('../lib/iplog');
 const db = require('../lib/db');
 const T = require('../lib/time');
 const session = require('../lib/session');
@@ -50,6 +51,7 @@ r.post('/account/inloggen', (req, res) => {
     return res.send(page(req, { title: 'Inloggen', body: A.authPage(req, { error: 'E-mailadres of wachtwoord klopt niet.', next: req.body.next, email }) }));
   }
   login(req, c.id);
+  iplog.add(c.id, req.ip, 'inlog');
   res.redirect(safeNext(req.body.next));
 });
 
@@ -65,6 +67,7 @@ r.post('/account/registreren', (req, res) => {
   db.prepare('UPDATE customers SET password_hash = ?, account_created_at = CURRENT_TIMESTAMP, free_shot_available = ?, newsletter = MAX(newsletter, ?) WHERE id = ?')
     .run(session.hashPassword(pw), grantAccountShot(c), req.body.newsletter ? 1 : 0, c.id);
   login(req, c.id);
+  iplog.add(c.id, req.ip, 'account');
   res.redirect(safeNext(req.body.next));
 });
 
@@ -76,6 +79,7 @@ r.post('/account/vanuit-bestelling', (req, res) => {
   if (c.password_hash) return res.redirect('/account');
   db.prepare('UPDATE customers SET password_hash = ?, account_created_at = CURRENT_TIMESTAMP, free_shot_available = ? WHERE id = ?').run(session.hashPassword(req.body.password), grantAccountShot(c), c.id);
   login(req, c.id);
+  iplog.add(c.id, req.ip, 'account');
   res.redirect('/account?ok=' + encodeURIComponent('Je account is aangemaakt. Je gratis shot gaat mee met je volgende bestelling.'));
 });
 
@@ -108,6 +112,7 @@ r.post('/account/nieuw-wachtwoord/:token', (req, res) => {
   db.prepare('UPDATE customers SET password_hash = ? WHERE id = ?').run(session.hashPassword(req.body.password), row.user_id);
   db.prepare('DELETE FROM password_resets WHERE token = ?').run(row.token);
   login(req, row.user_id);
+  iplog.add(row.user_id, req.ip, 'inlog');
   res.redirect('/account?ok=' + encodeURIComponent('Je nieuwe wachtwoord is opgeslagen.'));
 });
 

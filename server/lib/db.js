@@ -173,6 +173,9 @@ CREATE TABLE IF NOT EXISTS challenge_entries (
   status TEXT NOT NULL DEFAULT 'nieuw', featured INTEGER DEFAULT 0, decided_at TEXT,
   winner_mail_at TEXT, prize_sent_at TEXT, note TEXT, file_deleted_at TEXT
 );
+-- IP-adressen bij account/inloggen (max. ip_retention_months bewaard).
+CREATE TABLE IF NOT EXISTS customer_ip_log (customer_id INTEGER NOT NULL, ip_address TEXT NOT NULL, event TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS customer_ip_log_c ON customer_ip_log (customer_id, created_at);
 CREATE INDEX IF NOT EXISTS challenge_month ON challenge_entries (month, status);
 `);
 // Nieuwe kolommen op bestaande tabellen (veilig om vaker te draaien).

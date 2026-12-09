@@ -261,6 +261,7 @@ function daily() {
       body: html`<p>Hoi ${cu.first_name}, je hebt ${c.n} ${c.n === 1 ? 'beloning' : 'beloningen'} die binnen 30 dagen vervallen. Neem ze mee als gratis fles bij je volgende bestelling.</p><p><a href="/account/breng-een-vriend">Bekijk je beloningen</a></p>` });
     db.prepare("UPDATE rewards SET reminder_sent = 1 WHERE customer_id = ? AND status = 'available' AND expires_at <= ?").run(c.customer_id, soon);
   }
+  require('./iplog').cleanup();
   db.prepare(`DELETE FROM order_ip_log WHERE created_at < datetime('now', '-${Number(S('ip_retention_months')) || 6} months')`).run();
 }
 

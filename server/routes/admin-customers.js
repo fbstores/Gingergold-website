@@ -24,6 +24,8 @@ const logTable = (ev) => (ev.length ? html`<div class="scroll-x"><table class="t
 // Korte datum voor smalle tabellen op de telefoon: 09-12-26.
 const kort = (d) => { const x = T.num(d); return x ? x.slice(0, 6) + x.slice(8) : ''; };
 const R_NL = require('../lib/referral').STATUS_NL;
+const iplog = require('../lib/iplog');
+const settings = require('../lib/settings');
 const SORTS = { nr: 'c.id', naam: 'c.last_name COLLATE NOCASE', sinds: 'c.created_at', best: 'n', besteed: 'spent' };
 r.get('/klanten', need('klanten'), (req, res) => {
   const sort = SORTS[req.query.sort] ? req.query.sort : 'sinds';
@@ -62,6 +64,12 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
   const refBy = db.prepare("SELECT r.*, a.first_name, a.last_name FROM referrals r JOIN customers a ON a.id = r.referrer_customer_id WHERE r.referred_customer_id = ?").get(c.id);
   const refSum = db.prepare("SELECT COUNT(*) n, SUM(status = 'approved') ok FROM referrals WHERE referrer_customer_id = ?").get(c.id);
   const rewardsAv = db.prepare("SELECT COUNT(*) n FROM rewards WHERE customer_id = ? AND status = 'available'").get(c.id).n;
+  // Frank (9 dec): zien wie iemand heeft aangebracht, met welke IP-adressen, en de laatste IP's van de klant zelf.
+  const brought = db.prepare(`SELECT r.status, r.created_at, r.reject_reason, b.id, b.first_name, b.last_name FROM referrals r JOIN customers b ON b.id = r.referred_customer_id
+    WHERE r.referrer_customer_id = ? ORDER BY r.id DESC`).all(c.id);
+  const ips = iplog.recent(c.id, 15);
+  const myIps = new Set(iplog.ipsOf(c.id));
+  const byIps = refBy ? new Set(iplog.ipsOf(refBy.referrer_customer_id)) : new Set();
   const paid = os.filter((o) => ['betaald', 'verzonden', 'terugbetaald'].includes(o.status));
   const edit = can(req.admin, 'klanten', 'aanpassen');
   res.send(adminPage(req, { title: `${c.first_name || ''} ${c.last_name || ''} · ${klantnr(c.id)}`, body: html`
@@ -86,15 +94,26 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
       <dt>Klant sinds</dt><dd>${T.num(String(c.created_at).slice(0, 10))}</dd>
       <dt>Account</dt><dd>${c.password_hash ? 'ja' : 'gast'} · nieuwsbrief ${c.newsletter ? 'ja' : 'nee'}${c.free_shot_available ? ' · gratis shot tegoed' : ''}</dd>
       <dt>Herkomst</dt><dd>${c.source || c.how_found || '–'}${c.how_found_other ? ` (${c.how_found_other})` : ''}</dd>
-      <dt>Vriendencode</dt><dd>${c.referral_code || '–'}${c.referral_blocked ? html` <span class="st st-mislukt">geblokkeerd</span>` : ''}${refSum.n ? html` · <a href="/admin/vrienden">${refSum.ok || 0} aangebracht</a>` : ''}${rewardsAv ? ` · ${rewardsAv} beloning${rewardsAv === 1 ? '' : 'en'}` : ''}
+      <dt>Vriendencode</dt><dd>${c.referral_code || '–'}${c.referral_blocked ? html` <span class="st st-mislukt">geblokkeerd</span>` : ''}${refSum.n ? html` · ${refSum.n} aangebracht (${refSum.ok || 0} goed)` : ''}${rewardsAv ? ` · ${rewardsAv} beloning${rewardsAv === 1 ? '' : 'en'}` : ''}
         ${c.referral_code && can(req.admin, 'referral', 'aanpassen') ? html`<form method="post" action="/admin/vrienden/blokkeren/${c.id}" style="display:inline">${csrf(req)}${c.referral_blocked ? '' : html`<input type="hidden" name="on" value="1">`}<button class="linkbtn small">${c.referral_blocked ? 'vrijgeven' : 'blokkeren'}</button></form>` : ''}</dd>
-      ${refBy ? html`<dt>Via vriend</dt><dd><a href="/admin/klanten/${refBy.referrer_customer_id}">${refBy.first_name} ${refBy.last_name}</a> · ${R_NL[refBy.status] || refBy.status}</dd>` : ''}
+      ${refBy ? html`<dt>Via vriend</dt><dd><a href="/admin/klanten/${refBy.referrer_customer_id}">${refBy.first_name} ${refBy.last_name}</a> · ${R_NL[refBy.status] || refBy.status}${!hide(req) && [...myIps].some((ip) => byIps.has(ip)) ? html` · <span class="ip-same">zelfde IP-adres</span>` : ''}</dd>` : ''}
       ${c.notes ? html`<dt>Notities</dt><dd>${c.notes}</dd>` : ''}
     </dl>
     <p class="small" style="margin:8px 0 0"><a href="/admin/berichten?doel=klant&klant=${c.id}">Bericht sturen</a></p>
   </div>`}
   <div>
     <div>
+      ${brought.length ? html`<div class="panel"><h2>Aangebracht <span class="small muted">(${brought.length})</span></h2><div class="scroll-x"><table class="table tight klist"><thead><tr><th>Nr</th><th>Naam</th><th>Sinds</th><th>Status</th>${hide(req) ? '' : html`<th>IP</th>`}</tr></thead><tbody>
+        ${brought.map((b) => { const bi = iplog.ipsOf(b.id); return html`<tr><td class="gold">${klantnr(b.id)}</td><td class="nm"><a href="/admin/klanten/${b.id}">${b.first_name} ${b.last_name}</a></td><td>${kort(String(b.created_at).slice(0, 10))}</td>
+          <td><span class="st ${b.status === 'approved' ? 'st-betaald' : ['rejected', 'revoked', 'expired'].includes(b.status) ? 'st-mislukt' : 'st-open'}">${R_NL[b.status] || b.status}</span></td>
+          ${hide(req) ? '' : html`<td class="small ipcell">${bi.length ? bi.slice(0, 3).map((ip) => html`<span class="${myIps.has(ip) ? 'ip-same' : ''}">${ip}</span>`) : html`<span class="muted">–</span>`}</td>`}</tr>`; })}
+      </tbody></table></div>${hide(req) ? '' : html`<p class="small muted" style="margin:6px 0 0"><span class="ip-same">rood</span> = zelfde IP-adres als ${c.first_name || 'deze klant'}.</p>`}</div>` : ''}
+      ${hide(req) ? '' : html`<details class="panel logbox" ${ips.length ? raw('open') : ''}><summary><h2>IP-adressen <span class="small muted">(laatste ${ips.length})</span></h2></summary>
+        ${ips.length ? html`<div class="scroll-x"><table class="table tight klist iplist"><thead><tr><th>Datum</th><th>Wat</th><th>IP-adres</th><th>Ook bij</th></tr></thead><tbody>
+        ${ips.map((x) => { const others = iplog.othersOn(x.ip, c.id); const sameRef = byIps.has(x.ip); return html`<tr><td>${String(x.created_at).slice(8, 10)}-${String(x.created_at).slice(5, 7)} ${String(x.created_at).slice(11, 16)}</td><td>${x.event === 'bestelling' ? 'Best.' : iplog.EVENT_NL[x.event] || x.event}${x.order_id ? html` <a class="small" href="/admin/bestellingen/${x.order_id}">›</a>` : ''}</td>
+          <td class="${others.length || sameRef ? 'ip-same' : ''}">${x.ip}</td><td class="small">${others.length ? others.map((o, i) => html`${i ? ', ' : ''}<a href="/admin/klanten/${o.id}">${o.first_name} ${String(o.last_name || '').split(' ').pop().slice(0, 1)}.</a>`) : html`<span class="muted">–</span>`}</td></tr>`; })}
+        </tbody></table></div>` : html`<p class="muted small">Nog geen IP-adressen bekend.</p>`}
+        <p class="small muted" style="margin:6px 0 0">Bij account aanmaken, inloggen en bestellen. Wordt na ${settings.get('ip_retention_months')} maanden automatisch verwijderd.</p></details>`}
       <div class="panel"><h2>Abonnementen</h2>${subs.length ? subs.map((s) => html`<p><a href="/admin/abonnementen/${s.id}">${SUB.freqText(s.frequency_weeks)}</a> ${statusBadge(s.status)} <span class="small muted">${itemsText(SUB.items(s))}${s.next_delivery && s.status === 'actief' ? ` · volgende ${T.num(s.next_delivery)}` : ''}</span></p>`) : html`<p class="muted">Geen.</p>`}</div>
       <div class="panel"><h2>Bestellingen</h2>${os.length ? html`<div class="scroll-x"><table class="table tight klist olist-t"><thead><tr><th>Nr</th><th>Betaald</th><th>Lever</th><th class="r">Bedrag</th><th>Status</th></tr></thead><tbody>
         ${os.map((o) => html`<tr><td><a class="nrlink" href="/admin/bestellingen/${o.id}">${o.number}</a></td><td>${o.paid_at ? kort(String(o.paid_at).slice(0, 10)) : '–'}</td><td>${kort(o.delivery_date)}</td><td class="r">${euro(o.total_cents)}</td><td><span class="st st-${o.status}">${o.status}</span></td></tr>`)}
