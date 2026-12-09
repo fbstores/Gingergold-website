@@ -132,3 +132,18 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .gg-chart .bar { fill: #d4af5a; } .gg-chart .bar.today { fill: #f3df9a; }
 .gg-chart a:hover .bar { fill: #f3df9a; }
 .btn.disabled { opacity: .3; pointer-events: none; }
+
+.chart-wrap { position: relative; }
+.gg-chart { touch-action: pan-y; }
+.chart-tip { position: absolute; top: -6px; background: #0b1f17; border: 1px solid #c9a24b; color: #f3df9a; padding: 4px 9px; border-radius: 6px; font-size: .8rem; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.4); z-index: 2; }
+.gg-chart a.hl .bar { fill: #f3df9a; }
+.chart-tip { white-space: pre; line-height: 1.45; font-weight: 500; } 
+.chart-tip { pointer-events: auto; } .chart-tip .tip-go { display: block; margin-top: 4px; color: #f3df9a; font-weight: 700; text-decoration: underline; }
+
+/* Klantkaart */
+.kc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.kc-lines { margin: 0 0 8px; line-height: 1.5; }
+.kv.compact { grid-template-columns: 100px 1fr; gap: 3px 10px; font-size: .88rem; }
+
+.table.tight td, .table.tight th { padding: 7px 8px; vertical-align: middle; }
+.table .r { text-align: right; }

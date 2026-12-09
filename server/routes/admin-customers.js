@@ -43,26 +43,37 @@ r.get('/klanten/:id', need('klanten'), (req, res) => {
   const paid = os.filter((o) => ['betaald', 'verzonden', 'terugbetaald'].includes(o.status));
   const edit = can(req.admin, 'klanten', 'aanpassen');
   res.send(adminPage(req, { title: `${c.first_name || ''} ${c.last_name || ''} · ${klantnr(c.id)}`, body: html`
-  <div class="kpis"><div class="kpi"><div class="l">Totaal besteed</div><div class="v">${euro(paid.reduce((s, o) => s + o.total_cents - o.refunded_cents, 0))}</div></div>
-    <div class="kpi"><div class="l">Bestellingen</div><div class="v">${paid.length}</div></div>
-    <div class="kpi"><div class="l">Klant sinds</div><div class="v" style="font-size:1.1rem">${T.niceDateTime(c.created_at)}</div></div>
-    <div class="kpi"><div class="l">Nieuwsbrief</div><div class="v" style="font-size:1.1rem">${c.newsletter ? 'ja' : 'nee'}</div></div></div>
-  <div class="cols2">
-    <form class="panel form" method="post" action="/admin/klanten/${c.id}">${csrf(req)}<h2>Gegevens</h2>
+  ${req.query.bewerk && edit ? html`<form class="panel form" method="post" action="/admin/klanten/${c.id}">${csrf(req)}<h2>Gegevens aanpassen</h2>
       ${hide(req) ? html`<p class="muted">Contactgegevens zijn verborgen voor jouw account.</p>` : html`
       <label class="f">E-mail<input name="email" value="${c.email}"></label>
       <div class="two"><label class="f">Voornaam<input name="first_name" value="${c.first_name || ''}"></label><label class="f">Achternaam<input name="last_name" value="${c.last_name || ''}"></label></div>
       <div class="two"><label class="f">Straat<input name="street" value="${c.street || ''}"></label><label class="f">Huisnummer<input name="house_number" value="${c.house_number || ''}"></label></div>
       <div class="two"><label class="f">Postcode<input name="postcode" value="${c.postcode || ''}"></label><label class="f">Plaats<input name="city" value="${c.city || ''}"></label></div>
       <div class="two"><label class="f">Telefoon<input name="phone" value="${c.phone || ''}"></label><label class="f">Bedrijf / btw<input name="company" value="${c.company || ''}"></label></div>`}
-      <label class="f">Herkomst (handmatig corrigeren)<input name="source" value="${c.source || ''}"></label>
-      <p class="small muted">Hoe gevonden: ${c.how_found || '–'} ${c.how_found_other || ''} · Account: ${c.password_hash ? `ja, sinds ${T.niceDateTime(c.account_created_at)}` : 'gast'} · Gratis shot tegoed: ${c.free_shot_available ? 'ja' : 'nee'}</p>
+      <label class="f">Herkomst<input name="source" value="${c.source || ''}"></label>
       <label class="f">Notities<textarea name="notes">${c.notes || ''}</textarea></label>
-      ${edit ? html`<button class="btn small">Opslaan</button>` : ''}
-      <p><a href="/admin/berichten?doel=klant&klant=${c.id}">Bericht sturen</a></p></form>
+      <div class="row-actions"><button class="btn small">Opslaan</button> <a class="btn small ghost" href="/admin/klanten/${c.id}">Annuleren</a></div></form>` : html`
+  <div class="panel klant-card">
+    <div class="kc-head"><div><span class="m-id">${klantnr(c.id)}</span> <b>${c.first_name || ''} ${c.last_name || ''}</b>${c.company ? html` · ${c.company}` : ''}</div>
+      ${edit ? html`<a class="btn small ghost" href="/admin/klanten/${c.id}?bewerk=1">Aanpassen</a>` : ''}</div>
+    ${hide(req) ? html`<p class="muted small">Contactgegevens zijn verborgen voor jouw account.</p>` : html`<p class="kc-lines">${c.street || ''} ${c.house_number || ''}, ${c.postcode || ''} ${c.city || ''}<br>
+      <a href="mailto:${c.email}">${c.email}</a>${c.phone ? html` · <a href="tel:${c.phone}">${c.phone}</a>` : ''}</p>`}
+    <dl class="kv compact">
+      <dt>Besteed</dt><dd>${euro(paid.reduce((t, o) => t + o.total_cents - o.refunded_cents, 0))} · ${paid.length} ${paid.length === 1 ? 'bestelling' : 'bestellingen'}</dd>
+      <dt>Abonnee</dt><dd>${subs.some((x) => x.status === 'actief') ? 'Ja' : 'Nee'}</dd>
+      <dt>Klant sinds</dt><dd>${T.nice(String(c.created_at).slice(0, 10), false)}</dd>
+      <dt>Account</dt><dd>${c.password_hash ? 'ja' : 'gast'} · nieuwsbrief ${c.newsletter ? 'ja' : 'nee'}${c.free_shot_available ? ' · gratis shot tegoed' : ''}</dd>
+      <dt>Herkomst</dt><dd>${c.source || c.how_found || '–'}${c.how_found_other ? ` (${c.how_found_other})` : ''}</dd>
+      ${c.notes ? html`<dt>Notities</dt><dd>${c.notes}</dd>` : ''}
+    </dl>
+    <p class="small" style="margin:8px 0 0"><a href="/admin/berichten?doel=klant&klant=${c.id}">Bericht sturen</a></p>
+  </div>`}
+  <div>
     <div>
       <div class="panel"><h2>Abonnementen</h2>${subs.length ? subs.map((s) => html`<p><a href="/admin/abonnementen/${s.id}">${SUB.freqText(s.frequency_weeks)}</a> ${statusBadge(s.status)} <span class="small muted">${itemsText(SUB.items(s))}${s.next_delivery && s.status === 'actief' ? ` · volgende ${T.nice(s.next_delivery)}` : ''}</span></p>`) : html`<p class="muted">Geen.</p>`}</div>
-      <div class="panel"><h2>Bestellingen</h2>${os.map((o) => html`<p style="margin:4px 0"><a href="/admin/bestellingen/${o.id}">${o.number}</a> · ${T.nice(o.delivery_date)} · ${euro(o.total_cents)} ${statusBadge(o.status)}</p>`)}</div>
+      <div class="panel"><h2>Bestellingen</h2>${os.length ? html`<div class="scroll-x"><table class="table tight"><thead><tr><th>Nummer</th><th>Betaald</th><th>Levering</th><th class="r">Bedrag</th><th>Status</th></tr></thead><tbody>
+        ${os.map((o) => html`<tr><td><a href="/admin/bestellingen/${o.id}">${o.number}</a></td><td>${o.paid_at ? T.nice(String(o.paid_at).slice(0, 10), false) : '–'}</td><td>${T.nice(o.delivery_date, false)}</td><td class="r">${euro(o.total_cents)}</td><td>${statusBadge(o.status)}</td></tr>`)}
+      </tbody></table></div>` : html`<p class="muted">Nog geen.</p>`}</div>
       <div class="panel"><h2>Verstuurde e-mails</h2>${mails.map((m) => html`<p class="small" style="margin:3px 0">${T.niceDateTime(m.created_at)} · ${m.subject} <span class="muted">(${m.status})</span></p>`)}</div>
     </div>
   </div>` }));
