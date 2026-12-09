@@ -38,7 +38,7 @@ function ingredients() {
     <h2>Wat er níet in zit</h2>
     <ul><li>Geen suiker</li><li>Geen water</li><li>Geen conserveringsmiddelen</li><li>Geen andere toevoegingen</li><li>Niet gepasteuriseerd, niet verhit</li></ul>
     <h2>Praktisch</h2>
-    <ul><li>Goed schudden voor gebruik: er zit vruchtvlees in</li><li>Gekoeld bewaren</li><li>De houdbaarheidsdatum staat op de fles</li></ul>
+    <ul><li>Goed schudden voor gebruik: er zit vruchtvlees en zetmeel van de gember in, dat zakt naar de bodem</li><li>Gekoeld bewaren</li><li>De houdbaarheidsdatum staat op de fles</li></ul>
     <h2>Voedingswaarden</h2>
     <p class="muted">Staan op het etiket. We laten ze nog in een laboratorium controleren; daarna zetten we ze ook hier.</p>
   </div>
@@ -60,7 +60,7 @@ const FAQ = [
   ]],
   ['Het sap', [
     ['Hoe drink je GingerGold?', 'Niet in één teug achterover: schenk een klein glaasje in en neem er rustig de tijd voor, zoals bij een goede whisky. Je kunt het ook mengen met water, door je thee of in een smoothie.'],
-    ['Waarom zit er bezinksel in?', 'Omdat het rauw geperst is en niet gefilterd, zit er vruchtvlees in. Dat zakt naar de bodem. Goed schudden voor gebruik, en alles zit weer door elkaar.'],
+    ['Waarom zit er bezinksel in?', 'Omdat het rauw geperst is en niet gefilterd, zit er vruchtvlees en zetmeel van de gember in. Dat zakt naar de bodem. Goed schudden voor gebruik, en alles zit weer door elkaar.'],
     ['Waarom is het zo sterk?', 'Omdat er geen water, appelsap of suiker bij zit. Het is 90% gember en 10% citroen, en verder niets. Daarom schrikken mensen bij de eerste slok.'],
     ['Hoe bewaar ik het?', 'Altijd in de koelkast. De houdbaarheidsdatum staat op de fles. Na openen bewaar je de fles goed dicht in de koelkast.'],
   ]],
