@@ -57,7 +57,8 @@ r.get('/inbox', need('inbox'), (req, res) => {
     (SELECT auto FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) last_auto
     FROM inbox_threads t WHERE ${where}`;
   if (q) { sql += ' AND (t.email LIKE ? OR t.name LIKE ? OR t.subject LIKE ? OR EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND m.body_text LIKE ?))'; args.push(...Array(4).fill(`%${q}%`)); }
-  sql += ' ORDER BY t.last_at DESC LIMIT 200';
+  // Zoals Gmail: ongelezen bovenaan, daaronder de gelezen mails (allebei nieuwste eerst).
+  sql += ' ORDER BY t.unread DESC, t.last_at DESC LIMIT 200';
   const rows = db.prepare(sql).all(...args);
   const n = inbox.counts();
   res.send(adminPage(req, { title: 'Inbox', body: html`
@@ -69,13 +70,16 @@ r.get('/inbox', need('inbox'), (req, res) => {
   </div>
   <form class="zoekbox" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}"><input type="text" name="q" value="${q}" placeholder="Zoek op naam, e-mail of tekst"></form>
   <div class="ib-list">
-    ${rows.length ? rows.map((t) => {
+    ${rows.length ? rows.map((t, i) => {
       const m = meta(t);
       const label = t.status === 'open'
         ? (t.draft_status === 'klaar' ? (m && m.needs_frank ? html`<span class="badge warn">kijk even mee</span>` : html`<span class="badge ok">antwoord klaar</span>`) : t.draft_status === 'bezig' ? html`<span class="badge">Claude schrijft…</span>` : html`<span class="badge">nieuw</span>`)
         : t.status === 'beantwoord' ? html`<span class="badge">${t.last_auto ? 'automatisch beantwoord' : 'beantwoord'}</span>` : html`<span class="badge">${t.kind === 'klant' ? 'gearchiveerd' : t.kind}</span>`;
-      return html`<a class="ib-row ${t.unread && t.status === 'open' ? 'unread' : ''}" href="/admin/inbox/${t.id}">
-        <div class="ib-l1"><b>${t.name || t.email}</b><span class="small muted">${T.numDateTime(t.last_at)}</span></div>
+      const kop = rows.some((x) => x.unread) && rows.some((x) => !x.unread)
+        ? (i === 0 && t.unread ? html`<h3 class="ib-kop">Ongelezen</h3>` : !t.unread && (i === 0 || rows[i - 1].unread) ? html`<h3 class="ib-kop">Gelezen</h3>` : '')
+        : '';
+      return html`${kop}<a class="ib-row ${t.unread ? 'unread' : 'read'}" href="/admin/inbox/${t.id}">
+        <div class="ib-l1"><span class="ib-naam">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}${t.name || t.email}</span><span class="small muted">${T.numDateTime(t.last_at)}</span></div>
         <div class="ib-l2">${t.subject}${t.source === 'contactformulier' ? html` <span class="small muted">(contactformulier)</span>` : ''}</div>
         <div class="ib-l3 small muted">${String(splitQuoted(t.last_text)[0]).slice(0, 140)}</div>
         <div>${label}</div></a>`;
@@ -142,7 +146,8 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
       : html`<form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="open"><button class="btn small ghost">Terug naar Te doen</button></form>`}
     <form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="spam"><button class="btn small ghost" data-confirm="Zeker? Tik nog eens">Spam</button></form>
   </div>` : ''}
-  ${mayEdit && t.kind !== 'klant' ? html`<form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="klant"><button class="btn small ghost">Dit is wél een klantmail</button></form>` : ''}` }));
+  ${mayEdit && t.kind !== 'klant' ? html`<form method="post" action="/admin/inbox/${t.id}/status">${csrf(req)}<input type="hidden" name="status" value="klant"><button class="btn small ghost">Dit is wél een klantmail</button></form>` : ''}
+  <form method="post" action="/admin/inbox/${t.id}/ongelezen" class="ib-ongelezen">${csrf(req)}<button class="btn small ghost">Markeer als ongelezen</button></form>` }));
 });
 
 r.post('/inbox/:id/versturen', edit, async (req, res) => {
@@ -179,6 +184,12 @@ r.post('/inbox/:id/versturen', edit, async (req, res) => {
 r.post('/inbox/:id/voorstel', edit, async (req, res) => {
   await ai.draft(Number(req.params.id), { instruction: String(req.body.instruction || '').slice(0, 500) });
   res.redirect(`/admin/inbox/${req.params.id}`);
+});
+
+// Zoals in Gmail: terug naar ongelezen, dan staat hij weer bovenaan.
+r.post('/inbox/:id/ongelezen', need('inbox'), (req, res) => {
+  db.prepare('UPDATE inbox_threads SET unread = 1 WHERE id = ?').run(Number(req.params.id));
+  res.redirect('/admin/inbox');
 });
 
 r.post('/inbox/:id/status', edit, (req, res) => {
