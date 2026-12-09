@@ -119,3 +119,16 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 
 .seg-tabs .lbl-s { display: none; }
 @media (max-width: 700px) { .seg-tabs .lbl-l { display: none; } .seg-tabs .lbl-s { display: inline; } .seg-tabs a { padding: 8px 2px; } }
+
+/* Staafgrafiek dashboard */
+.chart-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; }
+.seg-tabs.mini { margin: 0; } .seg-tabs.mini a { padding: 6px 12px; font-size: .8rem; flex: 0 0 auto; }
+.chart-nav { display: flex; align-items: center; gap: 8px; } .chart-nav b { font-size: .9rem; min-width: 120px; text-align: center; }
+.chart-nav .btn { padding: 4px 10px; }
+.chart-sum { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0 0 8px; font-size: .9rem; } .chart-sum dt { color: var(--muted); } .chart-sum dd { margin: 0; text-align: right; font-weight: 600; }
+.gg-chart { width: 100%; height: auto; display: block; }
+.gg-chart .grid { stroke: rgba(255,255,255,.10); stroke-width: .6; }
+.gg-chart .ax { fill: var(--muted); font-size: 8.5px; font-family: inherit; }
+.gg-chart .bar { fill: #d4af5a; } .gg-chart .bar.today { fill: #f3df9a; }
+.gg-chart a:hover .bar { fill: #f3df9a; }
+.btn.disabled { opacity: .3; pointer-events: none; }

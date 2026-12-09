@@ -10,6 +10,7 @@ const session = require('../lib/session');
 const { SECTIONS, PRESETS, can, log } = require('../lib/admin-auth');
 const { html, raw, euro } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
+const { chartPanel } = require('../views/admin-chart');
 
 const r = express.Router();
 const { csrf, flash, need, ownerOnly, klantnr, period, periodNav } = require('./admin-common');
@@ -134,6 +135,7 @@ r.get('/', need('dashboard'), (req, res) => {
     </div>
     <p class="small muted" style="margin:6px 0 0">Vergeleken met ${per === 'dag' ? 'dezelfde dag een week eerder' : per === 'week' ? 'de week ervoor' : 'de maand ervoor'}. Telt betaalde bestellingen op de dag van betaling.</p>
   </div>
+  ${chartPanel(req.query, { periode: req.query.periode, dag: req.query.dag })}
   <div class="panel">
     <h2>Bestellingen (${list.length})</h2>
     ${list.length ? html`<div class="olist">${list.map((o) => html`<a class="orow" href="/admin/bestellingen/${o.id}">

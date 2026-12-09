@@ -6,19 +6,19 @@ const settings = require('./settings');
 const pricing = require('./pricing');
 
 const EMAIL = 'proefklant@gingergold.nl';
-const PROEFKLANT_VERWIJDEREN = false;
+const PROEFKLANT_VERWIJDEREN = false;   // true = alle proefklanten (proef*@gingergold.nl) en TEST-bestellingen weg
+const T = require('./time');
+const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], ['Sophie', 'Jansen', 'Amersfoort'], ['Lucas', 'Bakker', 'Soest'],
+  ['Emma', 'Smit', 'Utrecht'], ['Daan', 'Meijer', 'Zeist'], ['Julia', 'Mulder', 'Bussum'], ['Thomas', 'Bos', 'Laren']];
 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
   if (PROEFKLANT_VERWIJDEREN) {
-    const c = db.prepare('SELECT id FROM customers WHERE email = ?').get(EMAIL);
-    if (c) {
-      db.prepare("DELETE FROM orders WHERE customer_id = ? AND number LIKE 'TEST-%'").run(c.id);
-      db.prepare('DELETE FROM customers WHERE id = ?').run(c.id);
-    }
+    db.prepare("DELETE FROM orders WHERE number LIKE 'TEST-%'").run();
+    db.prepare("DELETE FROM customers WHERE email LIKE 'proef%@gingergold.nl'").run();
     return;
   }
-  if (settings.get('proefklant_2026_12_08')) return;
+  if (settings.get('proefklant_2026_12_08')) return moreTestOrders();
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -38,6 +38,54 @@ function run() {
       .run(c.id, EMAIL, unit, unit, ship, total, Math.round(total - total / 1.09)).lastInsertRowid;
     db.prepare('INSERT INTO order_items (order_id, product_id, name, kind, qty, unit_cents, list_unit_cents) VALUES (?,?,?,?,1,?,?)').run(oid, fles.id, fles.name, 'fles', unit, unit);
     settings.set('proefklant_2026_12_08', true);
+  })();
+  moreTestOrders();
+}
+
+// Leverdag bij een betaaldatum: eerstvolgende woensdag waarvan de besteltermijn (maandag) nog niet voorbij is.
+function deliveryFor(paidDate) {
+  let d = T.addDays(paidDate, 2);
+  while (T.weekday(d) !== 3) d = T.addDays(d, 1);
+  return d;
+}
+// Extra proefbestellingen: elke dag van de laatste 20 dagen 0-4 willekeurige bestellingen (TEST, geen facturen).
+function moreTestOrders() {
+  if (settings.get('proefdata_20dagen')) return;
+  const ps = pricing.products(); const fles = ps.find((p) => p.kind === 'fles'); const shot = ps.find((p) => p.kind === 'shot');
+  if (!fles || !shot) return;
+  let seed = 20261209; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const today = T.today();
+  const custIds = NAMES.map(([fn, ln, city], i) => {
+    const email = `proef${i + 2}@gingergold.nl`;
+    const c = db.prepare('SELECT id FROM customers WHERE email = ?').get(email);
+    return c ? c.id : db.prepare('INSERT INTO customers (email, first_name, last_name, city, postcode, street, house_number, how_found, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(email, fn, ln + ' (TEST)', city, '3741 AA', 'Teststraat', String(i + 2), 'Test', 'Proefklant om de admin te testen. Niet echt.', T.addDays(today, -21) + ' 10:00:00').lastInsertRowid;
+  });
+  const seen = new Set([db.prepare('SELECT id FROM customers WHERE email = ?').get(EMAIL)?.id]);
+  let n = Number((db.prepare("SELECT number FROM orders WHERE number LIKE 'TEST-%' ORDER BY id DESC LIMIT 1").get() || { number: 'TEST-0001' }).number.split('-')[1]);
+  const ins = db.prepare(`INSERT INTO orders (number, customer_id, type, status, delivery_date, email, first_name, last_name, street, house_number, postcode, city,
+    subtotal_cents, list_total_cents, discount_cents, shipping_cents, total_cents, vat_cents, carrier, payment_method, paid_at, shipped_at, is_first_order, guest, notes, source, created_at)
+    VALUES (?,?,'los',?,?,?,?,?,'Teststraat','1','3741 AA',?,?,?,0,?,?,?,?,'Test (niet betaald)',?,?,?,1,'TESTBESTELLING, niet leveren','test',?)`);
+  const item = db.prepare('INSERT INTO order_items (order_id, product_id, name, kind, qty, unit_cents, list_unit_cents) VALUES (?,?,?,?,?,?,?)');
+  db.transaction(() => {
+    for (let k = 20; k >= 1; k--) {
+      const day = T.addDays(today, -k);
+      const count = Math.floor(rnd() * 5);
+      for (let j = 0; j < count; j++) {
+        const ci = Math.floor(rnd() * custIds.length); const cid = custIds[ci]; const [fn, ln, city] = NAMES[ci];
+        const items = [{ product_id: fles.id, qty: 1 + Math.floor(rnd() * 4) }];
+        if (rnd() < 0.35) items.push({ product_id: shot.id, qty: rnd() < 0.5 ? 3 : 6 });
+        const q = pricing.quote(items);
+        const del = deliveryFor(day);
+        const time = `${String(8 + Math.floor(rnd() * 13)).padStart(2, '0')}:${String(Math.floor(rnd() * 60)).padStart(2, '0')}:00`;
+        const first = seen.has(cid) ? 0 : 1; seen.add(cid);
+        const shipped = del < today;
+        const oid = ins.run(`TEST-${String(++n).padStart(4, '0')}`, cid, shipped ? 'verzonden' : 'betaald', del, `proef${ci + 2}@gingergold.nl`, fn, ln + ' (TEST)', city,
+          q.subtotal_cents, q.subtotal_cents, q.shipping_cents, q.total_cents, q.vat_cents, q.carrier, `${day} ${time}`, shipped ? `${del} 09:00:00` : null, first, `${day} ${time}`).lastInsertRowid;
+        for (const l of q.lines) item.run(oid, l.product_id, l.name, l.kind, l.qty, l.unit_cents, l.list_unit_cents);
+      }
+    }
+    settings.set('proefdata_20dagen', true);
   })();
 }
 module.exports = { run };
