@@ -61,7 +61,7 @@ const FAQ = [
   ['Het sap', [
     ['Hoe drink je GingerGold?', 'Niet in één teug achterover: schenk een klein glaasje in en neem er rustig de tijd voor, zoals bij een goede whisky. Je kunt het ook mengen met water, door je thee of in een smoothie.'],
     ['Waarom zit er bezinksel in?', 'Omdat het rauw geperst is en niet gefilterd, zit er vruchtvlees en zetmeel van de gember in. Dat zakt naar de bodem. Goed schudden voor gebruik, en alles zit weer door elkaar.'],
-    ['Waarom is het zo sterk?', 'Omdat er geen water, appelsap of suiker bij zit. Het is 90% gember en 10% citroen, en verder niets. Daarom schrikken mensen bij de eerste slok.'],
+    ['Waarom is het zo sterk?', 'Omdat er geen water, appelsap of suiker bij zit. Het is 90% gember en 10% citroen, en verder niets. Daarom schrikken mensen bij de eerste slok. Onze gember uit Peru is gewoon heel sterk, en ook diep geel van binnen.'],
     ['Hoe bewaar ik het?', 'Altijd in de koelkast. De houdbaarheidsdatum staat op de fles. Na openen bewaar je de fles goed dicht in de koelkast.'],
   ]],
   ['Abonnement', [
