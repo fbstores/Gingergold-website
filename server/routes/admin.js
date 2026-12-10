@@ -16,8 +16,8 @@ function chartQuery(req) {
   const key = 'chart_pref_' + req.admin.id;
   const saved = settings.get(key) || {};
   const q = { ...req.query };
-  if (q.g || q.gw) settings.set(key, { g: q.g || saved.g || '3m', gw: q.gw || saved.gw || 'omzet' });
-  if (!q.g) q.g = saved.g || '3m';
+  if (q.g || q.gw) settings.set(key, { g: q.g || saved.g || 'maand', gw: q.gw || saved.gw || 'omzet' });
+  if (!q.g) q.g = saved.g || 'maand';
   if (!q.gw) q.gw = saved.gw || 'omzet';
   return q;
 }
