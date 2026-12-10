@@ -44,6 +44,7 @@ function create({ customer, data, quote, deliveryDate, type = 'los', subscriptio
       customer && customer.password_hash ? 0 : 1);
     const ins = db.prepare('INSERT INTO order_items (order_id, product_id, name, kind, qty, unit_cents, list_unit_cents, vat_rate, free_reason) VALUES (?,?,?,?,?,?,?,?,?)');
     for (const l of quote.lines) ins.run(r.lastInsertRowid, l.product_id, l.name, l.kind, l.qty, l.unit_cents, l.list_unit_cents, l.vat_rate, l.free_reason);
+    if (quote.korting) db.prepare('UPDATE orders SET korting_id = ?, korting_cents = ? WHERE id = ?').run(quote.korting.id, quote.korting.cents, r.lastInsertRowid);
     if (require('./testmode').on()) db.prepare("UPDATE orders SET test_mode = 1, source = 'test', notes = 'TESTBESTELLING (testmodus beheerder), niet leveren' WHERE id = ?").run(r.lastInsertRowid);
     return r.lastInsertRowid;
   });
@@ -71,6 +72,7 @@ function markPaid(orderId, { paymentIntent = null, method = null } = {}) {
   if (items(orderId).some((i) => i.free_reason === 'account') && o.customer_id) db.prepare('UPDATE customers SET free_shot_available = 0 WHERE id = ?').run(o.customer_id);
   // Herkomst bij eerste bestelling vastleggen op de klant
   if (o.customer_id && o.is_first_order && o.touch) db.prepare('UPDATE customers SET last_touch = COALESCE(last_touch, ?), source = COALESCE(source, ?) WHERE id = ?').run(o.touch, o.source, o.customer_id);
+  if (o.korting_id) try { require('./kortingen').used(o.korting_id, orderId); } catch (e) { console.error('Korting:', e); }
   try { require('./referral').onPaid(orderId); } catch (e) { console.error('Breng een vriend:', e); }
   const inv = createInvoice(get(orderId));
   const paid = get(orderId);

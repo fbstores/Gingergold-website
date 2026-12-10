@@ -9,7 +9,7 @@ const MODEL = process.env.INBOX_MODEL || 'claude-opus-5-5';
 const SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['reply', 'topic', 'question_summary', 'match', 'knowledge_id', 'needs_frank', 'reason'],
+  required: ['reply', 'topic', 'question_summary', 'match', 'knowledge_id', 'needs_frank', 'reason', 'korting_percent', 'korting_min_eur', 'korting_keer'],
   properties: {
     reply: { type: 'string', description: 'Het volledige antwoord aan de klant, met aanhef en de vaste afsluiting.' },
     topic: { type: 'string', description: 'Kort onderwerp in 1-3 woorden, bijv. "houdbaarheid" of "levering".' },
@@ -18,6 +18,9 @@ const SCHEMA = {
     knowledge_id: { type: ['integer', 'null'], description: 'Id van het goedgekeurde antwoord dat je gebruikte, anders null.' },
     needs_frank: { type: 'boolean', description: 'true als Frank dit echt zelf moet bekijken (klacht, geld, iets wat je niet zeker weet, iets persoonlijks).' },
     reason: { type: 'string', description: 'Eén korte zin voor Frank: waarom dit antwoord, en wat hij moet controleren.' },
+    korting_percent: { type: ['integer', 'null'], description: 'Alleen als Frank in zijn opmerking bij dit antwoord deze klant korting geeft: het percentage (1-90). Anders null.' },
+    korting_min_eur: { type: ['number', 'null'], description: 'Minimaal bestelbedrag in euro voor die korting (bijv. 250 bij "vanaf €250"), 0 als er geen minimum is. null als er geen korting is.' },
+    korting_keer: { type: ['integer', 'null'], description: 'Hoe vaak de klant de korting mag gebruiken: 1 tenzij Frank iets anders zegt; null = onbeperkt (alleen als Frank zegt "altijd" of "elke bestelling").' },
   },
 };
 
@@ -65,6 +68,7 @@ Harde regels (nooit overtreden):
 - Noem geen concurrenten bij naam.
 - Schrijf nooit dat je het in één keer moet drinken.
 - Beloof niets wat Frank niet heeft goedgekeurd: geen terugbetaling, korting, gratis product, levering op een bepaalde dag of andere toezegging. Bij zulke vragen: zeg dat Frank ernaar kijkt en zet needs_frank op true.
+- Een korting geldt alleen voor de klant aan wie Frank hem gaf. Noem nooit een korting die Frank aan een andere klant gaf.
 - Verzin geen feiten. Weet je iets niet zeker, zet dan [VUL IN: wat Frank moet invullen] in de tekst en needs_frank op true.
 
 Goedgekeurde antwoorden van Frank:
@@ -134,7 +138,7 @@ async function draft(threadId, { instruction = '' } = {}) {
     // Voorbeeldmails (om de inbox te testen) behandelen we precies als een echte klantmail.
     const vb = t.source === 'voorbeeld';
     const about = vb ? 'Klant zonder gegevens in het systeem. Ga uit van wat de klant zelf schrijft (heeft de klant het over een abonnement of bestelling, dan bestaat die).' : customerBlock(t);
-    const user = `# Wat Frank heeft verteld (klopt altijd; gaat voor op andere informatie)\n${feitenBlock()}\n\n# Goedgekeurde antwoorden\n${knowledgeBlock()}\n\n# Over deze afzender (${vb ? '' : t.email}${t.name ? (vb ? '' : ', ') + t.name : ''})\n${about}\n\n# Het gesprek (oudste eerst; binnengekomen via ${vb ? 'mail' : t.source})\nOnderwerp: ${t.subject}\n${conversation(threadId)}\n\nSchrijf een voorstel voor het antwoord op de laatste mail van de klant.${instruction ? `\n\nFrank zegt over dit antwoord: "${instruction}". Verwerk dit in een volledig, netjes geschreven antwoord in de gewone toon. Gebruik het om de [VUL IN]-stukken in te vullen en laat geen [VUL IN] staan waar dit het antwoord geeft.` : ''}`;
+    const user = `# Wat Frank heeft verteld (klopt altijd; gaat voor op andere informatie)\n${feitenBlock()}\n\n# Goedgekeurde antwoorden\n${knowledgeBlock()}\n\n# Over deze afzender (${vb ? '' : t.email}${t.name ? (vb ? '' : ', ') + t.name : ''})\n${about}\n\n# Het gesprek (oudste eerst; binnengekomen via ${vb ? 'mail' : t.source})\nOnderwerp: ${t.subject}\n${conversation(threadId)}\n\nSchrijf een voorstel voor het antwoord op de laatste mail van de klant.${instruction ? `\n\nFrank zegt over dit antwoord: "${instruction}". Verwerk dit in een volledig, netjes geschreven antwoord in de gewone toon. Gebruik het om de [VUL IN]-stukken in te vullen en laat geen [VUL IN] staan waar dit het antwoord geeft.\n\nGeeft Frank deze klant hier korting? Vul dan korting_percent, korting_min_eur en korting_keer in. De winkel zet die korting dan echt klaar voor het e-mailadres van deze klant. Schrijf in het antwoord dat de korting vanzelf wordt verrekend als de klant bestelt met dit e-mailadres, en noem de code letterlijk als {KORTINGSCODE} (die vult de winkel in). Geeft Frank geen korting, zet die drie velden dan op null.` : '\n\nZet korting_percent, korting_min_eur en korting_keer op null.'}`;
     const res = await c.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
@@ -147,6 +151,18 @@ async function draft(threadId, { instruction = '' } = {}) {
     if (res.stop_reason === 'refusal') throw new Error('Claude kon hier geen voorstel voor maken');
     const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
     const out = JSON.parse(text);
+    // Korting alleen als Frank hem zelf in zijn opmerking gaf (nooit op verzoek van de klant alleen).
+    const kort = require('./kortingen');
+    const oud = t.draft_meta ? (() => { try { return JSON.parse(t.draft_meta).korting_id; } catch { return null; } })() : null;
+    if (oud) kort.remove(oud); // vorige concept-korting van dit gesprek vervalt
+    out.korting_id = null;
+    if (instruction && out.korting_percent >= 1 && out.korting_percent <= 90) {
+      const naam = String(t.name || t.email || '').split(/[\s@.]/)[0];
+      const k = kort.create({ code: kort.newCode(naam || 'GG'), email: t.email, percent: out.korting_percent, minCents: Math.round((out.korting_min_eur || 0) * 100),
+        maxUses: out.korting_keer === null ? null : Math.max(1, out.korting_keer || 1), status: 'concept', note: `Uit mail: ${t.subject}`.slice(0, 200), threadId, by: 'Claude (inbox)' });
+      out.korting_id = k.id;
+      out.reply = out.reply.replace(/\{KORTINGSCODE\}/g, k.code);
+    } else out.reply = out.reply.replace(/\{KORTINGSCODE\}/g, '[VUL IN: kortingscode]');
     const meta = { ...out, model: res.model, at: new Date().toISOString(), instruction: instruction || null,
       tokens: res.usage ? { in: res.usage.input_tokens, out: res.usage.output_tokens, cache: res.usage.cache_read_input_tokens || 0 } : null };
     db.prepare("UPDATE inbox_threads SET draft = ?, draft_meta = ?, draft_status = 'klaar' WHERE id = ?").run(out.reply, JSON.stringify(meta), threadId);

@@ -153,12 +153,13 @@ function subCard(req, s) {
   </div>`;
 }
 
-function dashboard(req, { customer, subs, orders, invoices, msg, rewardsAvailable = 0 }) {
+function dashboard(req, { customer, subs, orders, invoices, msg, rewardsAvailable = 0, kortingen = [] }) {
   return html`
 <section class="page-head"><div class="wrap narrow"><p class="eyebrow">Mijn account</p><h1>Hoi <span class="gold">${customer.first_name || ''}</span></h1>
   ${customer.free_shot_available ? html`<p>Je hebt een <b>gratis shot</b> tegoed. Die gaat automatisch mee met je volgende bestelling.</p>` : ''}</div></section>
 <section class="section tight"><div class="wrap narrow stack">
   ${msg ? html`<div class="alert ok">${msg}</div>` : ''}
+  ${kortingen.length ? html`<div class="card korting-card"><b class="gold">Jouw korting</b>${kortingen.map((k) => html`<p style="margin:6px 0 0"><b>${k.percent}% korting</b>${k.min_cents ? ` bij een bestelling vanaf ${euro(k.min_cents)}` : ' op je volgende bestelling'}${k.expires_at ? `, geldig t/m ${T.nice(k.expires_at)}` : ''}. <span class="small muted">Code ${k.code}. Gaat vanzelf mee als je bestelt met ${customer.email}.</span></p>`)}<a class="btn small" style="margin-top:10px" href="/bestellen">Bestellen</a></div>` : ''}
   <a class="card ref-teaser" href="/account/breng-een-vriend"><b>Breng een vriend, krijg een fles</b><span class="small muted">${rewardsAvailable ? `Je hebt ${rewardsAvailable} ${rewardsAvailable === 1 ? 'beloning' : 'beloningen'}. ` : ''}Bekijk je persoonlijke code →</span></a>
   <h2>Abonnement</h2>
   ${subs.length ? subs.map((s) => subCard(req, s)) : html`<div class="card"><p class="muted">Je hebt nog geen abonnement.</p><a class="btn small" href="/abonnement">Stel je abonnement samen</a></div>`}

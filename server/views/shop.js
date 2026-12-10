@@ -71,13 +71,25 @@ function orderPage(req, { cart = {}, error = null } = {}) {
 function summary(q, { deliveryDate, sub = false, frequency = null } = {}) {
   return html`<div class="summary">
     ${q.lines.map((l) => html`<div class="row"><span>${l.qty}× ${l.name}${l.unit_cents && l.unit_cents !== l.list_unit_cents ? html` <span class="muted small">à ${euro(l.unit_cents)}</span>` : ''}</span><span>${l.unit_cents ? euro(l.total_cents) : 'gratis'}</span></div>`)}
-    ${q.discount_cents > 0 ? html`<div class="row discount"><span>Je bespaart ${sub ? '(staffel + abonnement)' : '(staffelkorting)'}</span><span>${euro(q.discount_cents)}</span></div>` : ''}
+    ${q.discount_cents - (q.korting ? q.korting.cents : 0) > 0 ? html`<div class="row discount"><span>Je bespaart ${sub ? '(staffel + abonnement)' : '(staffelkorting)'}</span><span>${euro(q.discount_cents - (q.korting ? q.korting.cents : 0))}</span></div>` : ''}
+    ${q.korting ? html`<div class="row discount"><span>Jouw korting <span class="small">(${q.korting.percent}%, code ${q.korting.code})</span></span><span style="white-space:nowrap">−${euro(q.korting.cents)}</span></div>` : ''}
+    ${q.korting_open ? html`<div class="row small" style="color:var(--gold-hi)"><span>Nog ${euro(q.korting_open.short_cents)} erbij, dan krijg je ${q.korting_open.percent}% korting (code ${q.korting_open.code})</span><span></span></div>` : ''}
     <div class="row"><span>Verzendkosten <span class="muted small">(${q.carrier})</span></span><span>${euro(q.shipping_cents)}</span></div>
     <div class="row total"><span>Totaal${sub ? ' per levering' : ''}</span><span>${euro(q.total_cents)}</span></div>
     <div class="row small muted"><span>Waarvan btw (${q.vat_rate}%)</span><span>${euro(q.vat_cents)}</span></div>
     ${deliveryDate ? html`<div class="row" style="margin-top:12px;border-top:1px solid var(--ink-line);padding-top:12px"><span>Levering</span><span class="gold" style="font-weight:600">${T.nice(deliveryDate)}</span></div>` : ''}
     ${frequency ? html`<div class="row"><span>Daarna</span><span>${frequency === 1 ? 'elke week' : `elke ${frequency} weken`}</span></div>` : ''}
   </div>`;
+}
+
+// Kortingscode invullen (winkelmand). Een persoonlijke korting op je e-mailadres gaat vanzelf.
+function kortingForm(req, q) {
+  const msg = req.query.korting === 'onbekend' ? 'Deze kortingscode kennen we niet (of hij is verlopen).' : '';
+  return html`<form class="korting-form" method="post" action="/winkelmand/korting" style="display:flex;gap:8px;align-items:flex-end;margin-top:14px">
+    <input type="hidden" name="_csrf" value="${req.session.csrf}">
+    <label class="f" style="flex:1;margin:0">Kortingscode <span class="opt">(optioneel)</span><input type="text" name="korting_code" value="${req.session.kortingCode || ''}" autocomplete="off" style="text-transform:uppercase"></label>
+    <button class="btn ghost" type="submit">Toepassen</button>
+  </form>${msg ? html`<p class="small" style="color:#e9a39b;margin:6px 0 0">${msg}</p>` : ''}`;
 }
 
 function cartPage(req, { q, next, error }) {
@@ -89,6 +101,7 @@ function cartPage(req, { q, next, error }) {
     ${next.soldOut ? html`<div class="alert">${T.nice(next.soldOut)} is uitverkocht. Je bestelling is voor ${T.nice(next.date)}.</div>` : ''}
     ${!next.date ? html`<div class="alert error">Er is op dit moment geen leverdag met genoeg ruimte voor deze bestelling. Probeer een kleinere bestelling of stuur ons een WhatsApp.</div>` : ''}
     ${summary(q, { deliveryDate: next.date })}
+    ${kortingForm(req, q)}
     <p class="small muted" style="margin-top:12px">We persen en versturen op woensdag, zodat alles vers bij je aankomt. Bestellen voor deze leverdag kan tot ${next.cutoff || '-'}.</p>
     <div class="row-actions" style="justify-content:space-between;margin-top:24px">
       <a href="/bestellen">Aantallen aanpassen</a>
@@ -135,6 +148,9 @@ function checkoutPage(req, { q, next, values = {}, error, customer, refCode = ''
     ${showRef ? html`<details ${refCode ? raw('open') : ''}><summary class="small" style="cursor:pointer;color:var(--gold-hi)">Heb je een code van een vriend?</summary>
       <label class="f" style="margin-top:12px">Code van een vriend <span class="opt">(optioneel, alleen bij je eerste bestelling)</span><input type="text" name="referral_code" value="${values.referral_code != null ? values.referral_code : refCode}" autocomplete="off" style="text-transform:uppercase"></label>
     </details>` : ''}
+    <details ${values.korting_code || q.korting ? raw('open') : ''}><summary class="small" style="cursor:pointer;color:var(--gold-hi)">Heb je een kortingscode?</summary>
+      <label class="f" style="margin-top:12px">Kortingscode <span class="opt">(optioneel)</span><input type="text" name="korting_code" value="${values.korting_code != null ? values.korting_code : (req.session.kortingCode || '')}" autocomplete="off" style="text-transform:uppercase"></label>
+    </details>
     <details><summary class="small" style="cursor:pointer;color:var(--gold-hi)">Heb je een campagnecode?</summary>
       <label class="f" style="margin-top:12px">Campagnecode <span class="opt">(geen korting, alleen zodat we weten waar je ons zag)</span><input type="text" name="campaign_code" value="${v.campaign_code || ''}"></label>
     </details>

@@ -39,6 +39,7 @@ r.get('/account', (req, res) => {
     orders: db.prepare("SELECT * FROM orders WHERE customer_id = ? AND status != 'open' ORDER BY id DESC").all(c.id),
     invoices: db.prepare('SELECT i.* FROM invoices i JOIN orders o ON o.id = i.order_id WHERE o.customer_id = ?').all(c.id),
     rewardsAvailable: require('../lib/referral').available(c.id),
+    kortingen: require('../lib/kortingen').forEmail(c.email),
   }) }));
 });
 

@@ -376,5 +376,6 @@ r.use(require('./admin-customers'));
 r.use(require('./admin-referral'));
 r.use(require('./admin-challenge'));
 r.use(require('./admin-inbox'));
+r.use(require('./admin-kortingen'));
 
 module.exports = r;
