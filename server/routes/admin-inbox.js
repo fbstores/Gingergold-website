@@ -58,27 +58,33 @@ function kortTijd(iso) {
 }
 
 // ---- Lijst ----
-const TABS = [['te-doen', 'Te doen'], ['beantwoord', 'Beantwoord'], ['overig', 'Overig'], ['alles', 'Alles']];
+// Frank 10 dec: geen "Overig"/"Alles" meer, wel "Verzonden" (zoals Gmail). Zoeken doorzoekt alle mail.
+const TABS = [['te-doen', 'Te doen'], ['beantwoord', 'Beantwoord'], ['verzonden', 'Verzonden']];
 r.get('/inbox', need('inbox'), (req, res) => {
   const tab = TABS.some(([k]) => k === req.query.tab) ? req.query.tab : 'te-doen';
   const q = String(req.query.q || '').trim();
-  const where = { 'te-doen': "kind = 'klant' AND status = 'open'", beantwoord: "kind = 'klant' AND status IN ('beantwoord','gearchiveerd')", overig: "kind != 'klant'", alles: '1=1' }[tab];
+  const where = q ? '1=1' : { 'te-doen': "kind = 'klant' AND status = 'open'", beantwoord: "kind = 'klant' AND status IN ('beantwoord','gearchiveerd')",
+    verzonden: "EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit')" }[tab];
+  const sent = tab === 'verzonden' && !q;
   const args = [];
   let sql = `SELECT t.*, (SELECT body_text FROM inbox_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) last_text,
     (SELECT auto FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) last_auto,
     (SELECT COUNT(*) FROM inbox_messages m WHERE m.thread_id = t.id) n_msgs,
-    (SELECT direction FROM inbox_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) last_dir
+    (SELECT direction FROM inbox_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) last_dir,
+    (SELECT body_text FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) sent_text,
+    (SELECT created_at FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) sent_at
     FROM inbox_threads t WHERE ${where}`;
   if (q) { sql += ' AND (t.email LIKE ? OR t.name LIKE ? OR t.subject LIKE ? OR EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND m.body_text LIKE ?))'; args.push(...Array(4).fill(`%${q}%`)); }
   // Zoals Gmail: ongelezen bovenaan, daaronder de gelezen mails (allebei nieuwste eerst).
-  sql += ' ORDER BY t.unread DESC, t.last_at DESC LIMIT 200';
+  // Verzonden: nieuwste verstuurde bovenaan, zonder ongelezen/gelezen-kopjes.
+  sql += sent ? ' ORDER BY sent_at DESC LIMIT 200' : ' ORDER BY t.unread DESC, t.last_at DESC LIMIT 200';
   const rows = db.prepare(sql).all(...args);
   const n = inbox.counts();
   res.send(adminPage(req, { title: 'Inbox', body: html`
   ${setupNotice(req)}
   <form class="zoekbox ib-zoek" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}"><input type="search" name="q" value="${q}" placeholder="Zoeken in mail (naam, e-mail of tekst)"></form>
   <div class="ib-top">
-    <div class="seg-tabs">${TABS.map(([k, l]) => html`<a class="${tab === k ? 'on' : ''}" href="/admin/inbox?tab=${k}">${l}${k === 'te-doen' && n.open ? ` (${n.open})` : ''}</a>`)}</div>
+    <div class="seg-tabs">${TABS.map(([k, l]) => html`<a class="${tab === k && !q ? 'on' : ''}" href="/admin/inbox?tab=${k}">${l}${k === 'te-doen' && n.open ? ` (${n.open})` : ''}</a>`)}</div>
     <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden">Standaardantwoorden</a> <a class="btn small ghost" href="/admin/inbox/meldingen" title="Meldingen op je telefoon">🔔 Meldingen</a></div>
   </div>
   <div class="ib-list">
@@ -89,16 +95,16 @@ r.get('/inbox', need('inbox'), (req, res) => {
         ? (t.draft_status === 'klaar' ? (m && m.needs_frank ? html`<span class="ib-tag warn">kijk mee</span>` : html`<span class="ib-tag ok">antwoord klaar</span>`) : t.draft_status === 'bezig' ? html`<span class="ib-tag">Claude schrijft…</span>` : '')
         : t.status === 'beantwoord' ? (t.last_auto ? html`<span class="ib-tag">automatisch</span>` : '')
         : html`<span class="ib-tag">${t.kind === 'klant' ? 'gearchiveerd' : t.kind}</span>`;
-      const kop = rows.some((x) => x.unread) && rows.some((x) => !x.unread)
+      const kop = !sent && rows.some((x) => x.unread) && rows.some((x) => !x.unread)
         ? (i === 0 && t.unread ? html`<h3 class="ib-kop">Ongelezen</h3>` : !t.unread && (i === 0 || rows[i - 1].unread) ? html`<h3 class="ib-kop">Gelezen</h3>` : '')
         : '';
-      const snip = String(splitQuoted(t.last_text)[0]).replace(/\s+/g, ' ').trim().slice(0, 160);
+      const snip = String(splitQuoted(sent ? t.sent_text : t.last_text)[0]).replace(/\s+/g, ' ').trim().slice(0, 160);
       return html`${kop}<a class="ib-row ${t.unread ? 'unread' : 'read'}" href="/admin/inbox/${t.id}">
-        <span class="ib-from">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}<span class="ib-naam">${t.name || t.email}</span>${t.n_msgs > 1 ? html`<span class="ib-n">${t.n_msgs}</span>` : ''}${t.last_dir === 'uit' ? html`<span class="ib-re" title="Beantwoord">↩ beantwoord</span>` : ''}</span>
+        <span class="ib-from">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}<span class="ib-naam">${sent ? "Aan: " : ""}${t.name || t.email}</span>${t.n_msgs > 1 ? html`<span class="ib-n">${t.n_msgs}</span>` : ''}${!sent && t.last_dir === 'uit' ? html`<span class="ib-re" title="Beantwoord">↩ beantwoord</span>` : ''}</span>
         <span class="ib-tekst"><span class="ib-sub">${t.subject}</span><span class="ib-snip"> – ${snip}</span></span>
         <span class="ib-tags">${t.source === 'contactformulier' ? html`<span class="ib-tag">formulier</span>` : ''}${tag}</span>
-        <span class="ib-tijd" title="${T.numDateTime(t.last_at)}">${kortTijd(t.last_at)}</span></a>`;
-    }) : html`<p class="muted">${tab === 'te-doen' ? 'Niets te doen. Alle mails zijn beantwoord.' : 'Geen mails.'}</p>`}
+        <span class="ib-tijd" title="${T.numDateTime(sent ? t.sent_at : t.last_at)}">${kortTijd(sent ? t.sent_at : t.last_at)}</span></a>`;
+    }) : html`<p class="muted">${tab === 'te-doen' ? 'Niets te doen. Alle mails zijn beantwoord.' : sent ? 'Nog niets verzonden.' : 'Geen mails.'}</p>`}
   </div>` }));
 });
 
