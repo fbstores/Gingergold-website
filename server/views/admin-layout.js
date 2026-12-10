@@ -10,6 +10,7 @@ const MENU = [
   ['/admin/bestellingen', 'Bestellingen', 'bestellingen'],
   ['/admin/klanten', 'Klanten', 'klanten'],
   ['/admin/abonnementen', 'Abonnementen', 'abonnementen'],
+  ['/admin/kortingen', 'Kortingen', 'bestellingen'],
   ['/admin/vrienden', 'Breng een vriend', 'referral'],
   ['/admin/challenge', 'Challenge', 'challenge'],
   ['/admin/batches', 'Batches', 'batches'],
@@ -35,7 +36,7 @@ function adminPage(req, { title, body, wide = false }) {
   return String(html`<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · Admin GingerGold</title><meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.svg"><link rel="manifest" href="/admin/manifest.webmanifest"><meta name="theme-color" content="#0f2a20">
-<link rel="apple-touch-icon" href="/img/admin-app-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="GG Admin"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="/css/site.css?v=7"><link rel="stylesheet" href="/css/admin.css?v=42"></head>
+<link rel="apple-touch-icon" href="/img/admin-app-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="GG Admin"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="stylesheet" href="/css/site.css?v=7"><link rel="stylesheet" href="/css/admin.css?v=43"></head>
 <body class="admin">
 <div class="a-shell ${u ? '' : 'no-side'}">
   ${u ? html`<aside class="a-side">

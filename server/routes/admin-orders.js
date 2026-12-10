@@ -157,6 +157,7 @@ r.get('/bestellingen/:id', need('bestellingen'), (req, res) => {
         // Beide als deel van de normale prijs, zodat ze optellen: staffel 10% + abo 10% = 20%.
         const ab = t && t.price > i.unit_cents ? Math.round(((t.price - i.unit_cents) / i.list_unit_cents) * 100) : 0;
         return html`<tr><td>${i.qty}× ${i.name}${p && ab ? html` <span class="gold">−${st + ab}%</span> <span class="small muted">(${st ? `staffel ${st} + ` : ''}abo ${ab})</span>` : pct ? html` <span class="gold">−${pct}%</span>` : ''}</td><td style="text-align:right">${i.unit_cents ? euro(i.unit_cents * i.qty) : 'gratis'}</td></tr>`; })}
+      ${o.korting_cents ? html`<tr><td class="small muted">Waarvan persoonlijke korting (al verrekend) <a class="small" href="/admin/kortingen">(${(require('../lib/kortingen').get(o.korting_id) || {}).code || 'korting'})</a></td><td style="text-align:right" class="small muted">${euro(o.korting_cents)}</td></tr>` : ''}
       <tr><td>Verzendkosten</td><td style="text-align:right">${euro(o.shipping_cents)}</td></tr>
       <tr><td><b>Totaal incl. btw</b></td><td style="text-align:right"><b>${euro(o.total_cents)}</b></td></tr><tr><td class="muted">waarvan btw</td><td style="text-align:right" class="muted">${euro(o.vat_cents)}</td></tr></table>
       ${o.notes ? html`<p class="small" style="white-space:pre-wrap;margin-top:10px">${o.notes}</p>` : ''}

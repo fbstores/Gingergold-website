@@ -6,6 +6,7 @@ const settings = require('../lib/settings');
 const delivery = require('../lib/delivery');
 const pricing = require('../lib/pricing');
 const referral = require('../lib/referral');
+const kortingen = require('../lib/kortingen');
 const orders = require('../lib/orders');
 const payments = require('../lib/payments');
 const mail = require('../lib/mail');
@@ -82,8 +83,12 @@ function rewardInfo(req) {
   const use = n > 0 && req.session.useRewards !== false;
   return { n, use, free: use ? n : 0 };
 }
+// Persoonlijke korting: ingevulde code, anders een korting op het e-mailadres (ingelogd of al ingevuld bij afrekenen).
+function kortingFor(req, email) {
+  return kortingen.pick({ code: req.session.kortingCode, email: email || (req.customer && req.customer.email) || (req.session.checkout && req.session.checkout.email) });
+}
 function currentQuote(req) {
-  return pricing.quote(cartItems(req), { freeShot: !!(req.customer && req.customer.free_shot_available), freeBottles: rewardInfo(req).free });
+  return pricing.quote(cartItems(req), { freeShot: !!(req.customer && req.customer.free_shot_available), freeBottles: rewardInfo(req).free, korting: kortingFor(req) });
 }
 // Vriendencode uit een deellink (?ref=CODE) 30 dagen onthouden.
 function sessionRef(req) {
@@ -116,6 +121,14 @@ r.get('/winkelmand', (req, res) => {
   const q = currentQuote(req);
   const next = delivery.firstOpenDay({ need: q.equiv });
   res.send(page(req, { title: 'Winkelmand', body: S.cartPage(req, { q, next }) }));
+});
+
+r.post('/winkelmand/korting', (req, res) => {
+  const code = String(req.body.korting_code || '').trim().toUpperCase().slice(0, 40);
+  if (!code) { delete req.session.kortingCode; return res.redirect('/winkelmand'); }
+  if (!kortingen.byCode(code)) return res.redirect('/winkelmand?korting=onbekend');
+  req.session.kortingCode = code;
+  res.redirect('/winkelmand');
 });
 
 r.get('/afrekenen', needOrdering, (req, res) => {
@@ -162,19 +175,23 @@ function upsertCustomer(d) {
 r.post('/afrekenen', needOrdering, async (req, res, next) => {
   try {
     const d = cleanAddress(req.body);
-    req.session.checkout = { ...d, referral_code: String(req.body.referral_code || '') };
+    const kcode = String(req.body.korting_code || '').trim().toUpperCase().slice(0, 40);
+    req.session.checkout = { ...d, referral_code: String(req.body.referral_code || ''), korting_code: kcode };
+    const kc = kcode ? kortingen.byCode(kcode) : null;
+    const kErr = kcode && !kc ? 'Deze kortingscode kennen we niet (of hij is verlopen).' : kc && !kortingen.fitsEmail(kc, d.email) ? 'Deze kortingscode hoort bij een ander e-mailadres.' : null;
+    if (kcode && !kErr) req.session.kortingCode = kcode; else if (!kcode) delete req.session.kortingCode;
     if (rewardInfo(req).n) req.session.useRewards = !!req.body.use_rewards;
     let q = currentQuote(req);
     if (!q.lines.length) return res.redirect('/bestellen');
     const nextDay = delivery.firstOpenDay({ need: q.equiv });
-    const err = validAddress(d) || (!nextDay.date && 'Er is geen leverdag met genoeg ruimte meer.') || q.errors[0];
+    const err = kErr || validAddress(d) || (!nextDay.date && 'Er is geen leverdag met genoeg ruimte meer.') || q.errors[0];
     const rc = referral.checkCodeForCheckout(req.body.referral_code, { email: d.email, customer: req.customer });
     const err2 = err || rc.error;
-    if (err2) return res.send(page(req, { title: 'Afrekenen', body: S.checkoutPage(req, { q, next: nextDay, values: { ...d, referral_code: String(req.body.referral_code || '') }, error: err2, customer: req.customer, ...checkoutOpts(req) }) }));
+    if (err2) return res.send(page(req, { title: 'Afrekenen', body: S.checkoutPage(req, { q, next: nextDay, values: { ...d, referral_code: String(req.body.referral_code || ''), korting_code: kcode }, error: err2, customer: req.customer, ...checkoutOpts(req) }) }));
     const customer = req.customer && req.customer.email === d.email ? req.customer : upsertCustomer(d);
     if (req.customer && req.customer.email === d.email) upsertCustomer(d);
     const free = req.customer && req.customer.id === customer.id ? rewardInfo(req).free : 0;
-    q = pricing.quote(cartItems(req), { freeShot: !!customer.free_shot_available, freeBottles: free });
+    q = pricing.quote(cartItems(req), { freeShot: !!customer.free_shot_available, freeBottles: free, korting: kortingFor(req, d.email) });
     const order = orders.create({ customer, data: d, quote: q, deliveryDate: nextDay.date, touch: lastTouch(req) });
     if (rc.ok) db.prepare('UPDATE orders SET referral_code = ? WHERE id = ?').run(rc.referrer.referral_code, order.id);
     if (free) referral.reserveForOrder(customer.id, free, order.id);
