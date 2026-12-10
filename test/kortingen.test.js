@@ -25,7 +25,13 @@ test('korting vanaf een bedrag: eronder niet, erboven wel, op de stukprijs', () 
   const veel = pricing.quote([{ product_id: fles.id, qty: 30 }]);
   const met = pricing.quote([{ product_id: fles.id, qty: 30 }], { korting: k });
   assert.ok(met.korting.cents > 0);
-  assert.strictEqual(met.lines[0].unit_cents, Math.round(veel.lines[0].unit_cents * 0.7));
+  // Staffel (20%) + 30% zou 44% zijn: begrensd op 40% van de normale prijs.
+  assert.strictEqual(met.lines[0].unit_cents, Math.ceil(fles.tiers[0].price * 0.6));
+  assert.ok(met.korting.capped);
+  const k10 = K.create({ percent: 10 });
+  const tien = pricing.quote([{ product_id: fles.id, qty: 1 }], { korting: k10 });
+  assert.strictEqual(tien.lines[0].unit_cents, Math.round(fles.tiers[0].price * 0.9));
+  assert.ok(!tien.korting.capped);
   assert.strictEqual(met.subtotal_cents, veel.subtotal_cents - met.korting.cents);
 });
 
@@ -41,14 +47,14 @@ test('pick: code van een ander e-mailadres werkt niet, eigen e-mailadres wel van
 
 test('Claude zet korting klaar als concept; alleen op Franks opmerking; code in de tekst', async () => {
   const a = inbox.storeIncoming({ from: 'piet@klant.nl', name: 'Piet Jansen', subject: 'Grote bestelling', text: 'Krijg ik korting bij 40 flessen?', messageId: '<k1@x>' });
-  next = { reply: 'Hoi Piet,\n\nJe krijgt 30% vanaf €250 met code {KORTINGSCODE}.', topic: 'korting', question_summary: 'Korting?', match: 'nieuw', knowledge_id: null, needs_frank: false, reason: 'x', korting_percent: 30, korting_min_eur: 250, korting_keer: 1 };
+  next = { reply: 'Hoi Piet,\n\nJe krijgt 30% vanaf €250 met code {KORTINGSCODE}.', topic: 'korting', question_summary: 'Korting?', match: 'nieuw', knowledge_id: null, needs_frank: false, reason: 'x', korting_percent: 30, korting_min_eur: 250, korting_keer: null };
   // Zonder opmerking van Frank: geen korting, ook al zegt Claude er een.
   let m = await ai.draft(a.threadId);
   assert.strictEqual(m.korting_id, null);
   assert.match(m.reply, /\[VUL IN/);
   m = await ai.draft(a.threadId, { instruction: 'geef hem 30% vanaf 250 euro' });
   const k = K.get(m.korting_id);
-  assert.strictEqual(k.status, 'concept'); assert.strictEqual(k.email, 'piet@klant.nl'); assert.strictEqual(k.min_cents, 25000); assert.strictEqual(k.max_uses, 1);
+  assert.strictEqual(k.status, 'concept'); assert.strictEqual(k.email, 'piet@klant.nl'); assert.strictEqual(k.min_cents, 25000); assert.strictEqual(k.max_uses, null, 'standaard altijd');
   assert.ok(m.reply.includes(k.code)); assert.ok(/^PIET\d{3}$/.test(k.code));
   assert.strictEqual(K.pick({ email: 'piet@klant.nl' }), null, 'concept geldt nog niet');
   // Opnieuw laten schrijven: oude concept-korting verdwijnt.

@@ -19,6 +19,7 @@ const DEFAULTS = {
   shipping_shots_cents: 395,               // PostNL brievenbuspakje: alleen shots
   shipping_shots_max: 6,                   // tot zoveel shots past in een brievenbuspakje
   vat_rate: 9,
+  max_korting_pct: 40,                     // Frank 10 dec: alle kortingen samen nooit meer dan 40% van de normale prijs
   // Contact en bedrijf
   whatsapp_number: '',                     // bijv. 31612345678
   contact_email: 'info@gingergold.nl',

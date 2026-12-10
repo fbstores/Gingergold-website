@@ -40,8 +40,15 @@ function quote(items, { subscription = false, freeShot = false, freeBottles = 0,
   if (korting && lines.length) {
     const before = lines.reduce((s, l) => s + l.total_cents, 0);
     if (before >= korting.min_cents) {
-      for (const l of lines) { l.unit_cents = Math.round(l.unit_cents * (100 - korting.percent) / 100); l.total_cents = l.unit_cents * l.qty; }
-      applied = { id: korting.id, code: korting.code, percent: korting.percent, min_cents: korting.min_cents, cents: before - lines.reduce((s, l) => s + l.total_cents, 0) };
+      // Frank 10 dec: alle kortingen samen (staffel, abonnement, persoonlijk) nooit meer dan max_korting_pct van de normale prijs.
+      const max = settings.get('max_korting_pct');
+      for (const l of lines) {
+        const floor = Math.ceil(l.list_unit_cents * (100 - max) / 100);
+        l.unit_cents = Math.max(Math.min(l.unit_cents, floor), Math.round(l.unit_cents * (100 - korting.percent) / 100));
+        l.total_cents = l.unit_cents * l.qty;
+      }
+      const cents = before - lines.reduce((s, l) => s + l.total_cents, 0);
+      applied = cents > 0 ? { id: korting.id, code: korting.code, percent: korting.percent, min_cents: korting.min_cents, cents, capped: lines.some((l) => l.unit_cents === Math.ceil(l.list_unit_cents * (100 - max) / 100)) } : null;
     } else kortingNote = { code: korting.code, percent: korting.percent, min_cents: korting.min_cents, short_cents: korting.min_cents - before };
   }
   if (freeShot && lines.length) {

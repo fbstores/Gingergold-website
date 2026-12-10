@@ -20,7 +20,7 @@ const SCHEMA = {
     reason: { type: 'string', description: 'Eén korte zin voor Frank: waarom dit antwoord, en wat hij moet controleren.' },
     korting_percent: { type: ['integer', 'null'], description: 'Alleen als Frank in zijn opmerking bij dit antwoord deze klant korting geeft: het percentage (1-90). Anders null.' },
     korting_min_eur: { type: ['number', 'null'], description: 'Minimaal bestelbedrag in euro voor die korting (bijv. 250 bij "vanaf €250"), 0 als er geen minimum is. null als er geen korting is.' },
-    korting_keer: { type: ['integer', 'null'], description: 'Hoe vaak de klant de korting mag gebruiken: 1 tenzij Frank iets anders zegt; null = onbeperkt (alleen als Frank zegt "altijd" of "elke bestelling").' },
+    korting_keer: { type: ['integer', 'null'], description: 'Hoe vaak de klant de korting mag gebruiken: null = altijd (standaard). Alleen een getal als Frank zegt hoe vaak, bijv. 1 bij "eenmalig" of "één keer".' },
   },
 };
 
@@ -159,7 +159,7 @@ async function draft(threadId, { instruction = '' } = {}) {
     if (instruction && out.korting_percent >= 1 && out.korting_percent <= 90) {
       const naam = String(t.name || t.email || '').split(/[\s@.]/)[0];
       const k = kort.create({ code: kort.newCode(naam || 'GG'), email: t.email, percent: out.korting_percent, minCents: Math.round((out.korting_min_eur || 0) * 100),
-        maxUses: out.korting_keer === null ? null : Math.max(1, out.korting_keer || 1), status: 'concept', note: `Uit mail: ${t.subject}`.slice(0, 200), threadId, by: 'Claude (inbox)' });
+        maxUses: out.korting_keer ? Math.max(1, out.korting_keer) : null, status: 'concept', note: `Uit mail: ${t.subject}`.slice(0, 200), threadId, by: 'Claude (inbox)' });
       out.korting_id = k.id;
       out.reply = out.reply.replace(/\{KORTINGSCODE\}/g, k.code);
     } else out.reply = out.reply.replace(/\{KORTINGSCODE\}/g, '[VUL IN: kortingscode]');

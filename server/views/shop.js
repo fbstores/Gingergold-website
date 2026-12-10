@@ -72,7 +72,7 @@ function summary(q, { deliveryDate, sub = false, frequency = null } = {}) {
   return html`<div class="summary">
     ${q.lines.map((l) => html`<div class="row"><span>${l.qty}× ${l.name}${l.unit_cents && l.unit_cents !== l.list_unit_cents ? html` <span class="muted small">à ${euro(l.unit_cents)}</span>` : ''}</span><span>${l.unit_cents ? euro(l.total_cents) : 'gratis'}</span></div>`)}
     ${q.discount_cents - (q.korting ? q.korting.cents : 0) > 0 ? html`<div class="row discount"><span>Je bespaart ${sub ? '(staffel + abonnement)' : '(staffelkorting)'}</span><span>${euro(q.discount_cents - (q.korting ? q.korting.cents : 0))}</span></div>` : ''}
-    ${q.korting ? html`<div class="row discount"><span>Jouw korting <span class="small">(${q.korting.percent}%, code ${q.korting.code})</span></span><span style="white-space:nowrap">−${euro(q.korting.cents)}</span></div>` : ''}
+    ${q.korting ? html`<div class="row discount"><span>Jouw korting <span class="small">(${q.korting.percent}%, code ${q.korting.code}${q.korting.capped ? html`; samen met de staffelkorting maximaal ${settings.get('max_korting_pct')}%` : ''})</span></span><span style="white-space:nowrap">−${euro(q.korting.cents)}</span></div>` : ''}
     ${q.korting_open ? html`<div class="row small" style="color:var(--gold-hi)"><span>Nog ${euro(q.korting_open.short_cents)} erbij, dan krijg je ${q.korting_open.percent}% korting (code ${q.korting_open.code})</span><span></span></div>` : ''}
     <div class="row"><span>Verzendkosten <span class="muted small">(${q.carrier})</span></span><span>${euro(q.shipping_cents)}</span></div>
     <div class="row total"><span>Totaal${sub ? ' per levering' : ''}</span><span>${euro(q.total_cents)}</span></div>
