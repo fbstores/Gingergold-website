@@ -14,7 +14,7 @@ const NAMES = [['Anna', 'de Boer', 'Baarn'], ['Pieter', 'Visser', 'Hilversum'], 
 function run() {
   if (process.env.NODE_ENV !== 'production') return;
   if (PROEFKLANT_VERWIJDEREN) { verwijder(); return; }
-  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); proefAboLog2(); proefReferral(); proefIps(); return; }
+  if (settings.get('proefklant_2026_12_08')) { moreTestOrders(); renumber(); zonderTest(); proefAbos(); proefAboLog(); proefAboLog2(); proefReferral(); proefIps(); proefBestelling1012(); return; }
   const fles = pricing.products().find((p) => p.kind === 'fles');
   if (!fles) return;
   db.transaction(() => {
@@ -276,6 +276,28 @@ function moreTestOrders() {
       }
     }
     settings.set('proefdata_20dagen', true);
+  })();
+}
+// Extra voorbeeldbestelling (Frank 10 dec): nieuwe klant, 3 flessen, besteld vandaag. Hoort bij de voorbeelddata (geen mail, geen factuur).
+function proefBestelling1012() {
+  if (settings.get('proefdata_bestelling_1012')) return;
+  const fles = pricing.products().find((p) => p.kind === 'fles');
+  if (!fles) return;
+  const email = 'lisa.devries@gingergold.nl';
+  db.transaction(() => {
+    let c = db.prepare('SELECT id FROM customers WHERE email = ?').get(email);
+    if (!c) c = { id: db.prepare(`INSERT INTO customers (email, first_name, last_name, street, house_number, postcode, city) VALUES (?,?,?,?,?,?,?)`)
+      .run(email, 'Lisa', 'de Vries', 'Dorpsstraat', '12', '3741 AA', 'Baarn').lastInsertRowid };
+    settings.set('proefklant_ids', [...new Set([...(settings.get('proefklant_ids') || []), c.id])]);
+    const q = pricing.quote([{ product_id: fles.id, qty: 3 }]);
+    const del = require('./delivery').firstOpenDay({ need: 3 }).date || settings.get('first_delivery_date');
+    const oid = db.prepare(`INSERT INTO orders (number, customer_id, type, status, delivery_date, email, first_name, last_name, street, house_number, postcode, city,
+      subtotal_cents, list_total_cents, discount_cents, shipping_cents, total_cents, vat_cents, carrier, payment_method, paid_at, is_first_order, created_at)
+      VALUES (?,?,'los','betaald',?,?,'Lisa','de Vries','Dorpsstraat','12','3741 AA','Baarn',?,?,?,?,?,?,?,'iDEAL',CURRENT_TIMESTAMP,1,CURRENT_TIMESTAMP)`)
+      .run(require('./orders').nextOrderNumber(), c.id, del, email, q.subtotal_cents, q.list_total_cents, q.discount_cents, q.shipping_cents, q.total_cents, q.vat_cents, q.carrier).lastInsertRowid;
+    const item = db.prepare('INSERT INTO order_items (order_id, product_id, name, kind, qty, unit_cents, list_unit_cents) VALUES (?,?,?,?,?,?,?)');
+    for (const l of q.lines) item.run(oid, l.product_id, l.name, l.kind, l.qty, l.unit_cents, l.list_unit_cents);
+    settings.set('proefdata_bestelling_1012', true);
   })();
 }
 module.exports = { run };
