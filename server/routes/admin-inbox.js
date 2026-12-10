@@ -10,6 +10,7 @@ const push = require('../lib/push');
 const worker = require('../lib/inbox-worker');
 const smtpIn = require('../lib/smtp-in');
 const voorbeeld = require('../lib/inbox-voorbeeld');
+const kortingen = require('../lib/kortingen');
 const { log, can } = require('../lib/admin-auth');
 const { html, raw } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
@@ -130,6 +131,7 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
   const mayEdit = can(req.admin, 'inbox', 'aanpassen');
   const bezig = t.draft_status === 'bezig';
   const nodig = /\[VUL IN/i.test(t.draft || '') || !!(m && m.needs_frank);
+  const kort = m && m.korting_id ? kortingen.get(m.korting_id) : null;
   const zegForm = ai.ready() ? html`<form method="post" action="/admin/inbox/${t.id}/voorstel" class="ib-zeg ${nodig ? 'nodig' : ''}">${csrf(req)}
       <label class="ib-zeg-kop" for="zeg-${t.id}">Zeg het tegen Claude</label>
       <textarea id="zeg-${t.id}" name="instruction" rows="6" placeholder="Bijv.: nee, cadeauverpakking doen we niet. Of: korter. Of: zeg dat het donderdag wordt."></textarea>
@@ -168,10 +170,12 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
       ${k ? html`<br>Gebaseerd op standaardantwoord <a href="/admin/inbox/antwoorden#k${k.id}">"${k.topic || k.question.slice(0, 40)}"</a>${m.match === 'zelfde' ? ' (zelfde vraag)' : ' (vergelijkbaar)'}.` : html`<br>Nieuwe vraag: nog geen standaardantwoord.`}
       ${/\[VUL IN/i.test(t.draft || '') ? html`<br><b>Claude weet iets niet.</b> Vertel het hieronder bij "Zeg het tegen Claude", dan schrijft Claude het antwoord opnieuw.` : ''}
     </div>` : ''}
+    ${kort && !bezig ? html`<div class="ib-korting ${kort.status}"><b>🏷️ ${kortingen.describe(kort)}</b> voor ${kort.email}, code <b>${kort.code}</b>, ${kort.max_uses ? `${kort.max_uses} keer te gebruiken` : 'onbeperkt te gebruiken'}.<br>
+      <span class="small">${kort.status === 'concept' ? 'Gaat aan zodra je dit antwoord verstuurt. De klant ziet hem dan in de winkelmand, bij afrekenen en in het account.' : kort.status === 'actief' ? 'Staat aan.' : 'Staat uit.'} <a href="/admin/kortingen">Alle kortingen</a></span></div>` : ''}
     ${nodig && !bezig ? zegForm : ''}
     ${!bezig ? html`<form method="post" action="/admin/inbox/${t.id}/versturen" class="form">${csrf(req)}
       <textarea name="text" rows="14" required>${text}</textarea>
-      <label class="check"><input type="checkbox" name="remember" value="1" ${!m || m.match !== 'zelfde' ? raw('checked') : ''}> <span>${m && m.match === 'zelfde' ? 'Vervang het standaardantwoord door deze tekst' : 'Onthoud dit antwoord, zodat Claude het de volgende keer weet'}</span></label>
+      <label class="check"><input type="checkbox" name="remember" value="1" ${(!m || m.match !== 'zelfde') && !kort ? raw('checked') : ''}> <span>${m && m.match === 'zelfde' ? 'Vervang het standaardantwoord door deze tekst' : 'Onthoud dit antwoord, zodat Claude het de volgende keer weet'}</span></label>
       <label class="check"><input type="checkbox" name="auto_ok" value="1" ${k && k.auto_ok ? raw('checked') : ''}> <span>Bij dezelfde vraag mag dit antwoord voortaan automatisch</span></label>
       <div class="ib-btns"><button class="btn">Versturen</button></div>
     </form>
@@ -205,6 +209,15 @@ r.post('/inbox/:id/versturen', edit, async (req, res) => {
     db.prepare('UPDATE inbox_threads SET draft = ? WHERE id = ?').run(text, t.id);
     return res.redirect(`/admin/inbox/${t.id}`);
   }
+  // Korting die Claude klaarzette gaat nu echt aan.
+  let kortMsg = '';
+  const kort = m && m.korting_id ? kortingen.get(m.korting_id) : null;
+  if (kort && kort.status === 'concept') {
+    kortingen.setStatus(kort.id, 'actief');
+    log(req, `korting ${kort.code} aangezet (${kortingen.describe(kort)})`, 'kortingen', kort.id);
+    kortMsg = ` Korting ${kort.code} (${kortingen.describe(kort)}) staat nu aan.`;
+  }
+  if (kort) req.body.remember = ''; // persoonlijke korting niet als standaardantwoord bewaren
   // Leren van dit antwoord.
   const lastIn = db.prepare("SELECT body_text FROM inbox_messages WHERE thread_id = ? AND direction = 'in' ORDER BY id DESC LIMIT 1").get(t.id);
   if (req.body.remember) {
@@ -212,7 +225,7 @@ r.post('/inbox/:id/versturen', edit, async (req, res) => {
     else knowledgeId = inbox.remember({ question: (m && m.question_summary) || splitQuoted(lastIn && lastIn.body_text)[0].slice(0, 500), answer: text, topic: m && m.topic, threadId: t.id, by: req.admin.name, autoOk });
   } else if (knowledgeId) db.prepare('UPDATE inbox_knowledge SET auto_ok = ? WHERE id = ?').run(autoOk ? 1 : 0, knowledgeId);
   log(req, 'mail beantwoord', 'inbox_threads', t.id, { onthouden: !!req.body.remember, automatisch: autoOk });
-  flash(req, `Verstuurd naar ${t.email}.${req.body.remember ? ' Claude onthoudt dit antwoord.' : ''}`);
+  flash(req, `Verstuurd naar ${t.email}.${kortMsg}${req.body.remember ? ' Claude onthoudt dit antwoord.' : ''}`);
   const next = db.prepare("SELECT id FROM inbox_threads WHERE kind = 'klant' AND status = 'open' AND id != ? ORDER BY last_at LIMIT 1").get(t.id);
   res.redirect(next ? `/admin/inbox/${next.id}` : '/admin/inbox');
 });
@@ -220,11 +233,12 @@ r.post('/inbox/:id/versturen', edit, async (req, res) => {
 r.post('/inbox/:id/voorstel', edit, async (req, res) => {
   const instruction = String(req.body.instruction || '').trim().slice(0, 500);
   // Iets wat Claude moet weten (geen stijlwens als "korter") bewaren we, zodat het de volgende keer vanzelf goed gaat.
-  if (instruction && req.body.onthoud && !/^(korter|langer|formeler|vriendelijker|anders|opnieuw)\.?$/i.test(instruction)) {
+  const out = await ai.draft(Number(req.params.id), { instruction });
+  // Een persoonlijke korting is geen algemeen feit: die bewaren we als korting (zie /admin/kortingen), niet als iets wat Claude onthoudt.
+  if (instruction && req.body.onthoud && !(out && out.korting_id) && !/^(korter|langer|formeler|vriendelijker|anders|opnieuw)\.?$/i.test(instruction)) {
     inbox.addFeit(instruction, { threadId: Number(req.params.id), by: req.admin.name });
     log(req, 'inbox: Claude onthoudt "' + instruction.slice(0, 80) + '"', 'inbox_threads', Number(req.params.id));
   }
-  await ai.draft(Number(req.params.id), { instruction });
   res.redirect(`/admin/inbox/${req.params.id}`);
 });
 

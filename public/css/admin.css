@@ -239,3 +239,8 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .ib-zeg-acties .btn:last-child { margin-left: auto; }
 .ib-zeg-onthoud { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .ib-zeg-onthoud input { width: 18px; height: 18px; margin: 0; }
+.ib-korting { padding: 10px 12px; border-radius: var(--radius); background: rgba(212, 175, 55, .10); border: 1px solid var(--gold, #d4af37); margin-bottom: 12px; }
+.ib-korting.uit { opacity: .6; }
+.k-list { margin: 10px 0 18px; border-top: 1px solid var(--line, rgba(255,255,255,.1)); }
+.k-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.1)); }
+.k-main { min-width: 0; font-size: .92rem; }

@@ -37,7 +37,7 @@ td { padding: 8px 4px; border-bottom: 1px solid #eee; } td.r, th.r { text-align:
   </tbody>
 </table>
 <table class="tot">
-  ${order.discount_cents ? html`<tr><td>Waarvan korting (staffel${order.type === 'abonnement' ? ' en abonnement' : ''})</td><td class="r">${euro(order.discount_cents)}</td></tr>` : ''}
+  ${order.discount_cents ? html`<tr><td>Waarvan korting (staffel${order.type === 'abonnement' ? ' en abonnement' : ''}${order.korting_cents ? ' en persoonlijke korting' : ''})</td><td class="r">${euro(order.discount_cents)}</td></tr>` : ''}
   <tr><td>Totaal excl. btw</td><td class="r">${euro(sign * (total - vat))}</td></tr>
   <tr><td>Btw ${rate}%</td><td class="r">${euro(sign * vat)}</td></tr>
   <tr class="big"><td>Totaal incl. btw</td><td class="r">${euro(sign * total)}</td></tr>

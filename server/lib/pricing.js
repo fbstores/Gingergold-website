@@ -21,7 +21,7 @@ function unitPrice(p, qty, subscription = false) {
 }
 
 // items: [{product_id, qty}] -> volledige berekening
-function quote(items, { subscription = false, freeShot = false, freeBottles = 0 } = {}) {
+function quote(items, { subscription = false, freeShot = false, freeBottles = 0, korting = null } = {}) {
   const lines = [];
   const errors = [];
   for (const it of items) {
@@ -34,6 +34,22 @@ function quote(items, { subscription = false, freeShot = false, freeBottles = 0 
     const list = p.tiers[0].price;
     lines.push({ product_id: p.id, name: p.name, kind: p.kind, qty, unit_cents: unit, list_unit_cents: list,
       total_cents: unit * qty, vat_rate: p.vat_rate, bottle_equiv: p.bottle_equiv * qty, free_reason: null });
+  }
+  // Persoonlijke korting (kortingen.js): verlaagt de stukprijs, zodat factuur en betaling vanzelf kloppen.
+  let applied = null, kortingNote = null;
+  if (korting && lines.length) {
+    const before = lines.reduce((s, l) => s + l.total_cents, 0);
+    if (before >= korting.min_cents) {
+      // Frank 10 dec: alle kortingen samen (staffel, abonnement, persoonlijk) nooit meer dan max_korting_pct van de normale prijs.
+      const max = settings.get('max_korting_pct');
+      for (const l of lines) {
+        const floor = Math.ceil(l.list_unit_cents * (100 - max) / 100);
+        l.unit_cents = Math.max(Math.min(l.unit_cents, floor), Math.round(l.unit_cents * (100 - korting.percent) / 100));
+        l.total_cents = l.unit_cents * l.qty;
+      }
+      const cents = before - lines.reduce((s, l) => s + l.total_cents, 0);
+      applied = cents > 0 ? { id: korting.id, code: korting.code, percent: korting.percent, min_cents: korting.min_cents, cents, capped: lines.some((l) => l.unit_cents === Math.ceil(l.list_unit_cents * (100 - max) / 100)) } : null;
+    } else kortingNote = { code: korting.code, percent: korting.percent, min_cents: korting.min_cents, short_cents: korting.min_cents - before };
   }
   if (freeShot && lines.length) {
     const shot = products().find((p) => p.kind === 'shot');
@@ -56,7 +72,7 @@ function quote(items, { subscription = false, freeShot = false, freeBottles = 0 
   const shots = lines.filter((l) => l.kind === 'shot').reduce((s, l) => s + l.qty, 0);
   return { lines, errors, subtotal_cents: subtotal, list_total_cents: listTotal, discount_cents: listTotal - subtotal,
     shipping_cents: shipping.cents, carrier: shipping.carrier, total_cents: total, vat_cents: vat, vat_rate: rate,
-    bottles, shots, equiv: lines.reduce((s, l) => s + l.bottle_equiv, 0) };
+    bottles, shots, equiv: lines.reduce((s, l) => s + l.bottle_equiv, 0), korting: applied, korting_open: kortingNote };
 }
 
 function shippingFor(lines) {
