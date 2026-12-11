@@ -1,7 +1,7 @@
 // Tekstpagina's. Geen gezondheidsclaims, geen "biologisch" (zie docs/websiteplan.md).
 const fs = require('fs');
 const path = require('path');
-const { html, raw } = require('../lib/html');
+const { html, raw, euro } = require('../lib/html');
 const settings = require('../lib/settings');
 const { md, section } = require('../lib/markdown');
 const { bottle } = require('./bottle');
@@ -124,6 +124,70 @@ function legal(title, extra = '') {
   </div></section>`;
 }
 
+// Algemene voorwaarden (Frank 11 dec: geen retouren, altijd een foto bij schade).
+function terms() {
+  const s = settings.all();
+  const rule = require('../lib/delivery').cutoffRule();
+  const carrier = s.carrier_bottles || 'PostNL';
+  const mail = s.contact_email;
+  const wa = s.whatsapp_number ? `WhatsApp (${s.whatsapp_number}) of ` : 'WhatsApp of ';
+  return html`${head('Juridisch', 'Algemene voorwaarden', 'Versie 11 december 2026')}<section class="section tight"><div class="wrap narrow prose">
+    <h2>1. Wie wij zijn</h2>
+    <p>${s.company_line}. Adres: ${s.address}. KvK ${s.kvk}, btw ${s.btw}. E-mail: <a href="mailto:${mail}">${mail}</a>. In deze voorwaarden heten wij "Ginger Gold" of "wij" en heet jij "de klant" of "jij".</p>
+
+    <h2>2. Wanneer gelden deze voorwaarden</h2>
+    <p>Deze voorwaarden gelden voor elk aanbod van Ginger Gold en voor elke bestelling en elk abonnement via gingergold.nl. Door te bestellen ga je ermee akkoord. Afspraken die afwijken gelden alleen als we ze schriftelijk (ook per e-mail) met je hebben gemaakt.</p>
+
+    <h2>3. Aanbod en prijzen</h2>
+    <p>Alle prijzen zijn in euro's en inclusief btw. Verzendkosten staan apart vermeld voordat je bestelt: ${euro(s.shipping_cents)} voor een pakket met flessen en ${euro(s.shipping_shots_cents)} voor een brievenbuspakje met alleen shots (tot ${s.shipping_shots_max} stuks), tenzij op de website anders staat. Kortingen (staffelkorting, abonnementskorting, kortingscodes) zie je in je winkelmand. Een duidelijke vergissing in een prijs of omschrijving (bijvoorbeeld een typfout) bindt ons niet.</p>
+
+    <h2>4. Bestellen</h2>
+    <p>De overeenkomst komt tot stand zodra je bestelling is betaald. Je krijgt dan een bevestiging per e-mail. We mogen een bestelling weigeren of annuleren, bijvoorbeeld als een verzenddag vol is, bij vermoeden van misbruik of als we niet kunnen leveren. Heb je dan al betaald, dan krijg je het volledige bedrag terug.</p>
+
+    <h2>5. Betalen</h2>
+    <p>Je betaalt vooraf, via onze betaalprovider ICEPAY (bijvoorbeeld met iDEAL | Wero of een creditcard). We bewaren zelf geen bank- of kaartgegevens. Bij een abonnement geef je toestemming om elke levering automatisch af te schrijven via het betaalmiddel dat je bij de eerste bestelling hebt gekozen.</p>
+
+    <h2>6. Verzending en levering</h2>
+    <p>We persen vers en versturen op vaste verzenddagen. Bij je bestelling zie je op welke verzenddag je bestelling meegaat. Bestellingen die binnen zijn vóór ${rule} gaan mee met de eerstvolgende verzenddag. We versturen met ${carrier}, alleen binnen Nederland. De bezorgtijd van ${carrier} is meestal 1 werkdag, maar daar hebben we geen invloed op.</p>
+    <p>Zorg dat je adres klopt en dat er iemand is om het pakket aan te nemen, of dat het in de brievenbus past (shots). Komt een pakket niet aan doordat het adres onjuist is, of wordt het niet opgehaald en gaat het terug, dan kunnen we het geld niet terugbetalen: het sap is dan niet meer goed.</p>
+
+    <h2>7. Geen herroepingsrecht en geen retouren</h2>
+    <p>Ginger Gold is een vers, rauw product dat snel bederft. Daarom geldt het wettelijke herroepingsrecht (de bedenktijd van 14 dagen) niet (artikel 6:230p onder f van het Burgerlijk Wetboek). We nemen geen retouren aan. Twijfel je? Begin dan met een klein flesje of een shot.</p>
+
+    <h2>8. Schade of iets mis met je bestelling</h2>
+    <p>Controleer je pakket zodra je het ontvangt. Is er iets kapot, lek, of klopt de bestelling niet? Meld het binnen 48 uur na ontvangst via ${wa}e-mail (<a href="mailto:${mail}">${mail}</a>), met je bestelnummer en <strong>altijd een foto</strong> van de schade of van wat je hebt ontvangen. Zonder foto kunnen we een melding niet afhandelen. Terugsturen is niet nodig.</p>
+    <p>Klopt je melding, dan sturen we met de eerstvolgende verzenddag kosteloos een nieuwe fles of shot, of krijg je het bedrag van dat product terug. Jij mag kiezen.</p>
+
+    <h2>9. Bewaren en houdbaarheid</h2>
+    <p>Bewaar Ginger Gold gekoeld (2 tot 7 °C), ook direct na ontvangst, en dicht na openen. Op het etiket staat tot wanneer het houdbaar is (maximaal 31 dagen na productie). Het is een natuurproduct: kleur, smaak en bezinksel kunnen per batch iets verschillen; schud voor gebruik. Voor problemen door verkeerd bewaren zijn we niet verantwoordelijk.</p>
+
+    <h2>10. Abonnementen</h2>
+    <ul>
+      <li>Met een abonnement krijg je elke 1, 2, 3 of 4 weken een levering op een vaste verzenddag. De korting die bij het abonnement hoort, zie je bij het afsluiten.</li>
+      <li>In je account kun je zelf een levering overslaan of verschuiven, je abonnement aanpassen, pauzeren of opzeggen. Wat je vóór ${rule} (de besteltermijn van een verzenddag) wijzigt, geldt al voor die verzenddag.</li>
+      <li>Na de besteltermijn wordt de levering voor die verzenddag klaargezet en afgeschreven. Die levering kun je dan niet meer wijzigen of annuleren.</li>
+      <li>Opzeggen kan altijd, zonder opzegtermijn en zonder kosten. Er volgen daarna geen nieuwe leveringen en afschrijvingen.</li>
+      <li>Lukt een afschrijving niet, dan sturen we die levering niet en krijg je een e-mail. Na een paar mislukte pogingen kunnen we het abonnement stoppen.</li>
+      <li>Veranderen de prijzen van je abonnement, dan laten we je dat minimaal 30 dagen van tevoren per e-mail weten. Je kunt dan kosteloos opzeggen.</li>
+    </ul>
+
+    <h2>11. Acties en Breng een vriend</h2>
+    <p>Voor Breng een vriend gelden de <a href="/actievoorwaarden">actievoorwaarden Breng een vriend</a> en voor de #GingerGoldChallenge de <a href="/challenge/voorwaarden">actievoorwaarden van de challenge</a>. Kortingscodes zijn eenmalig te gebruiken tenzij anders vermeld, niet in te wisselen voor geld en niet te combineren met andere acties, tenzij anders vermeld.</p>
+
+    <h2>12. Aansprakelijkheid</h2>
+    <p>Onze aansprakelijkheid is beperkt tot het bedrag dat je voor de betreffende bestelling hebt betaald. Dit geldt niet als de schade het gevolg is van opzet of grove schuld van Ginger Gold. Ginger Gold bevat gember en citroen; lees bij een allergie of als je twijfelt het etiket en raadpleeg je arts.</p>
+
+    <h2>13. Privacy</h2>
+    <p>Hoe we met je gegevens omgaan, lees je in onze <a href="/privacy">privacyverklaring</a>.</p>
+
+    <h2>14. Klachten</h2>
+    <p>Heb je een klacht? Stuur ons een bericht via ${wa}e-mail. We reageren binnen 3 werkdagen en zoeken samen met je naar een oplossing. Komen we er samen niet uit, dan kun je naar de bevoegde rechter in Nederland.</p>
+
+    <h2>15. Toepasselijk recht en wijzigingen</h2>
+    <p>Op deze voorwaarden en alle bestellingen is Nederlands recht van toepassing. We mogen deze voorwaarden aanpassen. Voor een bestelling geldt de versie die op de website stond op het moment dat je bestelde. Voor lopende abonnementen laten we belangrijke wijzigingen minimaal 30 dagen van tevoren weten.</p>
+  </div></section>`;
+}
+
 function contact(req, { sent }) {
   const s = settings.all();
   const wa = s.whatsapp_number ? `https://wa.me/${s.whatsapp_number.replace(/\D/g, '')}` : null;
@@ -146,4 +210,4 @@ function contact(req, { sent }) {
 </div></section>`;
 }
 
-module.exports = { FAQ, story, ingredients, faq, referral, referralTerms, contact, terms: legal('Algemene voorwaarden'), privacy: legal('Privacyverklaring', PRIVACY_REFERRAL + require('./challenge').PRIVACY) };
+module.exports = { FAQ, story, ingredients, faq, referral, referralTerms, contact, terms, privacy: legal('Privacyverklaring', PRIVACY_REFERRAL + require('./challenge').PRIVACY) };
