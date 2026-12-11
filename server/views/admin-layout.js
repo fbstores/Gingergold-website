@@ -51,7 +51,7 @@ function adminPage(req, { title, body, wide = false }) {
     ${body}
   </main>
 </div>
-<script src="/js/admin.js?v=10" defer></script>
+<script src="/js/admin.js?v=11" defer></script>
 </body></html>`);
 }
 
