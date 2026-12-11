@@ -120,7 +120,7 @@ function subCard(req, s) {
     <p class="muted small" style="margin-top:6px">${its.map((i) => { const p = pricing.product(i.product_id); return p ? `${i.qty}× ${p.name}` : ''; }).join(', ')}${ex.length ? ` · eenmalig extra: ${ex.map((i) => `${i.qty}× ${(pricing.product(i.product_id) || {}).name}`).join(', ')}` : ''} · ${euro(q.total_cents)} per levering</p>
     ${s.payment_label ? html`<p class="muted small">Betaalmethode: ${s.payment_label}</p>` : ''}
     ${s.status === 'actief' ? html`
-      <div class="alert"><b>Volgende levering: ${T.nice(s.next_delivery)}</b><br><span class="small">${editable ? `Wijzigen kan tot ${delivery.cutoffText(s.next_delivery)}.` : 'Deze levering wordt al voorbereid en kan niet meer gewijzigd worden.'}</span></div>
+      <div class="alert"><b>Volgende verzenddag: ${T.nice(s.next_delivery)}</b><br><span class="small">${editable ? `Wijzigen kan tot ${delivery.cutoffText(s.next_delivery)}.` : 'Deze levering wordt al voorbereid en kan niet meer gewijzigd worden.'}</span></div>
       ${editable ? html`
       <div class="row-actions">
         <form method="post" action="${act('overslaan')}">${csrf(req)}<button class="btn small">Volgende overslaan</button></form>

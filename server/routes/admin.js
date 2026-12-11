@@ -155,7 +155,7 @@ r.get('/', need('dashboard'), (req, res) => {
   </div>
   ${chartPanel(chartQuery(req), { periode: req.query.periode, dag: req.query.dag })}
   <div class="panel small">
-    ${nd ? html`Eerstvolgende leverdag: <a href="/admin/pakdag?date=${nd}"><b>${T.num(nd)}</b></a> · ${(Math.round(delivery.used(nd) * 10) / 10).toLocaleString('nl-NL')} van ${delivery.capacity(nd)} flessen-equivalent` : html`<span class="muted">Geen leverdag gepland.</span>`}
+    ${nd ? html`Eerstvolgende verzenddag: <a href="/admin/pakdag?date=${nd}"><b>${T.num(nd)}</b></a> · ${(Math.round(delivery.used(nd) * 10) / 10).toLocaleString('nl-NL')} van ${delivery.capacity(nd)} flessen-equivalent` : html`<span class="muted">Geen leverdag gepland.</span>`}
     · ${db.prepare("SELECT COUNT(*) n FROM subscriptions WHERE status = 'actief'").get().n} actieve abonnementen
     ${openItems.length ? html`<br>${openItems.map(([l, [n, href]]) => html`<a href="${href}">${l}: <b>${n}</b></a> `)}` : ''}
   </div>` }));
