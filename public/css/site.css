@@ -272,3 +272,15 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 600; margin
 .product .pic .prod-photo { height: 100%; width: auto; max-width: 100%; object-fit: cover; border-radius: 12px; filter: none; }
 .pair .duo-photo { display: block; width: 100%; max-width: 420px; height: auto; border-radius: 16px; filter: none; }
 @media (max-width: 800px) { .hero-visual { padding-bottom: 0; } }
+
+/* Winkelmand: aantallen aanpassen en verwijderen (Frank 11 dec) */
+.cart-edit { margin-bottom: 14px; display: grid; gap: 10px; }
+.ce-row { display: flex; align-items: center; gap: 12px; background: rgba(0,0,0,.18); border: 1px solid var(--ink-line); border-radius: 12px; padding: 10px 14px; }
+.ce-name { flex: 1; font-weight: 600; }
+.ce-qty { display: inline-flex; align-items: center; gap: 10px; }
+.ce-qty b { min-width: 22px; text-align: center; }
+.ce-f { margin: 0; display: inline; }
+.ce-b { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--gold-lo); background: transparent; color: var(--gold-hi); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.ce-b:hover { background: rgba(212,175,90,.12); }
+.ce-del { background: none; border: 0; color: #e9a39b; font-size: .85rem; text-decoration: underline; cursor: pointer; padding: 4px; }
+@media (max-width: 480px) { .ce-row { flex-wrap: wrap; } .ce-name { flex-basis: 100%; } .ce-del { margin-left: auto; } }

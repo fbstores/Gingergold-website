@@ -123,6 +123,17 @@ r.get('/winkelmand', (req, res) => {
   res.send(page(req, { title: 'Winkelmand', body: S.cartPage(req, { q, next }) }));
 });
 
+// Aantal van één product in de winkelmand zetten (0 = verwijderen).
+r.post('/winkelmand/aantal', (req, res) => {
+  const id = Number(req.body.product_id);
+  const qty = Math.max(0, Math.min(500, Math.floor(Number(req.body.qty) || 0)));
+  if (pricing.products().some((p) => p.id === id)) {
+    const cart = { ...(req.session.cart || {}) };
+    if (qty) cart[id] = qty; else delete cart[id];
+    req.session.cart = cart;
+  }
+  res.redirect(303, '/winkelmand');
+});
 r.post('/winkelmand/korting', (req, res) => {
   const code = String(req.body.korting_code || '').trim().toUpperCase().slice(0, 40);
   if (!code) { delete req.session.kortingCode; return res.redirect('/winkelmand'); }
