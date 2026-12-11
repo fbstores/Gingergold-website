@@ -85,10 +85,11 @@ document.querySelectorAll('.gg-chart').forEach(function (svg) {
 
 // Leverkalender: schakelaar per dag (Frank 9 dec), slaat direct op zonder de pagina te herladen.
 function ggSwitch(cb) {
+  // let op: f.action is het verborgen veld 'action', dus de url via getAttribute (anders sprong de pagina na een reload naar boven)
   var f = cb.form, act = f.querySelector('[name=action]');
   act.value = cb.checked ? 'openen' : 'sluiten';
   cb.disabled = true;
-  fetch(f.action, { method: 'POST', headers: { 'x-requested-with': 'fetch', 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)), credentials: 'same-origin' })
+  fetch(f.getAttribute('action'), { method: 'POST', headers: { 'x-requested-with': 'fetch', 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(f)), credentials: 'same-origin' })
     .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
     .then(function (j) { cb.checked = j.open; act.value = j.open ? 'sluiten' : 'openen'; cb.disabled = false; })
     .catch(function () { f.submit(); });
