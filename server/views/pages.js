@@ -4,7 +4,7 @@ const T = require('../lib/time');
 const settings = require('../lib/settings');
 const delivery = require('../lib/delivery');
 const pricing = require('../lib/pricing');
-const { bottle, heroPhoto } = require('./bottle');
+const { bottle, heroPhoto, naturePhoto } = require('./bottle');
 const CH = require('../lib/challenge');
 const { featuredBlock } = require('./challenge');
 
@@ -157,11 +157,15 @@ function home(req) {
 </section>
 
 <section class="section green2">
-  <div class="wrap narrow center">
-    <p class="eyebrow">Ons verhaal</p>
-    <h2>"Lekker, maar waar is de kracht?"</h2>
-    <p>Dat dacht Frank elke keer als hij gembersap kocht. Dus ging hij zelf persen. Veel sterker, veel lekkerder, en een kleur als goud. Zo kwam de naam Ginger Gold.</p>
-    <a class="btn ghost" href="/ons-verhaal">Lees het hele verhaal</a>
+  <div class="wrap grid2 story-photo">
+    <div>${naturePhoto()}</div>
+    <div>
+      <p class="eyebrow">Ons verhaal</p>
+      <h2>"Lekker, maar waar is de kracht?"</h2>
+      <p>Dat dacht Frank elke keer als hij gembersap kocht. Dus ging hij zelf persen. Veel sterker, veel lekkerder, en een kleur als goud. Zo kwam de naam Ginger Gold.</p>
+      <p class="muted">Alleen gember en citroen. Verder niets.</p>
+      <a class="btn ghost" href="/ons-verhaal">Lees het hele verhaal</a>
+    </div>
   </div>
 </section>
 

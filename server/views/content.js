@@ -4,7 +4,7 @@ const path = require('path');
 const { html, raw, euro } = require('../lib/html');
 const settings = require('../lib/settings');
 const { md, section } = require('../lib/markdown');
-const { bottle } = require('./bottle');
+const { bottle, naturePhoto } = require('./bottle');
 
 const referralDoc = () => fs.readFileSync(path.join(__dirname, '../../docs/referral-voorwaarden-en-faq.md'), 'utf8');
 const head = (eyebrow, title, sub) => html`<section class="page-head"><div class="wrap narrow"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1>${sub ? html`<p class="muted">${sub}</p>` : ''}</div></section>`;
@@ -13,7 +13,7 @@ function story() {
   const organic = settings.get('organic_enabled');
   return html`${head('Ons verhaal', raw('Ik hou van pittig. <span class="gold">Echt pittig.</span>'))}
 <section class="section tight"><div class="wrap narrow story prose">
-  <div class="video-ph" style="aspect-ratio:4/3;margin-bottom:32px"><div><span class="placeholder-note">Plek voor foto</span><br>Foto van Frank met de juicer of een fles</div></div>
+  <div style="margin-bottom:32px">${naturePhoto()}</div>
   <p>Ik ben Frank, en ik hou van pittig. Echt pittig.</p>
   <p>Jaren geleden begon ik zelf gember te raspen. Later kocht ik gembersap van verschillende merken. Maar elke keer dacht ik hetzelfde: lekker, maar waar is de kracht? En dat voor zo'n klein flesje, voor zoveel geld.</p>
   <p>Dus kocht ik een tweedehands slow juicer en ging ik zelf persen, ${organic ? 'met biologische gember uit Peru' : 'met Peruaanse gember'}. Het verschil was enorm. Veel sterker. Veel lekkerder. En die kleur: geen lichtgeel, maar diep goud. Zo kwam de naam Ginger Gold.</p>
