@@ -61,17 +61,21 @@ function home(req) {
       <p class="eyebrow">Ginger Gold · gembersap met citroen</p>
       <h1>De <span class="gold">sterkste</span> gembersap van Nederland</h1>
       <p class="tagline">Puur. Alleen gember &amp; citroen. Verder niets!</p>
-      <div class="ratio" aria-label="90 procent gember, 10 procent citroen">
-        <div class="ratio-bar" aria-hidden="true"><span></span><span></span></div>
-        <div class="ratio-legend" aria-hidden="true"><span>90% gember</span><span>10% citroen</span></div>
-      </div>
-      <ul class="facts"><li>Rauw geperst</li><li>Niet verhit</li><li>Megasterk</li><li>In glas</li></ul>
       <div class="actions">
         ${b.orderingOpen ? html`<a class="btn" href="/bestellen">Bestel nu</a>` : html`<a class="btn" href="#wachtlijst">Zet me op de wachtlijst</a>`}
         <a class="btn ghost" href="/abonnement">Abonnement</a>
       </div>
-      ${nextDeliveryBox()}
     </div>
+  </div>
+</section>
+<section class="hero-strip">
+  <div class="wrap hero-strip-in">
+    <div class="ratio" aria-label="90 procent gember, 10 procent citroen">
+      <div class="ratio-bar" aria-hidden="true"><span></span><span></span></div>
+      <div class="ratio-legend" aria-hidden="true"><span>90% gember</span><span>10% citroen</span></div>
+    </div>
+    <ul class="facts"><li>Rauw geperst</li><li>Niet verhit</li><li>Megasterk</li><li>In glas</li></ul>
+    ${nextDeliveryBox()}
   </div>
 </section>
 

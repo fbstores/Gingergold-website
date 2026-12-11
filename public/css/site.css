@@ -246,17 +246,28 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 600; margin
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* Foto's (Frank 11 dec) */
-/* Hero met foto over de hele breedte (Frank 11 dec) */
-.hero-full { background: #0b0d08; min-height: min(86vh, 760px); display: flex; align-items: center; padding: 72px 0; }
-.hero-full .hero-bg { position: absolute; top: 0; right: 0; width: 68%; height: 100%; object-fit: cover; object-position: 100% 50%; }
-.hero-full .hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #0b0d08 40%, rgba(11,13,8,.8) 47%, rgba(11,13,8,0) 58%), linear-gradient(0deg, rgba(11,13,8,.5), rgba(11,13,8,0) 25%); }
+/* Hero met foto over de hele breedte (Frank 11 dec): foto vol in beeld, compacte tekst linksonder */
+.hero-full { background: #0b0d08; height: min(48vw, calc(100vh - 110px)); min-height: 520px; display: flex; align-items: center; padding: 0; }
+.hero-full .hero-bg { position: absolute; top: 0; right: 0; width: 72%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+.hero-full .hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #0b0d08 28%, rgba(11,13,8,.6) 34%, rgba(11,13,8,0) 42%); }
 .hero-full .hero-inner { position: relative; z-index: 1; width: 100%; }
-.hero-full .hero-inner > div { max-width: 560px; }
+.hero-full .hero-inner > div { max-width: 380px; }
+.hero-full h1 { font-size: clamp(2rem, 3.2vw, 2.9rem); margin-bottom: 10px; }
+.hero-full .tagline { font-size: 1.1rem; margin-bottom: 18px; }
+.hero-full .eyebrow { margin-bottom: 8px; }
+.hero-strip { background: var(--green-deep); border-bottom: 1px solid rgba(212,175,90,.18); padding: 22px 0; }
+.hero-strip-in { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; }
+.hero-strip .ratio { flex: 0 1 340px; margin: 0; }
+.hero-strip .facts { margin: 0; }
+.hero-strip-in > :last-child { flex: 1 1 100%; margin: 0; }
 @media (max-width: 800px) {
-  .hero-full { display: block; min-height: 0; padding: 0 0 40px; }
+  .hero-full { display: block; height: auto; min-height: 0; padding: 0 0 28px; }
   .hero-full .hero-bg { position: relative; inset: auto; width: 100%; height: 78vw; object-position: 55% 60%; }
   .hero-full .hero-shade { inset: 0 0 auto 0; height: 78vw; background: linear-gradient(0deg, #0b0d08 0%, rgba(11,13,8,0) 35%); }
-  .hero-full .hero-inner { margin-top: -28px; }
+  .hero-full .hero-inner { margin-top: -18px; }
+  .hero-full h1 { font-size: 2.1rem; }
+  .hero-strip .ratio { flex-basis: 100%; }
+}
 }
 .product .pic .prod-photo { height: 100%; width: auto; max-width: 100%; object-fit: cover; border-radius: 12px; filter: none; }
 .pair .duo-photo { display: block; width: 100%; max-width: 420px; height: auto; border-radius: 16px; filter: none; }
