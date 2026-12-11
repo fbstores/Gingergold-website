@@ -9,7 +9,7 @@ const settings = require('./settings');
 db.exec(`
 CREATE TABLE IF NOT EXISTS inbox_threads (
   id INTEGER PRIMARY KEY, email TEXT NOT NULL COLLATE NOCASE, name TEXT, subject TEXT,
-  source TEXT NOT NULL DEFAULT 'mail',      -- mail of contactformulier
+  source TEXT NOT NULL DEFAULT 'mail',      -- mail, contactformulier of whatsapp
   kind TEXT NOT NULL DEFAULT 'klant',       -- klant, automatisch (bounce/nieuwsbrief), spam
   status TEXT NOT NULL DEFAULT 'open',      -- open (wacht op Frank), beantwoord, gearchiveerd
   unread INTEGER NOT NULL DEFAULT 1, customer_id INTEGER,
@@ -173,14 +173,23 @@ async function reply(threadId, text, { adminUserId = null, auto = false, knowled
   const id = Number(ins.lastInsertRowid);
   // Voorbeeldmails (om de inbox te bekijken) gaan nooit echt de deur uit.
   const voorbeeld = t.source === 'voorbeeld' || /@example\.(com|org|net)$/i.test(t.email);
-  const tr = voorbeeld ? { sendMail: async () => ({}) } : transport();
+  const wa = require('./whatsapp');
+  const viaWa = !voorbeeld && wa.isWa(t);
+  const tr = voorbeeld ? { sendMail: async () => ({}) } : viaWa ? null : transport();
   try {
+    if (viaWa) {
+      // WhatsApp: alleen binnen 24 uur na het laatste bericht van de klant (regel van Meta).
+      if (!wa.windowOpen(t)) throw new Error('Het laatste bericht van deze klant is meer dan 24 uur oud. WhatsApp staat dan geen gewoon antwoord meer toe. Bel of mail de klant, of wacht tot die opnieuw appt.');
+      const waId = await wa.send(wa.phoneOf(t), body);
+      db.prepare('UPDATE inbox_messages SET message_id = ?, subject = NULL WHERE id = ?').run(waId || messageId, id);
+    } else {
     if (!tr) throw new Error('Versturen is nog niet gekoppeld (Mailservice-gegevens ontbreken).');
     await tr.sendMail({
       from: { name: 'Ginger Gold', address: c.address }, to: t.email, subject, text: body + (t.source === 'mail' ? quote(last) : ''),
       messageId, inReplyTo: last && last.message_id ? last.message_id : undefined, references: allRefs.length ? allRefs : undefined,
       headers: auto ? { 'Auto-Submitted': 'auto-replied' } : undefined,
     });
+    }
     db.prepare("UPDATE inbox_messages SET status = 'verstuurd', sent_at = CURRENT_TIMESTAMP WHERE id = ?").run(id);
     db.prepare(`UPDATE inbox_threads SET status = 'beantwoord', unread = 0, draft = NULL, draft_meta = NULL, draft_status = 'geen', last_at = CURRENT_TIMESTAMP,
       auto_replies = CASE WHEN ? THEN auto_replies + 1 ELSE 0 END WHERE id = ?`).run(auto ? 1 : 0, threadId);

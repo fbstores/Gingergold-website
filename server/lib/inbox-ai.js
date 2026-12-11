@@ -129,6 +129,12 @@ function setClient(c) { clientOverride = c; }
 const ready = () => Boolean(clientOverride || inbox.config().anthropicKey) && settings.get('inbox_ai_enabled');
 
 // Maak een voorstel voor een gesprek. instruction = extra wens van Frank ("korter", "zeg dat het donderdag wordt").
+// WhatsApp-gesprek: korting op het e-mailadres van de klant als we die kennen, anders alleen met de code.
+function kortMail(t) {
+  const c = t.customer_id ? db.prepare('SELECT email FROM customers WHERE id = ?').get(t.customer_id) : null;
+  return c ? c.email : null;
+}
+
 async function draft(threadId, { instruction = '' } = {}) {
   const t = db.prepare('SELECT * FROM inbox_threads WHERE id = ?').get(threadId);
   const c = client();
@@ -138,7 +144,9 @@ async function draft(threadId, { instruction = '' } = {}) {
     // Voorbeeldmails (om de inbox te testen) behandelen we precies als een echte klantmail.
     const vb = t.source === 'voorbeeld';
     const about = vb ? 'Klant zonder gegevens in het systeem. Ga uit van wat de klant zelf schrijft (heeft de klant het over een abonnement of bestelling, dan bestaat die).' : customerBlock(t);
-    const user = `# Wat Frank heeft verteld (klopt altijd; gaat voor op andere informatie)\n${feitenBlock()}\n\n# Goedgekeurde antwoorden\n${knowledgeBlock()}\n\n# Over deze afzender (${vb ? '' : t.email}${t.name ? (vb ? '' : ', ') + t.name : ''})\n${about}\n\n# Het gesprek (oudste eerst; binnengekomen via ${vb ? 'mail' : t.source})\nOnderwerp: ${t.subject}\n${conversation(threadId)}\n\nSchrijf een voorstel voor het antwoord op de laatste mail van de klant.${instruction ? `\n\nFrank zegt over dit antwoord: "${instruction}". Verwerk dit in een volledig, netjes geschreven antwoord in de gewone toon. Gebruik het om de [VUL IN]-stukken in te vullen en laat geen [VUL IN] staan waar dit het antwoord geeft.\n\nGeeft Frank deze klant hier korting? Vul dan korting_percent, korting_min_eur en korting_keer in. De winkel zet die korting dan echt klaar voor het e-mailadres van deze klant. Schrijf in het antwoord dat de korting vanzelf wordt verrekend als de klant bestelt met dit e-mailadres, en noem de code letterlijk als {KORTINGSCODE} (die vult de winkel in). Geeft Frank geen korting, zet die drie velden dan op null.` : '\n\nZet korting_percent, korting_min_eur en korting_keer op null.'}`;
+    const isWa = t.source === 'whatsapp';
+    const waStijl = isWa ? `\n\nDit is een WhatsApp-bericht, geen mail. Schrijf kort en persoonlijk zoals in een chat: geen aanhef met komma op een eigen regel nodig, geen ondertekening en geen "Met vriendelijke groet" (de regel "Eindig altijd precies met" geldt hier niet). Eén tot een paar korte zinnen. Eindig eventueel met "Groetjes, Frank".` : '';
+    const user = `# Wat Frank heeft verteld (klopt altijd; gaat voor op andere informatie)\n${feitenBlock()}\n\n# Goedgekeurde antwoorden\n${knowledgeBlock()}\n\n# Over deze afzender (${vb ? '' : t.email}${t.name ? (vb ? '' : ', ') + t.name : ''})\n${about}\n\n# Het gesprek (oudste eerst; binnengekomen via ${vb ? 'mail' : t.source})\nOnderwerp: ${t.subject}\n${conversation(threadId)}\n\nSchrijf een voorstel voor het antwoord op de laatste ${isWa ? 'WhatsApp-bericht' : 'mail'} van de klant.${waStijl}${instruction ? `\n\nFrank zegt over dit antwoord: "${instruction}". Verwerk dit in een volledig, netjes geschreven antwoord in de gewone toon. Gebruik het om de [VUL IN]-stukken in te vullen en laat geen [VUL IN] staan waar dit het antwoord geeft.\n\nGeeft Frank deze klant hier korting? Vul dan korting_percent, korting_min_eur en korting_keer in. De winkel zet die korting dan echt klaar voor het e-mailadres van deze klant. Schrijf in het antwoord dat de korting vanzelf wordt verrekend als de klant bestelt met ${isWa ? 'de code' : 'dit e-mailadres'}, en noem de code letterlijk als {KORTINGSCODE} (die vult de winkel in). Geeft Frank geen korting, zet die drie velden dan op null.` : '\n\nZet korting_percent, korting_min_eur en korting_keer op null.'}`;
     const res = await c.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
@@ -157,8 +165,8 @@ async function draft(threadId, { instruction = '' } = {}) {
     if (oud) kort.remove(oud); // vorige concept-korting van dit gesprek vervalt
     out.korting_id = null;
     if (instruction && out.korting_percent >= 1 && out.korting_percent <= 90) {
-      const naam = String(t.name || t.email || '').split(/[\s@.]/)[0];
-      const k = kort.create({ code: kort.newCode(naam || 'GG'), email: t.email, percent: out.korting_percent, minCents: Math.round((out.korting_min_eur || 0) * 100),
+      const naam = isWa && !t.name ? 'GG' : String(t.name || t.email || '').split(/[\s@.]/)[0];
+      const k = kort.create({ code: kort.newCode(naam || 'GG'), email: isWa ? kortMail(t) : t.email, percent: out.korting_percent, minCents: Math.round((out.korting_min_eur || 0) * 100),
         maxUses: out.korting_keer ? Math.max(1, out.korting_keer) : null, status: 'concept', note: `Uit mail: ${t.subject}`.slice(0, 200), threadId, by: 'Claude (inbox)' });
       out.korting_id = k.id;
       out.reply = out.reply.replace(/\{KORTINGSCODE\}/g, k.code);

@@ -11,6 +11,8 @@ const worker = require('../lib/inbox-worker');
 const smtpIn = require('../lib/smtp-in');
 const voorbeeld = require('../lib/inbox-voorbeeld');
 const kortingen = require('../lib/kortingen');
+const wa = require('../lib/whatsapp');
+const who = (t) => t.name || (wa.isWa(t) ? wa.nicePhone(t.email) : t.email);
 const { log, can } = require('../lib/admin-auth');
 const { html, raw } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
@@ -101,9 +103,9 @@ r.get('/inbox', need('inbox'), (req, res) => {
         : '';
       const snip = String(splitQuoted(sent ? t.sent_text : t.last_text)[0]).replace(/\s+/g, ' ').trim().slice(0, 160);
       return html`${kop}<a class="ib-row ${t.unread ? 'unread' : 'read'}" href="/admin/inbox/${t.id}">
-        <span class="ib-from">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}<span class="ib-naam">${sent ? "Aan: " : ""}${t.name || t.email}</span>${t.n_msgs > 1 ? html`<span class="ib-n" title="${t.n_msgs} berichten in dit gesprek">${t.n_msgs}</span>` : ''}${!sent && t.last_dir === 'uit' ? html`<span class="ib-re" title="Beantwoord">↩ beantwoord</span>` : ''}</span>
+        <span class="ib-from">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}<span class="ib-naam">${sent ? "Aan: " : ""}${who(t)}</span>${t.n_msgs > 1 ? html`<span class="ib-n" title="${t.n_msgs} berichten in dit gesprek">${t.n_msgs}</span>` : ''}${!sent && t.last_dir === 'uit' ? html`<span class="ib-re" title="Beantwoord">↩ beantwoord</span>` : ''}</span>
         <span class="ib-tekst"><span class="ib-sub">${t.subject}</span><span class="ib-snip"> – ${snip}</span></span>
-        <span class="ib-tags">${t.source === 'contactformulier' ? html`<span class="ib-tag">formulier</span>` : ''}${tag}</span>
+        <span class="ib-tags">${t.source === 'contactformulier' ? html`<span class="ib-tag">formulier</span>` : t.source === 'whatsapp' ? html`<span class="ib-tag wa">WhatsApp</span>` : ''}${tag}</span>
         <span class="ib-tijd" title="${T.numDateTime(sent ? t.sent_at : t.last_at)}">${kortTijd(sent ? t.sent_at : t.last_at)}</span></a>`;
     }) : html`<p class="muted">${tab === 'te-doen' ? 'Niets te doen. Alle mails zijn beantwoord.' : sent ? 'Nog niets verzonden.' : 'Geen mails.'}</p>`}
   </div>` }));
@@ -140,11 +142,13 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
         <label class="ib-zeg-onthoud" title="Claude onthoudt dit en weet het de volgende keer zelf"><input type="checkbox" name="onthoud" value="1" checked> Onthouden</label>
         <button class="btn small">Herschrijf het antwoord</button>
       </div></form>` : '';
-  const text = t.draft || (t.draft_status === 'mislukt' || !ai.ready() ? 'Hoi' + (t.name ? ' ' + t.name.split(' ')[0] : '') + ',\n\n\n\n' + settings.get('inbox_signature') : '');
+  const isWa = wa.isWa(t);
+  const text = t.draft || (t.draft_status === 'mislukt' || !ai.ready() ? 'Hoi' + (t.name ? ' ' + t.name.split(' ')[0] : '') + (isWa ? '! ' : ',\n\n\n\n' + settings.get('inbox_signature')) : '');
+  const waDicht = isWa && t.source !== 'voorbeeld' && !wa.windowOpen(t);
   res.send(adminPage(req, { title: t.subject, body: html`
   ${bezig ? raw('<meta http-equiv="refresh" content="4">') : ''}
   <p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
-  <div class="panel ib-who"><b>${t.name || t.email}</b> <span class="small muted">${t.email}</span>
+  <div class="panel ib-who"><b>${who(t)}</b> <span class="small muted">${wa.isWa(t) ? html`WhatsApp ${wa.nicePhone(t.email)}` : t.email}</span>
     ${c ? html` · <a class="small" href="/admin/klanten/${c.id}">klantkaart</a>` : html` <span class="small muted">· geen klant</span>`}
     ${orders.map((o) => html`<div class="small"><a href="/admin/bestellingen/${o.id}">${o.number}</a> · ${o.status} · levering ${T.num(o.delivery_date)}</div>`)}
   </div>
@@ -174,10 +178,11 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
       <span class="small">${kort.status === 'concept' ? 'Gaat aan zodra je dit antwoord verstuurt. De klant ziet hem dan in de winkelmand, bij afrekenen en in het account.' : kort.status === 'actief' ? 'Staat aan.' : 'Staat uit.'} <a href="/admin/kortingen">Alle kortingen</a></span></div>` : ''}
     ${nodig && !bezig ? zegForm : ''}
     ${!bezig ? html`<form method="post" action="/admin/inbox/${t.id}/versturen" class="form">${csrf(req)}
-      <textarea name="text" rows="14" required>${text}</textarea>
+      ${waDicht ? html`<div class="alert error small">Het laatste bericht van deze klant is meer dan 24 uur oud. WhatsApp staat dan geen gewoon antwoord meer toe (regel van Meta). Bel of mail de klant, of wacht tot die opnieuw appt.</div>` : ''}
+      <textarea name="text" rows="${isWa ? 6 : 14}" required>${text}</textarea>
       <label class="check"><input type="checkbox" name="remember" value="1" ${(!m || m.match !== 'zelfde') && !kort ? raw('checked') : ''}> <span>${m && m.match === 'zelfde' ? 'Vervang het standaardantwoord door deze tekst' : 'Onthoud dit antwoord, zodat Claude het de volgende keer weet'}</span></label>
       <label class="check"><input type="checkbox" name="auto_ok" value="1" ${k && k.auto_ok ? raw('checked') : ''}> <span>Bij dezelfde vraag mag dit antwoord voortaan automatisch</span></label>
-      <div class="ib-btns"><button class="btn">Versturen</button></div>
+      <div class="ib-btns"><button class="btn" ${waDicht ? raw('disabled') : ''}>${isWa ? 'Versturen via WhatsApp' : 'Versturen'}</button></div>
     </form>
     ${!nodig ? zegForm : ''}` : ''}
   </div>
@@ -225,7 +230,7 @@ r.post('/inbox/:id/versturen', edit, async (req, res) => {
     else knowledgeId = inbox.remember({ question: (m && m.question_summary) || splitQuoted(lastIn && lastIn.body_text)[0].slice(0, 500), answer: text, topic: m && m.topic, threadId: t.id, by: req.admin.name, autoOk });
   } else if (knowledgeId) db.prepare('UPDATE inbox_knowledge SET auto_ok = ? WHERE id = ?').run(autoOk ? 1 : 0, knowledgeId);
   log(req, 'mail beantwoord', 'inbox_threads', t.id, { onthouden: !!req.body.remember, automatisch: autoOk });
-  flash(req, `Verstuurd naar ${t.email}.${kortMsg}${req.body.remember ? ' Claude onthoudt dit antwoord.' : ''}`);
+  flash(req, `Verstuurd naar ${who(t)}.${kortMsg}${req.body.remember ? ' Claude onthoudt dit antwoord.' : ''}`);
   const next = db.prepare("SELECT id FROM inbox_threads WHERE kind = 'klant' AND status = 'open' AND id != ? ORDER BY last_at LIMIT 1").get(t.id);
   res.redirect(next ? `/admin/inbox/${next.id}` : '/admin/inbox');
 });
@@ -377,7 +382,13 @@ r.get('/inbox/koppeling', ownerOnly, (req, res) => {
     <p class="small">Maak op <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> een sleutel (API key) aan en zet er wat tegoed op. Plak de sleutel hier.</p>
     <label class="f">Claude-sleutel${fromEnv('ANTHROPIC_API_KEY')}<input type="password" name="anthropic_api_key" placeholder="${c.anthropicKey ? kept(true) : 'sk-ant-…'}" autocomplete="new-password"></label>
     <label class="check"><input type="checkbox" name="inbox_ai_enabled" value="1" ${settings.get('inbox_ai_enabled') ? raw('checked') : ''}> <span>Claude stelt bij elke mail een antwoord voor</span></label>
-    <h2>3. Ondertekening</h2>
+    <h2>3. WhatsApp</h2>
+    <p class="small">Uit Meta (developers.facebook.com › jouw app › WhatsApp › API-instellingen). Zet bij Meta als webhook:<br>
+      Callback-URL: <b>https://gingergold.nl/whatsapp/webhook</b><br>Verificatietoken: <b>${wa.config().verifyToken}</b><br>en vink bij webhookvelden <b>messages</b> aan.</p>
+    <label class="f">Telefoonnummer-ID${fromEnv('WA_PHONE_NUMBER_ID')}<input name="wa_phone_number_id" value="${wa.config().phoneNumberId}" inputmode="numeric" autocomplete="off"></label>
+    <label class="f">Toegangssleutel (permanente token)${fromEnv('WA_TOKEN')}<input type="password" name="wa_token" placeholder="${kept(wa.config().token)}" autocomplete="new-password"></label>
+    <label class="f">App-geheim (App Secret)${fromEnv('WA_APP_SECRET')}<input type="password" name="wa_app_secret" placeholder="${kept(wa.config().appSecret)}" autocomplete="new-password"></label>
+    <h2>4. Ondertekening</h2>
     <label class="f">Onder elk antwoord<textarea name="inbox_signature" rows="3">${settings.get('inbox_signature')}</textarea></label>
     <details class="small"><summary>Toch een TransIP-mailbox gebruiken? (niet nodig)</summary>
       <label class="f">Wachtwoord van de mailbox${fromEnv('INBOX_PASSWORD')}<input type="password" name="inbox_password" placeholder="${kept(c.password)}" autocomplete="new-password"></label></details>
@@ -391,6 +402,9 @@ r.post('/inbox/koppeling', ownerOnly, async (req, res) => {
   if (req.body.mailservice_password) settings.set('mailservice_password', String(req.body.mailservice_password));
   if (req.body.inbox_password) settings.set('inbox_password', String(req.body.inbox_password));
   if (req.body.anthropic_api_key) settings.set('anthropic_api_key', String(req.body.anthropic_api_key).trim());
+  if (req.body.wa_phone_number_id !== undefined) settings.set('wa_phone_number_id', String(req.body.wa_phone_number_id).replace(/\D/g, ''));
+  if (req.body.wa_token) settings.set('wa_token', String(req.body.wa_token).trim());
+  if (req.body.wa_app_secret) settings.set('wa_app_secret', String(req.body.wa_app_secret).trim());
   settings.set('inbox_ai_enabled', !!req.body.inbox_ai_enabled);
   if (req.body.inbox_signature) settings.set('inbox_signature', String(req.body.inbox_signature).replace(/\r/g, '').trim());
   log(req, 'inbox-koppeling gewijzigd');
@@ -399,6 +413,8 @@ r.post('/inbox/koppeling', ownerOnly, async (req, res) => {
   out.push(smtpIn.status().listening ? 'Ontvangen: server luistert.' : 'Ontvangen: lukt niet (server luistert niet).');
   if (inbox.config().password) { try { const n = await worker.fetchMail(); out.push(`Mailbox: verbonden (${n} opgehaald).`); } catch (e) { out.push('Mailbox: lukt niet (' + e.message + ').'); } }
   try { const tr = inbox.transport(); if (!tr) throw new Error('nog geen gegevens'); await tr.verify(); out.push('Versturen: werkt.'); } catch (e) { out.push('Versturen: lukt niet (' + e.message + ').'); }
+  if (wa.ready()) { try { const n = await wa.check(); out.push(`WhatsApp: werkt (${n.display_phone_number || ''} ${n.verified_name || ''}).`.replace(' )', ')')); } catch (e) { out.push('WhatsApp: lukt niet (' + e.message + ').'); } }
+  else if (wa.config().phoneNumberId || wa.config().token) out.push('WhatsApp: nog niet compleet (nummer-id en toegangssleutel nodig).');
   const key = inbox.config().anthropicKey;
   if (key) {
     try { const Anthropic = require('@anthropic-ai/sdk'); await new Anthropic({ apiKey: key }).models.retrieve(ai.MODEL); out.push('Claude: werkt.'); } catch (e) { out.push('Claude: lukt niet (' + e.message + ').'); }
