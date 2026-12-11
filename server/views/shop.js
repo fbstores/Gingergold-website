@@ -4,7 +4,7 @@ const T = require('../lib/time');
 const settings = require('../lib/settings');
 const delivery = require('../lib/delivery');
 const pricing = require('../lib/pricing');
-const { bottle, photo } = require('./bottle');
+const { bottle } = require('./bottle');
 const { nextDeliveryBox } = require('./pages');
 
 function tierTable(p, qty = 0, sub = false) {
@@ -29,7 +29,7 @@ function qtyInput(p, value, name) {
 
 function productBlock(p, qty, { sub = false, name = `qty_${p.id}` } = {}) {
   return html`<div class="product" data-product="${p.id}" data-min="${p.min_qty}" data-tiers='${JSON.stringify(p.tiers)}' data-sub="${sub ? 1 : 0}">
-    <div class="pic">${photo(p.kind)}</div>
+    <div class="pic">${bottle(p.kind)}</div>
     <div>
       <h3>${p.name}</h3>
       <p class="muted small">${p.description}${p.min_qty > 1 ? ` Minimaal ${p.min_qty} stuks, daarna elk aantal.` : ''}</p>
