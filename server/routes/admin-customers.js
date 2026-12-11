@@ -138,7 +138,7 @@ r.get('/abonnementen', need('abonnementen'), (req, res) => {
   const rows = db.prepare(`SELECT s.*, c.first_name, c.last_name FROM subscriptions s JOIN customers c ON c.id = s.customer_id ${st ? 'WHERE s.status = ?' : "WHERE s.status != 'wacht_op_betaling'"} ORDER BY s.id DESC`).all(...(st ? [st] : []));
   res.send(adminPage(req, { title: 'Abonnementen', body: html`
   <form class="filters"><select name="status" onchange="this.form.submit()"><option value="">Alle</option>${['actief', 'gepauzeerd', 'opgezegd', 'wacht_op_betaling'].map((s) => html`<option ${st === s ? raw('selected') : ''}>${s}</option>`)}</select></form>
-  <div class="panel scroll-x"><table class="table"><thead><tr><th>Klant</th><th>Inhoud</th><th>Frequentie</th><th>Volgende levering</th><th>Per levering</th><th>Status</th></tr></thead><tbody>
+  <div class="panel scroll-x"><table class="table"><thead><tr><th>Klant</th><th>Inhoud</th><th>Frequentie</th><th>Volgende verzenddag</th><th>Per levering</th><th>Status</th></tr></thead><tbody>
   ${rows.map((s) => html`<tr><td><a href="/admin/abonnementen/${s.id}">${s.first_name} ${s.last_name}</a></td><td class="small">${itemsText(SUB.items(s))}</td><td>${SUB.freqText(s.frequency_weeks)}</td><td>${s.status === 'actief' ? T.num(s.next_delivery) : s.pause_until ? `pauze tot ${T.num(s.pause_until)}` : '–'}</td><td>${euro(SUB.quoteFor(s).total_cents)}</td><td>${statusBadge(s.status)}</td></tr>`)}
   </tbody></table></div>` }));
 });
@@ -155,7 +155,7 @@ r.get('/abonnementen/:id', need('abonnementen'), (req, res) => {
   <div class="cols2">
     <div class="panel"><h2>Overzicht ${statusBadge(s.status)}</h2><dl class="kv">
       <dt>Klant</dt><dd><a href="/admin/klanten/${c.id}">${c.first_name} ${c.last_name}</a></dd><dt>Inhoud</dt><dd>${itemsText(its)}</dd>
-      <dt>Frequentie</dt><dd>${SUB.freqText(s.frequency_weeks)}</dd><dt>Volgende levering</dt><dd>${s.next_delivery ? T.num(s.next_delivery) : '–'}${s.next_delivery ? html` <span class="small muted">(wijzigen kan tot ${delivery.cutoffText(s.next_delivery)})</span>` : ''}</dd>
+      <dt>Frequentie</dt><dd>${SUB.freqText(s.frequency_weeks)}</dd><dt>Volgende verzenddag</dt><dd>${s.next_delivery ? T.num(s.next_delivery) : '–'}${s.next_delivery ? html` <span class="small muted">(wijzigen kan tot ${delivery.cutoffText(s.next_delivery)})</span>` : ''}</dd>
       <dt>Per levering</dt><dd>${euro(SUB.quoteFor(s).total_cents)}</dd><dt>Betaalmethode</dt><dd>${s.payment_label || '–'}</dd>
       ${s.cancel_reason || s.cancel_note ? html`<dt>Reden opzeggen</dt><dd>${s.cancel_reason || ''} ${s.cancel_note || ''}</dd>` : ''}</dl></div>
     ${edit ? html`<div class="panel"><h2>Acties</h2>

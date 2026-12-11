@@ -12,7 +12,7 @@ function nextDeliveryBox() {
   const b = delivery.bannerInfo();
   if (b.status === 'prelaunch' && !b.orderingOpen) return html`<div class="next-delivery"><span class="dot"></span><span>We starten op <b>${T.nice(b.firstDate)}</b> en versturen dan meteen de eerste flessen. Zet je op de wachtlijst, dan hoor je het als eerste.</span></div>`;
   if (!b.next.date) return html`<div class="next-delivery"><span class="dot"></span><span>Op dit moment zijn alle leverdagen vol.</span></div>`;
-  return html`<div class="next-delivery"><span class="dot"></span><span>${b.next.soldOut ? html`${T.nice(b.next.soldOut)} is uitverkocht. ` : ''}Volgende levering: <b>${T.nice(b.next.date)}</b>.<br>Bestel vóór ${b.next.cutoff}.</span></div>`;
+  return html`<div class="next-delivery"><span class="dot"></span><span>${b.next.soldOut ? html`${T.nice(b.next.soldOut)} is uitverkocht. ` : ''}Volgende verzenddag: <b>${T.nice(b.next.date)}</b>.<br>Bestel vóór ${b.next.cutoff}.</span></div>`;
 }
 
 function fromPrice(kind) {
