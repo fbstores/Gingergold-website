@@ -16,10 +16,10 @@ function story() {
   <div class="video-ph" style="aspect-ratio:4/3;margin-bottom:32px"><div><span class="placeholder-note">Plek voor foto</span><br>Foto van Frank met de juicer of een fles</div></div>
   <p>Ik ben Frank, en ik hou van pittig. Echt pittig.</p>
   <p>Jaren geleden begon ik zelf gember te raspen. Later kocht ik gembersap van verschillende merken. Maar elke keer dacht ik hetzelfde: lekker, maar waar is de kracht? En dat voor zo'n klein flesje, voor zoveel geld.</p>
-  <p>Dus kocht ik een tweedehands slow juicer en ging ik zelf persen, ${organic ? 'met biologische gember uit Peru' : 'met Peruaanse gember'}. Het verschil was enorm. Veel sterker. Veel lekkerder. En die kleur: geen lichtgeel, maar diep goud. Zo kwam de naam GingerGold.</p>
+  <p>Dus kocht ik een tweedehands slow juicer en ging ik zelf persen, ${organic ? 'met biologische gember uit Peru' : 'met Peruaanse gember'}. Het verschil was enorm. Veel sterker. Veel lekkerder. En die kleur: geen lichtgeel, maar diep goud. Zo kwam de naam Ginger Gold.</p>
   <p>Later ontdekte ik nog één geheim: de hele citroen meepersen, schil en al. In die schil zitten de etherische oliën die een citroen zijn heerlijke geur geven. Ze maken het sap voller en frisser, met een lichte bittere toets die perfect past bij het vuur van de gember. Sindsdien vind ik het nóg lekkerder.</p>
   <p>Inmiddels kan ik niet meer zonder. Mijn juicer gaat mee op wintersport, en op vakantie neem ik flessen mee. Vrienden die het proefden, schrokken eerst, en vroegen daarna om meer. Toen wist ik: dit moet ik delen.</p>
-  <p>GingerGold is niet voor iedereen. Het is voor mensen die van écht pittig houden.</p>
+  <p>Ginger Gold is niet voor iedereen. Het is voor mensen die van écht pittig houden.</p>
   <p><b>Ben jij dat?</b></p>
   <p class="sign">— Frank</p>
   <p style="margin-top:32px"><a class="btn" href="/bestellen">Proef het zelf</a></p>
@@ -59,7 +59,7 @@ const FAQ = [
     ['Welke betaalmethodes zijn er?', 'iDEAL, creditcard, Apple Pay, Google Pay en PayPal. Achteraf betalen kan niet.'],
   ]],
   ['Het sap', [
-    ['Hoe drink je GingerGold?', 'Niet in één teug achterover: schenk een klein glaasje in en neem er rustig de tijd voor, zoals bij een goede whisky. Je kunt het ook mengen met water, door je thee of in een smoothie.'],
+    ['Hoe drink je Ginger Gold?', 'Niet in één teug achterover: schenk een klein glaasje in en neem er rustig de tijd voor, zoals bij een goede whisky. Je kunt het ook mengen met water, door je thee of in een smoothie.'],
     ['Waarom zit er bezinksel in?', 'Omdat het rauw geperst is en niet gefilterd, zit er vruchtvlees en zetmeel van de gember in. Dat zakt naar de bodem. Goed schudden voor gebruik, en alles zit weer door elkaar.'],
     ['Waarom is het zo sterk?', 'Omdat er geen water, appelsap of suiker bij zit. Het is 90% gember en 10% citroen, en verder niets. Daarom schrikken mensen bij de eerste slok. Onze gember uit Peru is gewoon heel sterk, en ook diep geel van binnen.'],
     ['Hoe bewaar ik het?', 'Altijd in de koelkast. De houdbaarheidsdatum staat op de fles. Na openen bewaar je de fles goed dicht in de koelkast.'],
@@ -70,7 +70,7 @@ const FAQ = [
     ['Hoe zeg ik op?', 'Met één knop in je account. Direct, kosteloos en zonder minimale looptijd.'],
   ]],
   ['Retour en klachten', [
-    ['Kan ik mijn bestelling retourneren?', 'Omdat GingerGold een vers product is, kun je het na levering niet retourneren. Is er iets mis met je levering, bijvoorbeeld een kapotte of verkeerde fles? Stuur ons een foto via WhatsApp of e-mail, dan lossen we het op.'],
+    ['Kan ik mijn bestelling retourneren?', 'Omdat Ginger Gold een vers product is, kun je het na levering niet retourneren. Is er iets mis met je levering, bijvoorbeeld een kapotte of verkeerde fles? Stuur ons een foto via WhatsApp of e-mail, dan lossen we het op.'],
   ]],
 ];
 

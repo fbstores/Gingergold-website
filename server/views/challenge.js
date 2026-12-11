@@ -20,17 +20,17 @@ function page(req, { values = {}, error = null } = {}) {
   const open = s.challenge_open;
   const v = (k) => values[k] || '';
   const f = CH.featured();
-  return html`${head('#GingerGoldChallenge', raw('Durf jij het? <span class="gold">Laat iemand proeven en film de reactie.</span>'), 'Geef een vriend, collega of je partner een slokje GingerGold, film wat er gebeurt en stuur het filmpje in. Elke maand winnen de ' + n + ' leukste filmpjes een fles.')}
+  return html`${head('#GingerGoldChallenge', raw('Durf jij het? <span class="gold">Laat iemand proeven en film de reactie.</span>'), 'Geef een vriend, collega of je partner een slokje Ginger Gold, film wat er gebeurt en stuur het filmpje in. Elke maand winnen de ' + n + ' leukste filmpjes een fles.')}
 <section class="section tight"><div class="wrap grid2" style="align-items:start">
   <div class="stack">
     <div class="card black">
       <h3>Zo doe je mee</h3>
       <ol class="ch-steps">
-        <li>Pak een flesje GingerGold en zoek iemand die het nog nooit geproefd heeft.</li>
+        <li>Pak een flesje Ginger Gold en zoek iemand die het nog nooit geproefd heeft.</li>
         <li>Laat diegene een slokje nemen en film de reactie. Een klein slokje is genoeg, het is sterk spul.</li>
         <li>Upload je filmpje hieronder, of plaats het op Instagram of TikTok met <b class="gold">#GingerGoldChallenge</b> en plak de link.</li>
       </ol>
-      <p class="small muted">Elke maand kiezen wij de ${n} leukste filmpjes. Geen loting: we letten op de reactie, originaliteit en of GingerGold goed in beeld is. Winnaars krijgen een fles GingerGold (300 ml) en het allerleukste filmpje komt op onze homepage.</p>
+      <p class="small muted">Elke maand kiezen wij de ${n} leukste filmpjes. Geen loting: we letten op de reactie, originaliteit en of Ginger Gold goed in beeld is. Winnaars krijgen een fles Ginger Gold (300 ml) en het allerleukste filmpje komt op onze homepage.</p>
     </div>
     ${f ? featuredBlock(f) : ''}
   </div>
@@ -47,7 +47,7 @@ function page(req, { values = {}, error = null } = {}) {
     <label class="f">Iets erbij vertellen? <span class="opt">(niet verplicht)</span><textarea name="message" maxlength="500" rows="2">${v('message')}</textarea></label>
     <label class="check"><input type="checkbox" name="age16" value="1" required> <span>Ik ben 16 jaar of ouder.</span></label>
     <label class="check"><input type="checkbox" name="consent_people" value="1" required> <span>Iedereen die in het filmpje te zien is, is 16 jaar of ouder en vindt het goed dat ik het instuur.</span></label>
-    <label class="check"><input type="checkbox" name="consent_use" value="1" required> <span>GingerGold mag mijn filmpje met mijn voornaam of account laten zien op de website en social media.</span></label>
+    <label class="check"><input type="checkbox" name="consent_use" value="1" required> <span>Ginger Gold mag mijn filmpje met mijn voornaam of account laten zien op de website en social media.</span></label>
     <label class="check"><input type="checkbox" name="terms" value="1" required> <span>Ik ga akkoord met de <a href="/challenge/voorwaarden" target="_blank">actievoorwaarden</a>.</span></label>
     <button class="btn" type="submit" id="ch-send">Filmpje insturen</button>
     <p class="small muted" id="ch-busy" hidden>Bezig met uploaden… laat deze pagina open. Een groot filmpje kan een paar minuten duren.</p>
@@ -71,16 +71,16 @@ function terms() {
   const n = s.challenge_winners_per_month;
   return html`${head('#GingerGoldChallenge', 'Actievoorwaarden')}
 <section class="section tight"><div class="wrap narrow prose">
-<p>Deze voorwaarden gelden voor de #GingerGoldChallenge van GingerGold, een handelsnaam van ${s.company_line || 'FB Stores B.V.'} (KvK ${s.kvk}), ${s.address}.</p>
+<p>Deze voorwaarden gelden voor de #GingerGoldChallenge van Ginger Gold, een handelsnaam van ${s.company_line || 'FB Stores B.V.'} (KvK ${s.kvk}), ${s.address}.</p>
 <ol>
-<li><b>Wie mag meedoen.</b> Iedereen van 16 jaar of ouder die in Nederland of België woont. Medewerkers van GingerGold en hun gezin doen niet mee voor een prijs.</li>
-<li><b>Hoe doe je mee.</b> Film de reactie van iemand die een slokje GingerGold neemt (zelf proeven mag ook) en stuur het filmpje in via <a href="/challenge">gingergold.nl/challenge</a>: als bestand of als link naar een openbaar bericht op Instagram, TikTok of YouTube. Je mag per kalendermaand maximaal 3 filmpjes insturen. Meedoen is gratis; je hoeft niets te kopen.</li>
+<li><b>Wie mag meedoen.</b> Iedereen van 16 jaar of ouder die in Nederland of België woont. Medewerkers van Ginger Gold en hun gezin doen niet mee voor een prijs.</li>
+<li><b>Hoe doe je mee.</b> Film de reactie van iemand die een slokje Ginger Gold neemt (zelf proeven mag ook) en stuur het filmpje in via <a href="/challenge">gingergold.nl/challenge</a>: als bestand of als link naar een openbaar bericht op Instagram, TikTok of YouTube. Je mag per kalendermaand maximaal 3 filmpjes insturen. Meedoen is gratis; je hoeft niets te kopen.</li>
 <li><b>Wat mag niet.</b> Geen gevaarlijke stunts, geen grote hoeveelheden tegelijk drinken, geen kinderen jonger dan 16 in beeld, niets wat kwetsend, onfatsoenlijk of in strijd met de wet is, en geen muziek of beelden waar je de rechten niet van hebt. Ook geen beweringen over gezondheid. Zulke filmpjes doen niet mee en we mogen ze verwijderen.</li>
 <li><b>Mensen in beeld.</b> Je zorgt dat iedereen die in je filmpje te zien of te horen is 16 jaar of ouder is en toestemming geeft om mee te doen.</li>
-<li><b>Winnaars.</b> Elke kalendermaand kiest een jury van GingerGold de ${n} leukste filmpjes. Er is geen loting. We letten op de reactie, originaliteit en hoe goed GingerGold in beeld is. Over de keuze kunnen we niet corresponderen. Zijn er in een maand minder geschikte filmpjes, dan kunnen er ook minder winnaars zijn.</li>
-<li><b>Prijs.</b> Elke winnaar krijgt één fles GingerGold (300 ml). De prijs is niet in te wisselen voor geld of iets anders. We sturen hem gratis op naar een adres in Nederland of België.</li>
+<li><b>Winnaars.</b> Elke kalendermaand kiest een jury van Ginger Gold de ${n} leukste filmpjes. Er is geen loting. We letten op de reactie, originaliteit en hoe goed Ginger Gold in beeld is. Over de keuze kunnen we niet corresponderen. Zijn er in een maand minder geschikte filmpjes, dan kunnen er ook minder winnaars zijn.</li>
+<li><b>Prijs.</b> Elke winnaar krijgt één fles Ginger Gold (300 ml). De prijs is niet in te wisselen voor geld of iets anders. We sturen hem gratis op naar een adres in Nederland of België.</li>
 <li><b>Bericht aan winnaars.</b> Winnaars krijgen binnen 14 dagen na het einde van de maand een mail. Stuur ons binnen 14 dagen je afleveradres; reageer je niet, dan vervalt de prijs.</li>
-<li><b>Gebruik van je filmpje.</b> Je blijft eigenaar van je filmpje. Door mee te doen geef je GingerGold gratis toestemming om het filmpje (ook ingekort) te tonen op gingergold.nl en op onze social media, met je voornaam of accountnaam erbij. Het leukste filmpje kan op de homepage komen. Wil je dat we het niet meer gebruiken? Mail ons, dan halen we het binnen 14 dagen weg en gebruiken we het niet opnieuw. Advertenties met je filmpje maken we alleen als je daar apart toestemming voor geeft.</li>
+<li><b>Gebruik van je filmpje.</b> Je blijft eigenaar van je filmpje. Door mee te doen geef je Ginger Gold gratis toestemming om het filmpje (ook ingekort) te tonen op gingergold.nl en op onze social media, met je voornaam of accountnaam erbij. Het leukste filmpje kan op de homepage komen. Wil je dat we het niet meer gebruiken? Mail ons, dan halen we het binnen 14 dagen weg en gebruiken we het niet opnieuw. Advertenties met je filmpje maken we alleen als je daar apart toestemming voor geeft.</li>
 <li><b>Jouw gegevens.</b> We gebruiken je naam, e-mailadres en accountnaam alleen voor deze challenge. Filmpjes en gegevens van inzendingen die niet winnen, verwijderen we ${s.challenge_keep_months} maanden na de maand van inzending. Van winnaars bewaren we ze zolang we het filmpje laten zien. Meer staat in onze <a href="/privacy">privacyverklaring</a>.</li>
 <li><b>Overig.</b> We mogen de challenge aanpassen of stoppen als dat nodig is; dat melden we op deze pagina. Bij misbruik of fraude kunnen we een deelnemer uitsluiten. Vragen? Mail naar <a href="mailto:${s.contact_email}">${s.contact_email}</a>.</li>
 </ol>

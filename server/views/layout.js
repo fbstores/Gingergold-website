@@ -37,14 +37,14 @@ function page(req, { title, description, body, active = '', bare = false }) {
   const s = settings.all();
   const count = cartCount(req);
   const wa = s.whatsapp_number ? `https://wa.me/${s.whatsapp_number.replace(/\D/g, '')}` : '/contact';
-  const fullTitle = title ? `${title} · GingerGold` : 'GingerGold · De sterkste gembersap van Nederland';
+  const fullTitle = title ? `${title} · Ginger Gold` : 'Ginger Gold · De sterkste gembersap van Nederland';
   return String(html`<!doctype html>
 <html lang="nl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${fullTitle}</title>
-<meta name="description" content="${description || 'GingerGold: puur gembersap, 90% gember en 10% citroen. Rauw geperst, niet verhit, supersterk. In glazen flessen met gouden dop.'}">
+<meta name="description" content="${description || 'Ginger Gold: puur gembersap, 90% gember en 10% citroen. Rauw geperst, niet verhit, supersterk. In glazen flessen met gouden dop.'}">
 <meta name="theme-color" content="#0f2a20">
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/PlayfairDisplay.ttf" as="font" type="font/ttf" crossorigin>
@@ -57,7 +57,7 @@ ${payments.mode === 'demo' || payments.mode === 'test' ? require('../lib/testmod
 ${topbar()}
 <header class="header">
   <div class="wrap">
-    <a class="brand" href="/" aria-label="GingerGold, naar de homepage">${logo}<span class="gold">GingerGold</span></a>
+    <a class="brand" href="/" aria-label="Ginger Gold, naar de homepage">${logo}<span class="gold">Ginger Gold</span></a>
     <nav class="nav" id="nav">
       ${NAV.map(([href, label]) => html`<a href="${href}" class="${active === href ? 'active' : ''}">${label}</a>`)}
       <a href="/account">${req.customer ? 'Mijn account' : 'Inloggen'}</a>
@@ -76,7 +76,7 @@ ${body}
   <div class="wrap">
     <div class="cols">
       <div>
-        <div class="mark gold">GingerGold</div>
+        <div class="mark gold">Ginger Gold</div>
         <p class="muted" style="font-family:var(--serif);font-style:italic;font-size:1.05rem">Puur. Alleen gember &amp; citroen. Verder niets!</p>
         <p class="small muted">Vers geperst, op woensdag.<br>Vragen? Stuur ons een WhatsApp of mail naar <a style="display:inline" href="mailto:${s.contact_email}">${s.contact_email}</a>.</p>
       </div>
@@ -85,7 +85,7 @@ ${body}
         <a href="/bestellen">Bestellen</a><a href="/abonnement">Abonnement</a><a href="/breng-een-vriend">Breng een vriend</a><a href="/challenge">#GingerGoldChallenge</a><a href="https://nl.trustpilot.com/review/gingergold.nl" target="_blank" rel="noopener">Reviews (Trustpilot)</a><a href="/account">Mijn account</a>
       </div>
       <div>
-        <p class="eyebrow">GingerGold</p>
+        <p class="eyebrow">Ginger Gold</p>
         <a href="/ons-verhaal">Ons verhaal</a><a href="/wat-zit-erin">Wat zit erin</a><a href="/veelgestelde-vragen">Veelgestelde vragen</a><a href="/contact">Contact</a>
         <a href="${s.instagram_url}" rel="noopener">Instagram</a><a href="${s.tiktok_url}" rel="noopener">TikTok</a>
       </div>

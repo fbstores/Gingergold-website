@@ -1,4 +1,4 @@
-# GingerGold – Breng een vriend: voorwaarden en veelgestelde vragen
+# Ginger Gold – Breng een vriend: voorwaarden en veelgestelde vragen
 
 *Klantteksten voor op de website. Versie 4 – 6 december 2026. Technische opzet: zie `referral-programma.md`.*
 
@@ -10,13 +10,13 @@
 
 **Breng een vriend, krijg een fles**
 
-Vind je GingerGold lekker, ook al schrok je van de eerste slok? Laat anderen het ook proberen.
+Vind je Ginger Gold lekker, ook al schrok je van de eerste slok? Laat anderen het ook proberen.
 
 1. In je account vind je je persoonlijke code en link.
 2. Deel ze met vrienden, familie, collega's of je volgers.
 3. Bestelt iemand voor het eerst met jouw code, en heeft die in totaal voor **€24,95 of meer** besteld? Dan krijg je **1 beloning**. Dat mag in één keer zijn, of in een paar kleinere bestellingen.
 4. Jij kiest wat je ermee doet:
-   - **Gratis fles:** 1 beloning = 1 fles GingerGold van 300 ml, gratis bij je volgende bestelling.
+   - **Gratis fles:** 1 beloning = 1 fles Ginger Gold van 300 ml, gratis bij je volgende bestelling.
    - **Geld:** vanaf 5 beloningen kun je ze laten uitbetalen, €5 per beloning.
 
 Je hoeft niets vooraf te kiezen. Je beloningen blijven in je account staan tot je ze gebruikt.
@@ -25,23 +25,23 @@ Je hoeft niets vooraf te kiezen. Je beloningen blijven in je account staan tot j
 
 ## 2. Actievoorwaarden
 
-1. **Organisator.** Deze actie wordt georganiseerd door GingerGold, [adres], KvK-nummer [nummer].
-2. **Deelnemen.** Iedereen met een GingerGold-account kan meedoen en krijgt een persoonlijke code en link.
-3. **Nieuwe klant.** Een nieuwe klant is iemand die nog nooit eerder bij GingerGold heeft besteld op hetzelfde adres (postcode, huisnummer en toevoeging) en met een betaalmiddel (bankrekening of creditcard) dat nog niet eerder bij GingerGold is gebruikt.
+1. **Organisator.** Deze actie wordt georganiseerd door Ginger Gold, [adres], KvK-nummer [nummer].
+2. **Deelnemen.** Iedereen met een Ginger Gold-account kan meedoen en krijgt een persoonlijke code en link.
+3. **Nieuwe klant.** Een nieuwe klant is iemand die nog nooit eerder bij Ginger Gold heeft besteld op hetzelfde adres (postcode, huisnummer en toevoeging) en met een betaalmiddel (bankrekening of creditcard) dat nog niet eerder bij Ginger Gold is gebruikt.
 4. **Eén beloning per adres.** Bestelt iemand op jouw adres, of op een adres waar al eerder is besteld, dan telt dat niet als nieuwe klant.
 5. **Niet jezelf aanbrengen.** Jezelf aanbrengen, bijvoorbeeld met een tweede account of e-mailadres, is niet toegestaan.
 6. **Beloning.** Je krijgt 1 beloning voor elke nieuwe klant die zijn eerste bestelling met jouw code plaatst en daarna binnen 12 maanden in totaal voor minimaal €24,95 heeft besteld en betaald. Verzendkosten tellen niet mee. Dat bedrag mag in één bestelling zitten of verdeeld zijn over meerdere bestellingen, ook abonnementsleveringen. Je krijgt alleen een beloning voor klanten die je zelf hebt aangebracht, niet voor klanten die zij weer aanbrengen.
 7. **Geen maximum.** Er is geen maximum aan het aantal klanten dat je kunt aanbrengen.
-8. **Inwisselen voor flessen.** 1 beloning = 1 fles GingerGold van 300 ml. Je wisselt beloningen in bij een bestelling waarvoor je betaalt. Je kunt zoveel beloningen tegelijk inwisselen als je wilt. Voor de bestelling gelden de normale verzendkosten. Een gratis fles is niet ruilbaar voor een ander product.
+8. **Inwisselen voor flessen.** 1 beloning = 1 fles Ginger Gold van 300 ml. Je wisselt beloningen in bij een bestelling waarvoor je betaalt. Je kunt zoveel beloningen tegelijk inwisselen als je wilt. Voor de bestelling gelden de normale verzendkosten. Een gratis fles is niet ruilbaar voor een ander product.
 9. **Uitbetalen.** Vanaf 5 beloningen kun je uitbetaling aanvragen, tegen €5 per beloning. Je kiest zelf hoeveel beloningen je laat uitbetalen (minimaal 5). Uitbetalen kan alleen als je 18 jaar of ouder bent en de bankrekening op je eigen naam staat. Heb je een KvK-nummer, vul dat dan in. Uitbetaling volgt binnen [30] dagen na je aanvraag.
 10. **Jonger dan 18?** Dan kun je je beloningen gebruiken voor gratis flessen. Uitbetalen kan vanaf je 18e.
 11. **Geldigheid.** Een beloning is 12 maanden geldig vanaf de dag dat je hem hebt gekregen. Niet gebruikte beloningen vervallen daarna. In je account zie je per beloning tot wanneer hij geldig is.
 12. **Annulering of terugbetaling.** Wordt een bestelling van de nieuwe klant geannuleerd of terugbetaald, dan telt die niet mee voor de €24,95. Zakt het totaal daardoor onder de €24,95 terwijl je de beloning al had, dan vervalt de beloning. Heb je die beloning al gebruikt of laten uitbetalen, dan wordt hij verrekend met je volgende beloning.
-13. **Belasting.** Laat je beloningen uitbetalen, dan ben je zelf verantwoordelijk om dat op te geven bij de Belastingdienst. GingerGold kan wettelijk verplicht zijn om uitbetaalde bedragen door te geven aan de Belastingdienst en kan daarvoor om extra gegevens vragen.
-14. **Regels voor delen.** Je houdt je aan de regels voor delen (hieronder). Doe je dat niet, dan mag GingerGold je code blokkeren en beloningen weigeren of intrekken.
-15. **Misbruik.** Bij vermoeden van misbruik of fraude mag GingerGold een beloning weigeren of intrekken.
+13. **Belasting.** Laat je beloningen uitbetalen, dan ben je zelf verantwoordelijk om dat op te geven bij de Belastingdienst. Ginger Gold kan wettelijk verplicht zijn om uitbetaalde bedragen door te geven aan de Belastingdienst en kan daarvoor om extra gegevens vragen.
+14. **Regels voor delen.** Je houdt je aan de regels voor delen (hieronder). Doe je dat niet, dan mag Ginger Gold je code blokkeren en beloningen weigeren of intrekken.
+15. **Misbruik.** Bij vermoeden van misbruik of fraude mag Ginger Gold een beloning weigeren of intrekken.
 16. **Controle.** Om misbruik te voorkomen controleren we het afleveradres, een versleutelde kenmerk-code van het betaalmiddel (geen volledig rekening- of kaartnummer) en het IP-adres van de bestelling. Meer hierover lees je in onze privacyverklaring.
-17. **Wijzigingen.** GingerGold mag deze actie en de voorwaarden op elk moment wijzigen of beëindigen. Beloningen die je al hebt gekregen, blijven geldig volgens de voorwaarden van het moment waarop je ze kreeg.
+17. **Wijzigingen.** Ginger Gold mag deze actie en de voorwaarden op elk moment wijzigen of beëindigen. Beloningen die je al hebt gekregen, blijven geldig volgens de voorwaarden van het moment waarop je ze kreeg.
 
 ---
 
@@ -53,10 +53,10 @@ Je hoeft niets vooraf te kiezen. Je beloningen blijven in je account staan tot j
 - Deel je code in persoonlijke berichten, in je bio of in je posts.
 
 **Niet doen**
-- **Geen gezondheidsclaims.** Zeg niet dat GingerGold helpt tegen ziektes, verkoudheid of klachten, dat het je weerstand of immuunsysteem versterkt, of dat het helpt bij afvallen. Dat mag wettelijk niet.
+- **Geen gezondheidsclaims.** Zeg niet dat Ginger Gold helpt tegen ziektes, verkoudheid of klachten, dat het je weerstand of immuunsysteem versterkt, of dat het helpt bij afvallen. Dat mag wettelijk niet.
 - **Geen verborgen reclame.** Deel je je code openbaar, bijvoorbeeld op Instagram, TikTok of YouTube? Zet er dan duidelijk **#reclame** of **#ad** bij, of gebruik de functie "betaald partnerschap".
 - **Geen spam.** Stuur geen berichten naar mensen die je niet kent, en plaats je code niet ongevraagd in reacties of groepen.
-- Doe je niet voor als GingerGold zelf, en schrijf geen nep-reviews.
+- Doe je niet voor als Ginger Gold zelf, en schrijf geen nep-reviews.
 
 ---
 
@@ -68,10 +68,10 @@ Je hoeft niets vooraf te kiezen. Je beloningen blijven in je account staan tot j
 Log in en ga naar "Breng een vriend". Daar staan je persoonlijke code en een link die je kunt kopiëren of direct via WhatsApp kunt delen.
 
 **Moet ik zelf klant zijn om mee te doen?**
-Je hebt een GingerGold-account nodig. Een bestelling is niet nodig om je code te delen, maar om gratis flessen in te wisselen moet je wel een bestelling plaatsen.
+Je hebt een Ginger Gold-account nodig. Een bestelling is niet nodig om je code te delen, maar om gratis flessen in te wisselen moet je wel een bestelling plaatsen.
 
 **Wie telt als nieuwe klant?**
-Iemand die nog nooit bij GingerGold heeft besteld, op een adres waar nog nooit is besteld, en met een bankrekening of creditcard die nog niet bij ons is gebruikt.
+Iemand die nog nooit bij Ginger Gold heeft besteld, op een adres waar nog nooit is besteld, en met een bankrekening of creditcard die nog niet bij ons is gebruikt.
 
 **Mijn partner of huisgenoot wil ook bestellen. Telt dat?**
 Nee. Er geldt één beloning per adres, en jouw adres is al bekend bij ons.
@@ -151,13 +151,13 @@ Om te controleren dat je 18 of ouder bent, om je geld op de juiste rekening te z
 **Mag ik mijn code op Instagram, TikTok of YouTube zetten?**
 Ja, graag zelfs. Vermeld er wel duidelijk **#reclame** of **#ad** bij, omdat je een beloning krijgt als mensen via jou bestellen.
 
-**Wat mag ik wel en niet zeggen over GingerGold?**
+**Wat mag ik wel en niet zeggen over Ginger Gold?**
 Vertel gerust hoe het smaakt, hoe sterk het is en hoe je reageerde op de eerste slok. Zeg niet dat het helpt tegen ziektes of klachten, je weerstand verbetert of helpt bij afvallen. Dat mag wettelijk niet.
 
 **Ik ben influencer en wil graag samenwerken. Kan dat?**
 Iedereen kan meedoen met hetzelfde programma, zonder maximum. Heb je een groot bereik en wil je iets bespreken? Mail ons op [e-mailadres] of stuur een WhatsApp-bericht.
 
-**Kan GingerGold mijn code blokkeren?**
+**Kan Ginger Gold mijn code blokkeren?**
 Ja, als je je niet houdt aan de regels voor delen of als we misbruik vermoeden.
 
 ### Privacy

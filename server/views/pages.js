@@ -28,7 +28,7 @@ function waitlistForm(req, { title = 'Laat me weten wanneer jullie leveren', kin
       <label class="f">Voornaam <span class="opt">(mag leeg)</span><input type="text" name="first_name" autocomplete="given-name"></label>
       <label class="f">E-mailadres<input type="email" name="email" required autocomplete="email"></label>
     </div>
-    <label class="check"><input type="checkbox" name="consent" value="1" required> <span>Ja, mail me wanneer GingerGold levert. Je kunt je altijd weer afmelden.</span></label>
+    <label class="check"><input type="checkbox" name="consent" value="1" required> <span>Ja, mail me wanneer Ginger Gold levert. Je kunt je altijd weer afmelden.</span></label>
     <button class="btn" type="submit">Zet me op de lijst</button>
   </form>`;
 }
@@ -40,9 +40,9 @@ function trustpilotSection() {
   return html`<section class="section black">
   <div class="wrap narrow center">
     <p class="eyebrow">Reviews</p>
-    <h2>Wat vind jij van <span class="gold">GingerGold?</span></h2>
+    <h2>Wat vind jij van <span class="gold">Ginger Gold?</span></h2>
     <p class="tp-stars" aria-hidden="true">${[1, 2, 3, 4, 5].map(() => star('#00b67a'))}</p>
-    <p class="muted">We zijn net begonnen en verzamelen onze eerste reviews op Trustpilot. Heb je GingerGold geproefd? Laat weten wat je ervan vindt. Na elke bestelling krijg je ook een uitnodiging per mail.</p>
+    <p class="muted">We zijn net begonnen en verzamelen onze eerste reviews op Trustpilot. Heb je Ginger Gold geproefd? Laat weten wat je ervan vindt. Na elke bestelling krijg je ook een uitnodiging per mail.</p>
     <div class="actions" style="justify-content:center">
       <a class="btn" href="https://nl.trustpilot.com/evaluate/${d}" target="_blank" rel="noopener">Schrijf een review</a>
       <a class="btn ghost" href="https://nl.trustpilot.com/review/${d}" target="_blank" rel="noopener">Bekijk reviews op Trustpilot</a>
@@ -57,7 +57,7 @@ function home(req) {
 <section class="hero">
   <div class="wrap grid2">
     <div>
-      <p class="eyebrow">GingerGold · gembersap met citroen</p>
+      <p class="eyebrow">Ginger Gold · gembersap met citroen</p>
       <h1>De <span class="gold">sterkste</span> gembersap van Nederland</h1>
       <p class="tagline">Puur. Alleen gember &amp; citroen. Verder niets!</p>
       <div class="ratio" aria-label="90 procent gember, 10 procent citroen">
@@ -83,7 +83,7 @@ function home(req) {
       <p class="eyebrow">De eerste slok</p>
       <h2>Je bent gewaarschuwd.</h2>
       <p>Geen water, geen suiker, geen appelsap om het zachter te maken. Alleen vers geperste gember en hele citroenen, schil en al. Dat proef je. Meestal na een halve seconde.</p>
-      <p class="muted">GingerGold is niet voor iedereen. Het is voor mensen die van écht pittig houden.</p>
+      <p class="muted">Ginger Gold is niet voor iedereen. Het is voor mensen die van écht pittig houden.</p>
       ${settings.get('challenge_open') ? html`<p><a class="btn ghost" href="/challenge">Durf jij het? Doe mee aan de #GingerGoldChallenge</a></p>` : ''}
     </div>
     ${CH.featured() ? featuredBlock(CH.featured()) : html`<div class="video-ph" role="img" aria-label="Plek voor het filmpje">
@@ -94,7 +94,7 @@ function home(req) {
 
 <section class="section">
   <div class="wrap">
-    <p class="eyebrow center">Zo drink je GingerGold</p>
+    <p class="eyebrow center">Zo drink je Ginger Gold</p>
     <h2 class="center" style="max-width:20em;margin:0 auto 40px">Niet achteroverslaan. <span class="gold">Nippen, zoals een goede whisky.</span></h2>
     <div class="grid3">
       <div class="feature"><div class="num gold">01</div><h3>Goed schudden</h3><p class="muted">Er zit vruchtvlees en zetmeel van de gember in, en dat zakt naar de bodem. Dat hoort zo. Even schudden en alles zit weer door elkaar.</p></div>
@@ -158,7 +158,7 @@ function home(req) {
   <div class="wrap narrow center">
     <p class="eyebrow">Ons verhaal</p>
     <h2>"Lekker, maar waar is de kracht?"</h2>
-    <p>Dat dacht Frank elke keer als hij gembersap kocht. Dus ging hij zelf persen. Veel sterker, veel lekkerder, en een kleur als goud. Zo kwam de naam GingerGold.</p>
+    <p>Dat dacht Frank elke keer als hij gembersap kocht. Dus ging hij zelf persen. Veel sterker, veel lekkerder, en een kleur als goud. Zo kwam de naam Ginger Gold.</p>
     <a class="btn ghost" href="/ons-verhaal">Lees het hele verhaal</a>
   </div>
 </section>

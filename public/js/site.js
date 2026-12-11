@@ -1,4 +1,4 @@
-// GingerGold – kleine scripts voor de winkel (aantallen en live prijzen).
+// Ginger Gold – kleine scripts voor de winkel (aantallen en live prijzen).
 (function () {
   function euro(c) { return '€' + (c / 100).toFixed(2).replace('.', ','); }
   var blocks = document.querySelectorAll('[data-product]');

@@ -10,7 +10,7 @@ function invoice({ inv, order, items }) {
   const total = inv.total_cents;
   const vat = inv.vat_cents;
   return String(html`<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${inv.type === 'creditfactuur' ? 'Creditfactuur' : 'Factuur'} ${inv.number} · GingerGold</title>
+<title>${inv.type === 'creditfactuur' ? 'Creditfactuur' : 'Factuur'} ${inv.number} · Ginger Gold</title>
 <style>
 @font-face { font-family: "Playfair Display"; src: url(/fonts/PlayfairDisplay.ttf); font-weight: 400 900; }
 @font-face { font-family: "Montserrat"; src: url(/fonts/Montserrat.ttf); font-weight: 100 900; }
@@ -25,7 +25,7 @@ td { padding: 8px 4px; border-bottom: 1px solid #eee; } td.r, th.r { text-align:
 .print { margin-top: 24px; } @media print { .print { display: none; } body { padding: 0; } }
 </style></head><body>
 <div class="top">
-  <div><h1>GingerGold</h1><div class="muted">${s.company_line}<br>${s.address}<br>KvK ${s.kvk} · btw ${s.btw}<br>${s.contact_email}</div></div>
+  <div><h1>Ginger Gold</h1><div class="muted">${s.company_line}<br>${s.address}<br>KvK ${s.kvk} · btw ${s.btw}<br>${s.contact_email}</div></div>
   <div style="text-align:right"><b style="font-size:18px">${inv.type === 'creditfactuur' ? 'Creditfactuur' : 'Factuur'}</b><br>Nummer: ${inv.number}<br>Datum: ${T.num(String(inv.issued_at).slice(0, 10))}<br>Bestelling: ${order.number}<br>Leverdatum: ${T.num(order.delivery_date)}</div>
 </div>
 <div><b>${order.company || `${order.first_name} ${order.last_name}`}</b><br>${order.company ? html`t.a.v. ${order.first_name} ${order.last_name}<br>` : ''}${order.street} ${order.house_number}<br>${order.postcode} ${order.city}<br>${order.vat_number ? html`Btw-nummer: ${order.vat_number}<br>` : ''}${order.email}</div>

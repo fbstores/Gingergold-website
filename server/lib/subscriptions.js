@@ -128,7 +128,7 @@ async function processDelivery(s) {
   const next = delivery.nextAfterWeeks(s.next_delivery, s.frequency_weeks);
   db.prepare('UPDATE subscriptions SET next_delivery = ?, extra_next = NULL WHERE id = ?').run(next, s.id);
   try {
-    const r = await payments.chargeSaved({ customerId: c.stripe_customer_id, paymentMethod: s.stripe_payment_method, amount: q.total_cents, orderId: order.id, description: `GingerGold abonnement ${order.number}` });
+    const r = await payments.chargeSaved({ customerId: c.stripe_customer_id, paymentMethod: s.stripe_payment_method, amount: q.total_cents, orderId: order.id, description: `Ginger Gold abonnement ${order.number}` });
     db.prepare('UPDATE orders SET stripe_payment_intent = ?, payment_method = ? WHERE id = ?').run(r.id, s.payment_label, order.id);
     if (r.status === 'succeeded') orders.markPaid(order.id, { paymentIntent: r.id });
     // SEPA-incasso staat eerst op 'processing'; de webhook zet hem later op betaald.
@@ -143,7 +143,7 @@ function paymentFailed(orderId, reason) {
   const o = orders.get(orderId);
   require('./referral').releaseOrder(orderId);
   db.prepare("UPDATE orders SET status = 'mislukt', notes = COALESCE(notes || char(10), '') || ? WHERE id = ?").run('Betaling mislukt: ' + reason, orderId);
-  mail.send({ to: o.email, kind: 'betaling_mislukt', customer_id: o.customer_id, order_id: o.id, subject: 'Je betaling voor GingerGold is niet gelukt',
+  mail.send({ to: o.email, kind: 'betaling_mislukt', customer_id: o.customer_id, order_id: o.id, subject: 'Je betaling voor Ginger Gold is niet gelukt',
     title: 'Je betaling is niet gelukt',
     body: html`<p>Hoi ${o.first_name}, de betaling voor je levering van ${T.nice(o.delivery_date)} (${euro(o.total_cents)}) is niet gelukt. Werk je betaalmethode bij in je account, dan proberen we het opnieuw.</p>` });
 }
@@ -156,7 +156,7 @@ async function tick(now = new Date()) {
   // Vakantie voorbij: automatisch weer actief
   for (const s of db.prepare(`SELECT * FROM subscriptions WHERE status = 'gepauzeerd' AND pause_until IS NOT NULL AND pause_until <= ? AND ${ECHT}`).all(today)) resume(s, 0);
   for (const s of db.prepare(`SELECT * FROM subscriptions WHERE status = 'actief' AND next_delivery IS NOT NULL AND ${ECHT}`).all()) {
-    // Leverdag gesloten of in de pauze van GingerGold? Schuif op en laat het weten.
+    // Leverdag gesloten of in de pauze van Ginger Gold? Schuif op en laat het weten.
     const blocked = !delivery.isDeliveryDay(s.next_delivery) || (settings.get('delivery_status') === 'pauze' && s.next_delivery < settings.get('pause_until'));
     if (blocked && !delivery.cutoffPassed(s.next_delivery, now)) {
       const nd = delivery.firstOpenDay({ from: s.next_delivery, now }).date;
@@ -164,7 +164,7 @@ async function tick(now = new Date()) {
         db.prepare('UPDATE subscriptions SET next_delivery = ? WHERE id = ?').run(nd, s.id);
         event(s, 'verschoven', { from: s.next_delivery, to: nd, reason: 'leverkalender' }, 0);
         const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(s.customer_id);
-        mail.send({ to: c.email, kind: 'levering_verschoven', customer_id: c.id, subject: 'Je GingerGold-levering schuift op', title: 'Je levering schuift op',
+        mail.send({ to: c.email, kind: 'levering_verschoven', customer_id: c.id, subject: 'Je Ginger Gold-levering schuift op', title: 'Je levering schuift op',
           body: html`<p>Hoi ${c.first_name}, op ${T.nice(s.next_delivery)} leveren we niet. Je volgende levering komt daarom op <b>${T.nice(nd)}</b>.</p>` });
         continue;
       }
@@ -173,7 +173,7 @@ async function tick(now = new Date()) {
     if (T.diffDays(today, s.next_delivery) <= 3 && s.last_reminder_for !== s.next_delivery && !delivery.cutoffPassed(s.next_delivery, now)) {
       const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(s.customer_id);
       const q = quoteFor(s);
-      mail.send({ to: c.email, kind: 'herinnering', customer_id: c.id, subject: `Je GingerGold komt ${T.nice(s.next_delivery)}`, title: `Je levering komt ${T.nice(s.next_delivery)}`,
+      mail.send({ to: c.email, kind: 'herinnering', customer_id: c.id, subject: `Je Ginger Gold komt ${T.nice(s.next_delivery)}`, title: `Je levering komt ${T.nice(s.next_delivery)}`,
         body: html`<p>Hoi ${c.first_name}, je volgende levering komt eraan:</p><p>${q.lines.map((l) => html`${l.qty}× ${l.name}<br>`)}</p><p>Totaal ${euro(q.total_cents)}. Wijzigen, overslaan of verschuiven kan tot ${delivery.cutoffText(s.next_delivery)} in je account.</p>` });
       db.prepare('UPDATE subscriptions SET last_reminder_for = ? WHERE id = ?').run(s.next_delivery, s.id);
     }
