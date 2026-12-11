@@ -80,7 +80,7 @@ async function checkout(req, order, lines, { saveForLater = false, customer = nu
     if (saveForLater && !recurring()) throw new Error('Abonnementen kunnen nog niet via ICEPAY (automatisch afschrijven is nog niet aangezet).');
     const p = await icepay('POST', '/payments', {
       reference: order.number,
-      description: `GingerGold bestelling ${order.number}`,
+      description: `Ginger Gold bestelling ${order.number}`,
       amount: { value: order.total_cents, currency: 'eur' },
       redirectUrl: `${baseUrl(req)}/bedankt?order=${order.id}&t=${token}`,
       webhookUrl: `${baseUrl(req)}/icepay/webhook`,
@@ -92,7 +92,7 @@ async function checkout(req, order, lines, { saveForLater = false, customer = nu
   }
   const items = lines.filter((l) => l.unit_cents > 0).map((l) => ({
     quantity: l.qty,
-    price_data: { currency: 'eur', unit_amount: l.unit_cents, product_data: { name: 'GingerGold – ' + l.name } },
+    price_data: { currency: 'eur', unit_amount: l.unit_cents, product_data: { name: 'Ginger Gold – ' + l.name } },
   }));
   if (order.shipping_cents) items.push({ quantity: 1, price_data: { currency: 'eur', unit_amount: order.shipping_cents, product_data: { name: 'Verzendkosten' } } });
   const params = {

@@ -12,7 +12,7 @@ function accountReferral(req, { customer, code, link, sum, hasActiveSub, msg, er
   const pay = settings.get('reward_payout_cents');
   const onderweg = sum.refs.filter((r) => r.status === 'qualifying' || r.status === 'flagged' || r.status === 'pending');
   const open = sum.rewards.filter((w) => ['available', 'reserved_order', 'reserved_payout'].includes(w.status));
-  const wa = `Proef eens GingerGold: puur gembersap met citroen, superpittig. Bestel met mijn code ${code}: ${link}`;
+  const wa = `Proef eens Ginger Gold: puur gembersap met citroen, superpittig. Bestel met mijn code ${code}: ${link}`;
   return html`
 <section class="page-head"><div class="wrap narrow"><p class="eyebrow">Mijn account</p><h1>Breng een vriend, <span class="gold">krijg een fles</span></h1>
   <p class="muted">Bestelt iemand voor het eerst met jouw code en heeft die samen voor ${euro(thr)} of meer besteld? Dan krijg jij 1 beloning: een gratis fles, of ${euro(pay)} uitbetaald vanaf ${min} beloningen.</p></div></section>

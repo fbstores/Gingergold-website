@@ -165,11 +165,11 @@ async function reply(threadId, text, { adminUserId = null, auto = false, knowled
   const last = db.prepare("SELECT * FROM inbox_messages WHERE thread_id = ? AND direction = 'in' ORDER BY id DESC LIMIT 1").get(threadId);
   const allRefs = db.prepare('SELECT message_id FROM inbox_messages WHERE thread_id = ? AND message_id IS NOT NULL ORDER BY id').all(threadId).map((m) => m.message_id);
   const c = config();
-  const subject = /^re:/i.test(t.subject) ? t.subject : 'Re: ' + t.subject.replace(/^Bericht via het contactformulier$/, 'Je bericht aan GingerGold');
+  const subject = /^re:/i.test(t.subject) ? t.subject : 'Re: ' + t.subject.replace(/^Bericht via het contactformulier$/, 'Je bericht aan Ginger Gold');
   const domain = c.address.split('@')[1] || 'gingergold.nl';
   const messageId = `<${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@${domain}>`;
   const ins = db.prepare(`INSERT INTO inbox_messages (thread_id, direction, from_email, from_name, to_email, subject, body_text, message_id, in_reply_to, refs, status, auto, admin_user_id, knowledge_id)
-    VALUES (?, 'uit', ?, 'GingerGold', ?, ?, ?, ?, ?, ?, 'bezig', ?, ?, ?)`).run(threadId, c.address, t.email, subject, body, messageId, last ? last.message_id : null, allRefs.join(' ') || null, auto ? 1 : 0, adminUserId, knowledgeId);
+    VALUES (?, 'uit', ?, 'Ginger Gold', ?, ?, ?, ?, ?, ?, 'bezig', ?, ?, ?)`).run(threadId, c.address, t.email, subject, body, messageId, last ? last.message_id : null, allRefs.join(' ') || null, auto ? 1 : 0, adminUserId, knowledgeId);
   const id = Number(ins.lastInsertRowid);
   // Voorbeeldmails (om de inbox te bekijken) gaan nooit echt de deur uit.
   const voorbeeld = t.source === 'voorbeeld' || /@example\.(com|org|net)$/i.test(t.email);
@@ -177,7 +177,7 @@ async function reply(threadId, text, { adminUserId = null, auto = false, knowled
   try {
     if (!tr) throw new Error('Versturen is nog niet gekoppeld (Mailservice-gegevens ontbreken).');
     await tr.sendMail({
-      from: { name: 'GingerGold', address: c.address }, to: t.email, subject, text: body + (t.source === 'mail' ? quote(last) : ''),
+      from: { name: 'Ginger Gold', address: c.address }, to: t.email, subject, text: body + (t.source === 'mail' ? quote(last) : ''),
       messageId, inReplyTo: last && last.message_id ? last.message_id : undefined, references: allRefs.length ? allRefs : undefined,
       headers: auto ? { 'Auto-Submitted': 'auto-replied' } : undefined,
     });

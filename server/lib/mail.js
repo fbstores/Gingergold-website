@@ -8,12 +8,12 @@ const { html, raw, euro } = require('./html');
 function layout(title, body) {
   return String(html`<!doctype html><html lang="nl"><body style="margin:0;background:#0f2a20;font-family:Helvetica,Arial,sans-serif;color:#ece3cc">
   <div style="max-width:560px;margin:0 auto;padding:32px 24px">
-    <p style="font-family:Georgia,serif;font-size:28px;color:#d4af5a;margin:0 0 24px;text-align:center">GingerGold</p>
+    <p style="font-family:Georgia,serif;font-size:28px;color:#d4af5a;margin:0 0 24px;text-align:center">Ginger Gold</p>
     <div style="background:#143326;border:1px solid #3a5a3f;border-radius:6px;padding:24px">
       <h1 style="font-family:Georgia,serif;color:#d4af5a;font-size:22px;margin:0 0 16px">${title}</h1>
       ${body}
     </div>
-    <p style="font-size:12px;color:#9fb3a3;text-align:center;margin-top:24px">GingerGold · Puur. Alleen gember &amp; citroen. Verder niets!</p>
+    <p style="font-size:12px;color:#9fb3a3;text-align:center;margin-top:24px">Ginger Gold · Puur. Alleen gember &amp; citroen. Verder niets!</p>
   </div></body></html>`);
 }
 
@@ -34,14 +34,14 @@ async function deliver(id) {
       const to = [{ email: m.to_email }]; if (m.bcc) to.push({ email: m.bcc, type: 'bcc' });
       const r = await fetch('https://mandrillapp.com/api/1.0/messages/send', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key, message: { html: m.html, subject: m.subject, from_email: from, from_name: 'GingerGold', to, preserve_recipients: false } }),
+        body: JSON.stringify({ key, message: { html: m.html, subject: m.subject, from_email: from, from_name: 'Ginger Gold', to, preserve_recipients: false } }),
       });
       if (!r.ok) throw new Error('Mailchimp ' + r.status);
     } else {
       const inbox = require('./inbox');
       const tr = inbox.sendReady() ? inbox.transport() : null;
       if (!tr) return; // nog geen koppeling: blijft in de wachtrij, zichtbaar in de admin
-      await tr.sendMail({ from: { name: 'GingerGold', address: process.env.MAIL_FROM || inbox.config().address }, to: m.to_email, bcc: m.bcc || undefined, subject: m.subject, html: m.html, text: toText(m.html) });
+      await tr.sendMail({ from: { name: 'Ginger Gold', address: process.env.MAIL_FROM || inbox.config().address }, to: m.to_email, bcc: m.bcc || undefined, subject: m.subject, html: m.html, text: toText(m.html) });
     }
     db.prepare("UPDATE emails SET status = 'verstuurd', sent_at = CURRENT_TIMESTAMP WHERE id = ?").run(id);
   } catch (e) {

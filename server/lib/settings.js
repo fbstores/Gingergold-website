@@ -25,7 +25,7 @@ const DEFAULTS = {
   contact_email: 'info@gingergold.nl',
   instagram_url: 'https://www.instagram.com/',
   tiktok_url: 'https://www.tiktok.com/',
-  company_line: 'GingerGold is een handelsnaam van FB Stores B.V., gevestigd in Baarn',
+  company_line: 'Ginger Gold is een handelsnaam van FB Stores B.V., gevestigd in Baarn',
   kvk: '90236513',
   btw: 'NL865251496B01',
   address: '[adres]',
@@ -65,7 +65,7 @@ const DEFAULTS = {
   // Inbox (klantmails in de admin). Wachtwoord en Claude-sleutel staan NIET hier maar apart (zie inbox.js).
   inbox_ai_enabled: true,                  // Claude stelt bij elke klantmail een antwoord voor
   inbox_auto_enabled: false,               // eerste weken uit: Frank keurt alles zelf goed
-  inbox_signature: 'Met vriendelijke groet,\nFrank van den Bor\nGingerGold',
+  inbox_signature: 'Met vriendelijke groet,\nFrank van den Bor\nGinger Gold',
   // Betalen via ICEPAY (11 dec). Sleutels liever in .env (ICEPAY_MERCHANT_ID / ICEPAY_MERCHANT_SECRET); anders hier via de admin.
   icepay_merchant_id: '',
   icepay_merchant_secret: '',

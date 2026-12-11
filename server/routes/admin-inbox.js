@@ -153,7 +153,7 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
       const [main, quoted] = splitQuoted(x.body_text);
       const att = x.attachments ? JSON.parse(x.attachments) : [];
       return html`<div class="ib-msg ${x.direction}">
-        <div class="small muted"><b class="ib-lbl">${x.direction === 'in' ? 'Bericht:' : 'Antwoord:'}</b> ${x.direction === 'in' ? (x.from_name || x.from_email) : x.auto ? 'automatisch (Claude)' : 'GingerGold'} · ${T.numDateTime(x.created_at)}${x.status === 'mislukt' ? html` · <span class="badge warn">niet verstuurd</span> ${x.error}` : ''}</div>
+        <div class="small muted"><b class="ib-lbl">${x.direction === 'in' ? 'Bericht:' : 'Antwoord:'}</b> ${x.direction === 'in' ? (x.from_name || x.from_email) : x.auto ? 'automatisch (Claude)' : 'Ginger Gold'} · ${T.numDateTime(x.created_at)}${x.status === 'mislukt' ? html` · <span class="badge warn">niet verstuurd</span> ${x.error}` : ''}</div>
         <div class="ib-body">${main}</div>
         ${quoted ? html`<details class="small muted"><summary>Eerdere tekst</summary><div class="ib-body">${quoted}</div></details>` : ''}
         ${att.length ? html`<div class="small">${att.map((a) => a.file ? html`<a class="badge" href="/admin/inbox/bijlage/${x.id}/${encodeURIComponent(a.file)}">📎 ${a.name}</a> ` : html`<span class="badge">${a.name} (te groot)</span> `)}</div>` : ''}
@@ -414,7 +414,7 @@ r.post('/inbox/push', need('inbox'), (req, res) => {
 });
 r.post('/inbox/push/uit', need('inbox'), (req, res) => { push.unsubscribe(req.body.endpoint); res.json({ ok: true }); });
 r.post('/inbox/push/test', need('inbox'), async (req, res) => {
-  const n = await push.notify({ title: 'GingerGold', body: 'Meldingen werken! Zo zie je het als er een mail binnenkomt.', url: '/admin/inbox', tag: 'test' });
+  const n = await push.notify({ title: 'Ginger Gold', body: 'Meldingen werken! Zo zie je het als er een mail binnenkomt.', url: '/admin/inbox', tag: 'test' });
   res.json({ ok: n > 0, sent: n });
 });
 
