@@ -291,3 +291,9 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 600; margin
 .nature-photo { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
 .story-photo { align-items: center; }
 .story-photo .nature-photo { max-width: 480px; margin: 0 auto; }
+
+/* Patroon gember & citroen (Frank 11 dec), heel licht als achtergrond */
+.patterned { position: relative; isolation: isolate; }
+.patterned::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: url(/img/patroon-gember-citroen.webp?v=1) center top / 420px repeat; opacity: .09; }
+@media (max-width: 700px) { .patterned::before { background-size: 300px; } }

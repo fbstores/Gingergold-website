@@ -136,7 +136,7 @@ function home(req) {
   </div>
 </section>
 
-<section class="section">
+<section class="section patterned">
   <div class="wrap grid2">
     <div>
       <p class="eyebrow">Abonnement</p>
