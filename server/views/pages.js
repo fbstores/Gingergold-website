@@ -84,7 +84,7 @@ function home(req) {
     <div>
       <p class="eyebrow">De eerste slok</p>
       <h2>Je bent gewaarschuwd.</h2>
-      <p>Geen water, geen suiker, geen appelsap om het zachter te maken. Alleen vers geperste gember en hele citroenen, schil en al. Dat proef je. Meestal na een halve seconde.</p>
+      <p>Geen water, geen suiker, geen appelsap om het zachter te maken. Alleen vers geperste gember en hele citroenen, schil en al. Dat proef je meteen.</p>
       <p class="muted">Ginger Gold is niet voor iedereen. Het is voor mensen die van écht pittig houden.</p>
       ${settings.get('challenge_open') ? html`<p><a class="btn ghost" href="/challenge">Durf jij het? Doe mee aan de #GingerGoldChallenge</a></p>` : ''}
     </div>
