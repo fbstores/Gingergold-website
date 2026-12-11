@@ -68,9 +68,9 @@ function orderPage(req, { cart = {}, error = null } = {}) {
 </section>`;
 }
 
-function summary(q, { deliveryDate, sub = false, frequency = null } = {}) {
+function summary(q, { deliveryDate, sub = false, frequency = null, editReq = null } = {}) {
   return html`<div class="summary">
-    ${q.lines.map((l) => html`<div class="row"><span>${l.qty}× ${l.name}${l.unit_cents && l.unit_cents !== l.list_unit_cents ? html` <span class="muted small">à ${euro(l.unit_cents)}</span>` : ''}</span><span>${l.unit_cents ? euro(l.total_cents) : 'gratis'}</span></div>`)}
+    ${q.lines.map((l) => editReq && l.unit_cents ? editLine(editReq, l) : html`<div class="row"><span>${l.qty}× ${l.name}${l.unit_cents && l.unit_cents !== l.list_unit_cents ? html` <span class="muted small">à ${euro(l.unit_cents)}</span>` : ''}</span><span>${l.unit_cents ? euro(l.total_cents) : 'gratis'}</span></div>`)}
     ${q.discount_cents - (q.korting ? q.korting.cents : 0) > 0 ? html`<div class="row discount"><span>Je bespaart ${sub ? '(staffel + abonnement)' : '(staffelkorting)'}</span><span>${euro(q.discount_cents - (q.korting ? q.korting.cents : 0))}</span></div>` : ''}
     ${q.korting ? html`<div class="row discount"><span>Jouw korting <span class="small">(${q.korting.percent}%, code ${q.korting.code}${q.korting.capped ? html`; samen met de staffelkorting maximaal ${settings.get('max_korting_pct')}%` : ''})</span></span><span style="white-space:nowrap">−${euro(q.korting.cents)}</span></div>` : ''}
     ${q.korting_open ? html`<div class="row small" style="color:var(--gold-hi)"><span>Nog ${euro(q.korting_open.short_cents)} erbij, dan krijg je ${q.korting_open.percent}% korting (code ${q.korting_open.code})</span><span></span></div>` : ''}
@@ -92,16 +92,15 @@ function kortingForm(req, q) {
   </form>${msg ? html`<p class="small" style="color:#e9a39b;margin:6px 0 0">${msg}</p>` : ''}`;
 }
 
-// Aantallen aanpassen en verwijderen in de winkelmand zelf (Frank 11 dec).
-function cartEditor(req) {
-  const cart = req.session.cart || {};
-  const ps = pricing.products().filter((p) => Number(cart[p.id]) > 0);
-  const btn = (id, qty, label, text, cls = '') => html`<form method="post" action="/winkelmand/aantal" class="ce-f"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="product_id" value="${id}"><input type="hidden" name="qty" value="${qty}"><button type="submit" class="${cls}" aria-label="${label}">${text}</button></form>`;
-  return html`<div class="cart-edit">${ps.map((p) => { const n = Number(cart[p.id]); return html`<div class="ce-row">
-    <span class="ce-name">${p.name}</span>
-    <span class="ce-qty">${btn(p.id, n - 1, `Eén ${p.name} minder`, '−', 'ce-b')}<b>${n}</b>${btn(p.id, n + 1, `Eén ${p.name} meer`, '+', 'ce-b')}</span>
-    ${btn(p.id, 0, `${p.name} verwijderen`, 'Verwijderen', 'ce-del')}
-  </div>`; })}</div>`;
+// Winkelmand (Frank 11 dec): aantal −/+ en prullenbak in dezelfde regel, zoals bij de meeste webshops.
+function editLine(req, l) {
+  const f = (qty, label, text, cls) => html`<form method="post" action="/winkelmand/aantal" class="ce-f"><input type="hidden" name="_csrf" value="${req.session.csrf}"><input type="hidden" name="product_id" value="${l.product_id}"><input type="hidden" name="qty" value="${qty}"><button type="submit" class="${cls}" aria-label="${label}" title="${label}">${text}</button></form>`;
+  const trash = raw('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>');
+  return html`<div class="row cline">
+    <div class="cl-main"><span class="cl-name">${l.name}</span><span class="muted small">${euro(l.unit_cents)} per stuk</span></div>
+    <div class="cl-qty">${f(l.qty - 1, `Eén ${l.name} minder`, '−', 'ce-b')}<b>${l.qty}</b>${f(l.qty + 1, `Eén ${l.name} meer`, '+', 'ce-b')}${f(0, `${l.name} verwijderen`, trash, 'ce-del')}</div>
+    <span class="cl-tot">${euro(l.total_cents)}</span>
+  </div>`;
 }
 
 function cartPage(req, { q, next, error }) {
@@ -112,12 +111,11 @@ function cartPage(req, { q, next, error }) {
   ${!q.lines.length ? html`<div class="card center"><p>Je winkelmand is nog leeg.</p><a class="btn" href="/bestellen">Kies je flessen en shots</a></div>` : html`
     ${next.soldOut ? html`<div class="alert">${T.nice(next.soldOut)} is uitverkocht. Je bestelling is voor ${T.nice(next.date)}.</div>` : ''}
     ${!next.date ? html`<div class="alert error">Er is op dit moment geen leverdag met genoeg ruimte voor deze bestelling. Probeer een kleinere bestelling of stuur ons een WhatsApp.</div>` : ''}
-    ${cartEditor(req)}
-    ${summary(q, { deliveryDate: next.date })}
+    ${summary(q, { deliveryDate: next.date, editReq: req })}
     ${kortingForm(req, q)}
     <p class="small muted" style="margin-top:12px">We persen en versturen op woensdag, zodat alles vers bij je aankomt. Bestellen voor deze leverdag kan tot ${next.cutoff || '-'}.</p>
     <div class="row-actions" style="justify-content:space-between;margin-top:24px">
-      <a href="/bestellen">Aantallen aanpassen</a>
+      <a href="/bestellen">Verder winkelen</a>
       ${next.date ? html`<a class="btn" href="/afrekenen">Afrekenen</a>` : ''}
     </div>`}
 </div></section>`;

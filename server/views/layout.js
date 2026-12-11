@@ -48,7 +48,7 @@ function page(req, { title, description, body, active = '', bare = false }) {
 <meta name="theme-color" content="#0f2a20">
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/PlayfairDisplay.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=11">
+<link rel="stylesheet" href="/css/site.css?v=12">
 <meta property="og:title" content="${fullTitle}">
 <meta property="og:image" content="/img/logo.svg">
 </head>
