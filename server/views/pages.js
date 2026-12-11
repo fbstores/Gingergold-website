@@ -4,7 +4,7 @@ const T = require('../lib/time');
 const settings = require('../lib/settings');
 const delivery = require('../lib/delivery');
 const pricing = require('../lib/pricing');
-const { bottle, photo, heroPhoto } = require('./bottle');
+const { bottle, heroPhoto } = require('./bottle');
 const CH = require('../lib/challenge');
 const { featuredBlock } = require('./challenge');
 
@@ -111,7 +111,7 @@ function home(req) {
     <p class="center muted" style="max-width:36em;margin:0 auto 40px">Glazen flessen met een gouden dop. Hoe meer je bestelt, hoe lager de prijs per stuk. Met een abonnement krijg je er nog eens 10% korting bij.</p>
     <div class="products">
       <div class="product">
-        <div class="pic">${photo('fles')}</div>
+        <div class="pic">${bottle('fles')}</div>
         <div>
           <h3>Fles 300 ml</h3>
           <p class="price">${euro(fromPrice('fles'))} <small>per fles, vanaf 3 stuks goedkoper</small></p>
@@ -120,7 +120,7 @@ function home(req) {
         </div>
       </div>
       <div class="product">
-        <div class="pic">${photo('shot')}</div>
+        <div class="pic">${bottle('shot')}</div>
         <div>
           <h3>Shot 30 ml</h3>
           <p class="price">${euro(fromPrice('shot'))} <small>per shot, vanaf 3 stuks</small></p>

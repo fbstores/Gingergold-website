@@ -4,7 +4,7 @@ const path = require('path');
 const { html, raw } = require('../lib/html');
 const settings = require('../lib/settings');
 const { md, section } = require('../lib/markdown');
-const { bottle, duo } = require('./bottle');
+const { bottle } = require('./bottle');
 
 const referralDoc = () => fs.readFileSync(path.join(__dirname, '../../docs/referral-voorwaarden-en-faq.md'), 'utf8');
 const head = (eyebrow, title, sub) => html`<section class="page-head"><div class="wrap narrow"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1>${sub ? html`<p class="muted">${sub}</p>` : ''}</div></section>`;
@@ -43,7 +43,7 @@ function ingredients() {
     <p class="muted">Staan op het etiket. We laten ze nog in een laboratorium controleren; daarna zetten we ze ook hier.</p>
   </div>
   <div class="card black center" style="position:sticky;top:90px">
-    <div class="pair">${duo()}</div>
+    <div class="pair">${bottle('fles')}${bottle('shot')}</div>
     <div class="ratio" style="margin:24px auto 0"><div class="ratio-bar"><span></span><span></span></div><div class="ratio-legend"><span>90% gember</span><span>10% citroen</span></div></div>
   </div>
 </div></section>`;
