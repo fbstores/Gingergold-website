@@ -86,6 +86,7 @@ async function checkout(req, order, lines, { saveForLater = false, customer = nu
       webhookUrl: `${baseUrl(req)}/icepay/webhook`,
       customer: { email: order.email },
       expireAfter: 120,
+      meta: { redirectBackToMerchant: true }, // na betalen meteen terug naar onze bedankpagina (portal staat op 'ICEPAY Checkout Page')
     });
     return { url: p.links.checkout, token, sessionId: p.key };
   }

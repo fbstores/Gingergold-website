@@ -66,6 +66,7 @@ test('afrekenen maakt een ICEPAY-betaling met het juiste bedrag en terugkeeradre
   assert.strictEqual(call.body.reference, o.number);
   assert.ok(call.body.redirectUrl.startsWith(`https://gingergold.nl/bedankt?order=${o.id}&t=${pay.token}`));
   assert.strictEqual(call.body.webhookUrl, 'https://gingergold.nl/icepay/webhook');
+  assert.strictEqual(call.body.meta.redirectBackToMerchant, true);
   assert.ok(pay.url.startsWith('https://checkout.icepay.com/'));
   assert.ok(pay.sessionId.startsWith('pi-'));
   await assert.rejects(api.checkout(fakeReq, o, [], { saveForLater: true }), /Abonnementen/);
