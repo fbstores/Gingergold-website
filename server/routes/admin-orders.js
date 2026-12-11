@@ -243,7 +243,7 @@ r.post('/bestellingen/:id/terugbetalen', need('terugbetalen', 'aanpassen'), asyn
     const amount = Math.round(Number(String(req.body.amount || '0').replace(',', '.')) * 100);
     const max = o.total_cents - o.refunded_cents;
     if (!(amount > 0 && amount <= max)) { flash(req, 'Ongeldig bedrag.', 'error'); return back(res, o); }
-    await payments.refund(o.stripe_payment_intent, amount);
+    await payments.refund(o.stripe_payment_intent, amount, `${o.number}-terugbetaling`);
     const full = amount === max;
     db.prepare('UPDATE orders SET refunded_cents = refunded_cents + ?, status = ? WHERE id = ?').run(amount, full || req.body.cancel ? 'terugbetaald' : o.status, o.id);
     require('../lib/referral').onRefund(o.id);

@@ -36,11 +36,12 @@ function subscribePage(req, { values = {}, error } = {}) {
   <form class="wrap" method="post" action="/abonnement" id="subform">
     ${csrf(req)}
     ${error ? html`<div class="alert error">${error}</div>` : ''}
+    ${require('../lib/delivery').orderingOpen() && !require('../lib/payments').recurring ? html`<div class="alert">Abonnementen starten binnenkort. Tot die tijd kun je <a href="/bestellen">los bestellen</a>.</div>` : ''}
     <h2>1. Kies wat je wilt ontvangen</h2>
     <div class="products">${ps.map((p) => S.productBlock(p, sel[p.id] || 0, { sub: true }))}</div>
     <h2 style="margin-top:48px">2. Hoe vaak?</h2>
     ${freqChoices(values.frequency || 2)}
-    <p class="small muted" style="margin-top:12px">We persen en versturen op woensdag. Wijzigen kan tot ${require('../lib/delivery').cutoffRule()} voor elke levering. Je eerste levering betaal je met iDEAL of creditcard; daarna schrijven we elke levering automatisch af.</p>
+    <p class="small muted" style="margin-top:12px">We persen en versturen op woensdag. Wijzigen kan tot ${require('../lib/delivery').cutoffRule()} voor elke levering. Je eerste levering betaal je met iDEAL; daarna schrijven we elke levering automatisch af.</p>
     <p class="small muted">Voor een abonnement heb je een account nodig. Heb je er nog geen? Die maak je in de volgende stap aan.</p>
     <div class="sticky-bar">
       <div class="wrap">

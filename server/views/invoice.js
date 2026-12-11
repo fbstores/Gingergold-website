@@ -42,7 +42,7 @@ td { padding: 8px 4px; border-bottom: 1px solid #eee; } td.r, th.r { text-align:
   <tr><td>Btw ${rate}%</td><td class="r">${euro(sign * vat)}</td></tr>
   <tr class="big"><td>Totaal incl. btw</td><td class="r">${euro(sign * total)}</td></tr>
 </table>
-<p class="muted">${order.paid_at ? `Betaald via ${order.payment_method || 'Stripe'}${order.stripe_payment_intent ? ` (referentie ${order.stripe_payment_intent})` : ''}.` : 'Nog niet betaald.'}</p>
+<p class="muted">${order.paid_at ? `Betaald via ${order.payment_method || 'iDEAL'}${order.stripe_payment_intent ? ` (referentie ${order.stripe_payment_intent})` : ''}.` : 'Nog niet betaald.'}</p>
 <button class="print" onclick="window.print()">Afdrukken of opslaan als pdf</button>
 </body></html>`);
 }

@@ -53,7 +53,7 @@ function page(req, { title, description, body, active = '', bare = false }) {
 <meta property="og:image" content="/img/logo.svg">
 </head>
 <body>
-${payments.mode === 'demo' || payments.mode === 'test' ? require('../lib/testmode').on() ? html`<div class="testbar">Testmodus (alleen voor jou als beheerder) · bestellen kan, betalen is nagebootst</div>` : html`<div class="testbar">Testversie · betalingen zijn ${payments.mode === 'demo' ? 'nagebootst' : 'in Stripe-testmodus'}, er wordt niets afgeschreven</div>` : ''}
+${payments.mode === 'demo' || payments.mode === 'test' ? require('../lib/testmode').on() ? html`<div class="testbar">Testmodus (alleen voor jou als beheerder) · bestellen kan, betalen ${payments.mode === 'demo' ? 'is nagebootst' : 'gaat via de testomgeving van ICEPAY'}</div>` : require('../lib/delivery').orderingOpen() ? html`<div class="testbar">Testversie · betalingen zijn ${payments.mode === 'demo' ? 'nagebootst' : 'in de testomgeving van ' + (payments.provider === 'stripe' ? 'Stripe' : 'ICEPAY')}, er wordt niets afgeschreven</div>` : '' : ''}
 ${topbar()}
 <header class="header">
   <div class="wrap">
