@@ -54,8 +54,9 @@ function trustpilotSection() {
 function home(req) {
   const b = delivery.bannerInfo();
   return html`
-<section class="hero">
-  <div class="wrap grid2">
+<section class="hero hero-full">
+  ${heroPhoto()}<div class="hero-shade" aria-hidden="true"></div>
+  <div class="wrap hero-inner">
     <div>
       <p class="eyebrow">Ginger Gold · gembersap met citroen</p>
       <h1>De <span class="gold">sterkste</span> gembersap van Nederland</h1>
@@ -70,9 +71,6 @@ function home(req) {
         <a class="btn ghost" href="/abonnement">Abonnement</a>
       </div>
       ${nextDeliveryBox()}
-    </div>
-    <div class="hero-visual">
-      ${heroPhoto()}
     </div>
   </div>
 </section>
