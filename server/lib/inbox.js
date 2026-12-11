@@ -244,7 +244,8 @@ function autoDecision(thread, meta, lastIncoming) {
 function counts() {
   return db.prepare(`SELECT
     SUM(CASE WHEN status = 'open' AND kind = 'klant' THEN 1 ELSE 0 END) open,
-    SUM(CASE WHEN status = 'open' AND kind = 'klant' AND unread = 1 THEN 1 ELSE 0 END) unread
+    SUM(CASE WHEN status = 'open' AND kind = 'klant' AND unread = 1 THEN 1 ELSE 0 END) unread,
+    SUM(CASE WHEN status = 'beantwoord' AND kind = 'klant' THEN 1 ELSE 0 END) beantwoord
     FROM inbox_threads`).get();
 }
 
