@@ -263,6 +263,13 @@ function daily() {
   }
   require('./iplog').cleanup();
   db.prepare(`DELETE FROM order_ip_log WHERE created_at < datetime('now', '-${Number(S('ip_retention_months')) || 6} months')`).run();
+  // Privacyverklaring: bezoekcodes bij paginabezoeken en herkomst na 6 maanden losgekoppeld (alleen tellingen blijven).
+  db.prepare("UPDATE pageviews SET visitor = NULL WHERE visitor IS NOT NULL AND day < date('now', '-6 months')").run();
+  db.prepare("UPDATE touches SET visitor = NULL, referrer = NULL WHERE visitor IS NOT NULL AND created_at < datetime('now', '-6 months')").run();
+  // Berichten (inbox, contactformulier) 2 jaar na laatste contact weg; wachtlijst na 1 jaar weg (privacyverklaring).
+  db.prepare("DELETE FROM contact_messages WHERE created_at < datetime('now', '-2 years')").run();
+  db.prepare("DELETE FROM waitlist WHERE created_at < datetime('now', '-1 year')").run();
+  require('./inbox').cleanupOld();
 }
 
 // ---- Overzichten ----

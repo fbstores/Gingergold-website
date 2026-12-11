@@ -143,7 +143,7 @@ function checkoutPage(req, { q, next, values = {}, error, customer, refCode = ''
   return html`
 <section class="page-head"><div class="wrap narrow"><p class="eyebrow">Afrekenen</p><h1>Bijna klaar</h1><p class="muted">Bestellen kan als gast. Een account is niet nodig.</p></div></section>
 <section class="section tight"><div class="wrap grid2" style="align-items:start">
-  <form class="form" method="post" action="/afrekenen">
+  <form class="form" id="checkout" method="post" action="/afrekenen">
     <input type="hidden" name="_csrf" value="${req.session.csrf}">
     ${error ? html`<div class="alert error">${error}</div>` : ''}
     ${req.query.geannuleerd ? html`<div class="alert">De betaling is afgebroken. Je kunt het gewoon opnieuw proberen.</div>` : ''}
@@ -165,11 +165,13 @@ function checkoutPage(req, { q, next, values = {}, error, customer, refCode = ''
     <details><summary class="small" style="cursor:pointer;color:var(--gold-hi)">Heb je een campagnecode?</summary>
       <label class="f" style="margin-top:12px">Campagnecode <span class="opt">(geen korting, alleen zodat we weten waar je ons zag)</span><input type="text" name="campaign_code" value="${v.campaign_code || ''}"></label>
     </details>
-    <label class="check"><input type="checkbox" name="newsletter" value="1" ${v.newsletter ? raw('checked') : ''}> <span>Ja, ik wil nieuws van Ginger Gold ontvangen (ongeveer eens per maand).</span></label>
+    <p class="small muted" style="margin:14px 0 4px">Als klant krijg je af en toe (ongeveer eens per maand) nieuws en aanbiedingen van Ginger Gold. Afmelden kan altijd, met één klik onderaan elke nieuwsbrief.</p>
+    <label class="check"><input type="checkbox" name="no_newsletter" value="1" ${v.newsletter === 0 ? raw('checked') : ''}> <span>Ik wil geen nieuwsbrief en aanbiedingen ontvangen.</span></label>
     <p class="small muted">Door te bestellen ga je akkoord met de <a href="/algemene-voorwaarden">algemene voorwaarden</a>. Omdat het een vers product is, kun je na levering niet herroepen. Is er iets mis met je levering? Stuur een foto via WhatsApp of e-mail, dan lossen we het op.</p>
     <button class="btn block" type="submit">Betalen · ${euro(q.total_cents)}</button>
     <p class="small muted center">iDEAL, creditcard, Apple Pay, Google Pay of PayPal</p>
   </form>
+  <script>(function(){var f=document.getElementById('checkout');if(!f)return;var t;function save(){var d=new URLSearchParams(new FormData(f));d.delete('use_rewards');d.delete('rewards_changed');if(navigator.sendBeacon)navigator.sendBeacon('/afrekenen/onthoud',d);else fetch('/afrekenen/onthoud',{method:'POST',body:d,keepalive:true});}f.addEventListener('input',function(){clearTimeout(t);t=setTimeout(save,600);});f.addEventListener('change',save);window.addEventListener('pagehide',function(e){if(!f.dataset.sent)save();});f.addEventListener('submit',function(){f.dataset.sent=1;});})();</script>
   <div>${summary(q, { deliveryDate: next.date })}</div>
 </div></section>`;
 }

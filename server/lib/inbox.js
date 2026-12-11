@@ -249,4 +249,15 @@ function counts() {
     FROM inbox_threads`).get();
 }
 
-module.exports = { addFeit, feiten, config, sendReady, storeIncoming, fromContactForm, reply, remember, knowledge, autoDecision, similarity, core, classify, counts, setTransport, transport, attachmentPath, normSubject, ATTACH_DIR };
+// Privacyverklaring: gesprekken 2 jaar na het laatste bericht verwijderen, met bijlagen.
+function cleanupOld() {
+  const ids = db.prepare("SELECT id FROM inbox_threads WHERE COALESCE(last_at, created_at) < datetime('now', '-2 years')").all().map((r) => r.id);
+  for (const id of ids) {
+    for (const m of db.prepare('SELECT id FROM inbox_messages WHERE thread_id = ?').all(id)) fs.rmSync(path.join(ATTACH_DIR, String(m.id)), { recursive: true, force: true });
+    db.prepare('DELETE FROM inbox_messages WHERE thread_id = ?').run(id);
+    db.prepare('DELETE FROM inbox_threads WHERE id = ?').run(id);
+  }
+  return ids.length;
+}
+
+module.exports = { cleanupOld, addFeit, feiten, config, sendReady, storeIncoming, fromContactForm, reply, remember, knowledge, autoDecision, similarity, core, classify, counts, setTransport, transport, attachmentPath, normSubject, ATTACH_DIR };

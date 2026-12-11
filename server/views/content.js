@@ -116,14 +116,6 @@ const PRIVACY_REFERRAL = `<h2>Breng een vriend</h2>
     <h2>Inloggen en beveiliging</h2>
     <p>Als je een account aanmaakt, inlogt of bestelt, slaan we het IP-adres op waarmee je dat doet. Dat doen we om je account te beveiligen en om misbruik (bijvoorbeeld van Breng een vriend) te voorkomen (gerechtvaardigd belang). Deze IP-adressen bewaren we maximaal 6 maanden; daarna worden ze automatisch verwijderd.</p>`;
 
-function legal(title, extra = '') {
-  return () => html`${head('Juridisch', title)}<section class="section tight"><div class="wrap narrow prose">
-    <div class="alert">Deze tekst wordt nog opgesteld en nagekeken. Tot die tijd: vragen kun je altijd stellen via WhatsApp of e-mail.</div>
-    ${raw(extra)}
-    <p>${settings.get('company_line')} · KvK ${settings.get('kvk')} · btw ${settings.get('btw')} · ${settings.get('address')}</p>
-  </div></section>`;
-}
-
 // Algemene voorwaarden (Frank 11 dec: geen retouren, altijd een foto bij schade).
 function terms() {
   const s = settings.all();
@@ -188,6 +180,67 @@ function terms() {
   </div></section>`;
 }
 
+// Privacyverklaring (11 dec). Cookies: alleen de functionele sessiecookie, daarom geen cookiemelding nodig.
+function privacy() {
+  const s = settings.all();
+  const mail = s.contact_email;
+  return html`${head('Juridisch', 'Privacyverklaring', 'Versie 11 december 2026')}<section class="section tight"><div class="wrap narrow prose">
+    <p>We gaan zorgvuldig om met je gegevens en verzamelen niet meer dan nodig. Hieronder lees je welke gegevens we gebruiken, waarvoor en hoe lang.</p>
+
+    <h2>Wie is verantwoordelijk</h2>
+    <p>${s.company_line}. Adres: ${s.address}. KvK ${s.kvk}. Vragen over privacy? Mail naar <a href="mailto:${mail}">${mail}</a>.</p>
+
+    <h2>Bestellen en je account</h2>
+    <p>Als je bestelt, gebruiken we je naam, adres, e-mailadres, telefoonnummer (als je dat invult), je bestelling en betaalstatus en, bij een zakelijke bestelling, je bedrijfsnaam en btw-nummer. Dat hebben we nodig om je bestelling te maken, te versturen, te factureren en je op de hoogte te houden (uitvoering van de overeenkomst). Maak je een account aan, dan bewaren we ook je wachtwoord, versleuteld zodat zelfs wij het niet kunnen lezen. We vragen soms hoe je ons hebt gevonden; dat is vrijwillig.</p>
+
+    <h2>Abonnementen</h2>
+    <p>Bij een abonnement bewaren we je frequentie, je verzenddagen en elke wijziging die jij of wij maken (zoals overslaan of pauzeren), zodat we precies weten wat we wanneer moeten sturen. Afschrijven gaat via onze betaalprovider; wij krijgen nooit je volledige rekening- of kaartnummer.</p>
+
+    <h2>Betalen</h2>
+    <p>Betalingen lopen via ICEPAY. ICEPAY verwerkt je betaalgegevens zelf, volgens haar eigen privacyverklaring. Wij krijgen van ICEPAY alleen te horen of en hoe je hebt betaald.</p>
+
+    <h2>Verzenden</h2>
+    <p>Voor de bezorging geven we je naam, adres en eventueel e-mailadres (voor track &amp; trace) aan ${s.carrier_bottles || 'PostNL'}.</p>
+
+    <h2>E-mail, WhatsApp en contact</h2>
+    <p>Je krijgt van ons e-mails over je bestelling en abonnement (bevestiging, verzending, factuur, wijzigingen). Die zijn nodig en kun je niet uitzetten zolang je klant bent. Stuur je ons een bericht via het contactformulier, e-mail of WhatsApp, dan gebruiken we dat om je te helpen.</p>
+    <p>Om sneller te antwoorden laten we voor e-mails een conceptantwoord voorstellen door een AI-dienst (Claude van Anthropic). Daarvoor wordt de tekst van je e-mail naar Anthropic gestuurd. Anthropic gebruikt die niet om haar AI te trainen. Anthropic zit in de Verenigde Staten; de doorgifte is beschermd met de standaardcontractbepalingen van de Europese Commissie. We lezen de antwoorden zelf na. Alleen standaardvragen die we eerder zelf hebben beantwoord, kunnen automatisch een antwoord krijgen.</p>
+
+    <h2>Nieuwsbrief en wachtlijst</h2>
+    <p>Heb je bij ons besteld, dan sturen we je af en toe (ongeveer eens per maand) nieuws en aanbiedingen over onze eigen producten, tenzij je bij het afrekenen hebt aangevinkt dat je dat niet wilt. Dat mag volgens de wet bij klanten (gerechtvaardigd belang). Ben je geen klant, dan krijg je de nieuwsbrief alleen als je daar zelf voor kiest. Afmelden kan altijd: met één klik onderaan elke nieuwsbrief, in je account of met een mailtje. De nieuwsbrief versturen we via Mailchimp; daarvoor krijgt Mailchimp je naam en e-mailadres. Mailchimp zit in de Verenigde Staten en is aangesloten bij het EU-VS-gegevensprivacykader.</p>
+    <p>Zet je je op de wachtlijst, dan mailen we je zodra je kunt bestellen.</p>
+
+    <h2>Reviews (Trustpilot)</h2>
+    <p>Na verzending kan Trustpilot je namens ons een uitnodiging sturen om een review te schrijven. Daarvoor krijgt Trustpilot je naam, e-mailadres en bestelnummer. Dat doen we omdat eerlijke reviews belangrijk zijn voor ons en andere klanten (gerechtvaardigd belang). Wil je dat niet, mail ons dan, dan zetten we het voor je uit. Het schrijven van een review is altijd vrijwillig.</p>
+
+    ${raw(PRIVACY_REFERRAL)}
+    ${raw(require('./challenge').PRIVACY)}
+
+    <h2>Cookies en statistieken</h2>
+    <p>We gebruiken maar één cookie: <code>gg_sid</code>. Die is nodig om je winkelmand te onthouden, je ingelogd te houden en formulieren te beveiligen. Hij is van onszelf, verloopt na 30 dagen en wordt nergens anders gebruikt. Met diezelfde cookie tellen we hoeveel mensen welke pagina's bekijken en via welke link ze binnenkwamen. Die cijfers blijven bij ons en we delen ze met niemand. Na 6 maanden worden ze losgekoppeld van de bezoekcode.</p>
+    <p>We gebruiken geen advertentie- of trackingcookies en geen Google Analytics, Facebook-pixel of vergelijkbare diensten. Daarom zie je bij ons geen cookiemelding. Klik je op een link naar WhatsApp, Instagram, TikTok of Trustpilot, dan gelden vanaf dat moment de regels van die dienst.</p>
+
+    <h2>Waar staan je gegevens</h2>
+    <p>Onze website en database draaien op een eigen server van TransIP in Nederland. Ook onze e-mail loopt via TransIP. We maken elke nacht een back-up op dezelfde server. Alleen wij hebben toegang tot je gegevens. Met de partijen die gegevens voor ons verwerken, hebben we afspraken over beveiliging en geheimhouding. We verkopen je gegevens nooit.</p>
+
+    <h2>Hoe lang bewaren we je gegevens</h2>
+    <ul>
+      <li>Bestellingen en facturen: 7 jaar, omdat de wet (Belastingdienst) dat verplicht.</li>
+      <li>Je account: tot je het laat verwijderen. Daarna houden we alleen wat we voor de administratie moeten bewaren.</li>
+      <li>Berichten aan ons (e-mail, contactformulier): tot 2 jaar na het laatste contact.</li>
+      <li>IP-adressen: maximaal 6 maanden.</li>
+      <li>Wachtlijst: maximaal 1 jaar, of korter als je je afmeldt.</li>
+      <li>Statistieken van paginabezoeken: na 6 maanden losgekoppeld van de bezoekcode.</li>
+    </ul>
+
+    <h2>Jouw rechten</h2>
+    <p>Je mag altijd vragen welke gegevens we van je hebben, en ze laten verbeteren, verwijderen of aan je laten sturen. Je kunt ook bezwaar maken tegen gebruik op basis van gerechtvaardigd belang of je toestemming intrekken. Mail daarvoor naar <a href="mailto:${mail}">${mail}</a>. We reageren binnen een maand. Ben je niet tevreden over hoe we met je gegevens omgaan, dan kun je een klacht indienen bij de <a href="https://www.autoriteitpersoonsgegevens.nl" target="_blank" rel="noopener">Autoriteit Persoonsgegevens</a>.</p>
+
+    <h2>Wijzigingen</h2>
+    <p>Als we deze privacyverklaring aanpassen, zie je dat aan de datum bovenaan. Bij belangrijke wijzigingen laten we het klanten per e-mail weten.</p>
+  </div></section>`;
+}
+
 function contact(req, { sent }) {
   const s = settings.all();
   const wa = s.whatsapp_number ? `https://wa.me/${s.whatsapp_number.replace(/\D/g, '')}` : null;
@@ -210,4 +263,4 @@ function contact(req, { sent }) {
 </div></section>`;
 }
 
-module.exports = { FAQ, story, ingredients, faq, referral, referralTerms, contact, terms, privacy: legal('Privacyverklaring', PRIVACY_REFERRAL + require('./challenge').PRIVACY) };
+module.exports = { FAQ, story, ingredients, faq, referral, referralTerms, contact, terms, privacy };

@@ -156,11 +156,18 @@ r.post('/afrekenen/beloningen', needOrdering, (req, res) => {
   res.redirect('/afrekenen');
 });
 
+// Frank 11 dec: ingevulde gegevens onthouden als je terug gaat naar de winkelmand (alleen in de sessie, geen extra cookie).
+r.post('/afrekenen/onthoud', (req, res) => {
+  const prev = req.session.checkout || {};
+  req.session.checkout = { ...cleanAddress(req.body), referral_code: String(req.body.referral_code || '').slice(0, 40), korting_code: String(req.body.korting_code || prev.korting_code || '').trim().toUpperCase().slice(0, 40) };
+  res.status(204).end();
+});
+
 function cleanAddress(b) {
   const f = (k, n = 120) => String(b[k] || '').trim().slice(0, n);
   return { email: f('email', 200).toLowerCase(), first_name: f('first_name'), last_name: f('last_name'), street: f('street'), house_number: f('house_number', 20),
     postcode: f('postcode', 10).toUpperCase().replace(/^(\d{4})\s*([A-Z]{2})$/, '$1 $2'), city: f('city'), phone: f('phone', 30), company: f('company'), vat_number: f('vat_number', 30),
-    campaign_code: f('campaign_code', 40), newsletter: b.newsletter ? 1 : 0, country: 'NL' };
+    campaign_code: f('campaign_code', 40), newsletter: b.no_newsletter ? 0 : 1, country: 'NL' }; // Frank 11 dec: soft opt-in voor kopers (afvinken = geen nieuwsbrief)
 }
 function validAddress(d) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return 'Vul een geldig e-mailadres in.';
@@ -178,7 +185,7 @@ function upsertCustomer(d) {
     return db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
   }
   db.prepare(`UPDATE customers SET first_name = ?, last_name = ?, phone = COALESCE(NULLIF(?, ''), phone), company = COALESCE(NULLIF(?, ''), company), vat_number = COALESCE(NULLIF(?, ''), vat_number),
-    street = ?, house_number = ?, postcode = ?, city = ?, newsletter = MAX(newsletter, ?), newsletter_at = CASE WHEN ? = 1 AND newsletter = 0 THEN CURRENT_TIMESTAMP ELSE newsletter_at END WHERE id = ?`)
+    street = ?, house_number = ?, postcode = ?, city = ?, newsletter = ?, newsletter_at = CASE WHEN ? = 1 AND newsletter = 0 THEN CURRENT_TIMESTAMP ELSE newsletter_at END WHERE id = ?`)
     .run(d.first_name, d.last_name, d.phone, d.company, d.vat_number, d.street, d.house_number, d.postcode, d.city, d.newsletter, d.newsletter, c.id);
   return db.prepare('SELECT * FROM customers WHERE id = ?').get(c.id);
 }
