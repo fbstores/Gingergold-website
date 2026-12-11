@@ -63,10 +63,11 @@ async function handle({ threadId, kind }) {
       return;
     } catch (e) { console.error('Inbox: automatisch antwoord mislukt', e.message); }
   }
-  const who = t.name || t.email;
+  const wa = require('./whatsapp');
+  const who = t.name || (wa.isWa(t) ? wa.nicePhone(t.email) : t.email);
   await push.notify({
-    title: `Nieuwe mail van ${who}`,
-    body: `${t.subject}${meta ? (meta.needs_frank ? ' · Kijk even mee: ' + meta.reason : ' · Antwoord staat klaar') : ''}`.slice(0, 180),
+    title: `${t.source === 'whatsapp' ? 'WhatsApp' : 'Nieuwe mail'} van ${who}`,
+    body: `${t.source === 'whatsapp' ? ((last && last.body_text) || '').slice(0, 80) : t.subject}${meta ? (meta.needs_frank ? ' · Kijk even mee: ' + meta.reason : ' · Antwoord staat klaar') : ''}`.slice(0, 180),
     url: `/admin/inbox/${threadId}`, tag: 'inbox-' + threadId,
   });
 }

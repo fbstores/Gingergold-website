@@ -12,6 +12,7 @@ app.disable('x-powered-by');
 
 // Stripe-webhook heeft de ruwe body nodig, dus vóór de body-parsers.
 app.use('/stripe/webhook', express.raw({ type: 'application/json' }), require('./routes/webhook'));
+app.use('/whatsapp/webhook', express.raw({ type: () => true, limit: '1mb' }), require('./routes/whatsapp-webhook'));
 app.use('/icepay/webhook', express.raw({ type: () => true, limit: '200kb' }), require('./routes/icepay-webhook'));
 
 app.use(express.urlencoded({ extended: false, limit: '200kb' }));
