@@ -298,9 +298,52 @@ r.get('/instellingen', need('instellingen', 'aanpassen'), (req, res) => {
       : html`<label class="f">${label}<input name="${k}" value="${type === 'euro' ? (s[k] / 100).toFixed(2).replace('.', ',') : s[k]}"></label>`)}
     <button class="btn">Opslaan</button></form>
     <div class="panel"><h2>Koppelingen</h2>
-      <dl class="kv"><dt>Stripe</dt><dd>${process.env.STRIPE_SECRET_KEY ? (process.env.STRIPE_SECRET_KEY.startsWith('sk_live') ? 'gekoppeld (LIVE)' : 'gekoppeld (test)') : 'nog niet gekoppeld (testbetalingen)'}${process.env.STRIPE_WEBHOOK_SECRET ? ' · webhook ingesteld' : ''}</dd>
+      <dl class="kv"><dt>Betalen</dt><dd>${payStatus()}${req.admin.is_owner ? html` · <a href="/admin/instellingen/betalen">ICEPAY koppelen</a>` : ''}</dd>
       <dt>E-mail versturen</dt><dd>${process.env.MAILCHIMP_TRANSACTIONAL_KEY ? 'via Mailchimp' : require('../lib/inbox').sendReady() ? 'via TransIP Mailservice (zelfde als de inbox)' : 'nog niet gekoppeld (mails blijven in de wachtrij)'}</dd></dl>
-      <p class="small muted">Sleutels staan niet in de admin maar veilig in het .env-bestand op de server.</p></div>` }));
+      <p class="small muted">Sleutels worden alleen op de server bewaard en nooit getoond.</p></div>` }));
+});
+
+// ---- Betalen: ICEPAY koppelen (alleen hoofdbeheerder) ----
+function payStatus() {
+  const payments = require('../lib/payments');
+  if (payments.provider === 'stripe') return payments.mode === 'live' ? 'Stripe (LIVE)' : 'Stripe (test)';
+  if (payments.provider === 'icepay') return settings.get('icepay_live') ? 'ICEPAY gekoppeld · LIVE (echt geld)' : 'ICEPAY gekoppeld · testomgeving';
+  return 'nog niet gekoppeld';
+}
+r.get('/instellingen/betalen', ownerOnly, (req, res) => {
+  const payments = require('../lib/payments');
+  const c = payments.icepayConfig();
+  const fromEnv = (k) => (process.env[k] ? html` <span class="small muted">(staat in .env op de server)</span>` : '');
+  const base = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+  res.send(adminPage(req, { title: 'Betalen koppelen (ICEPAY)', body: html`<p class="small"><a href="/admin/instellingen">‹ Instellingen</a></p>
+  <div class="panel"><h2>Nu</h2><dl class="kv"><dt>Status</dt><dd>${payStatus()}</dd>
+    <dt>Bestellen voor klanten</dt><dd>${delivery.orderingOpen() && !require('../lib/testmode').on() ? 'open' : 'dicht (wachtlijst)'}</dd>
+    <dt>Abonnementen afschrijven</dt><dd>${settings.get('icepay_recurring') ? 'aan' : 'nog niet (ICEPAY moet dit eerst aanzetten)'}</dd></dl></div>
+  <form class="panel form" method="post" autocomplete="off">${csrf(req)}
+    <h2>1. Sleutels uit het ICEPAY Portal</h2>
+    <p class="small">In het ICEPAY Portal: <b>Merchants › View Merchant</b>. Neem de <b>Merchant ID</b> en het <b>Merchant Secret</b> over.</p>
+    <label class="f">Merchant ID${fromEnv('ICEPAY_MERCHANT_ID')}<input name="icepay_merchant_id" value="${c.id}" autocomplete="off"></label>
+    <label class="f">Merchant Secret${fromEnv('ICEPAY_MERCHANT_SECRET')}<input type="password" name="icepay_merchant_secret" placeholder="${c.secret ? '•••••••• (ingevuld, laat leeg om te houden)' : ''}" autocomplete="new-password"></label>
+    <h2>2. Test of echt</h2>
+    <label class="check"><input type="checkbox" name="icepay_live" value="1" ${settings.get('icepay_live') ? raw('checked') : ''}> <span>LIVE: klanten betalen met echt geld. Alleen aanzetten als de merchant in het ICEPAY Portal ook op live staat.</span></label>
+    <label class="check"><input type="checkbox" name="icepay_recurring" value="1" ${settings.get('icepay_recurring') ? raw('checked') : ''}> <span>ICEPAY heeft automatisch afschrijven (SEPA-incasso via de API) voor mij aangezet. Pas dan kunnen klanten een abonnement afsluiten.</span></label>
+    <p class="small muted">Webhook-adres (vult de webshop zelf in bij elke betaling): ${base}/icepay/webhook</p>
+    <div class="ib-btns"><button class="btn">Opslaan</button> <button class="btn ghost" name="test" value="1">Opslaan en testen</button></div>
+  </form>
+  <p class="small muted">De webshop zelf blijft op de wachtlijst tot je bij Leverkalender bestellen opent. Met de testmodus kun je als beheerder alvast proefbestellen.</p>` }));
+});
+r.post('/instellingen/betalen', ownerOnly, async (req, res) => {
+  if (req.body.icepay_merchant_id !== undefined) settings.set('icepay_merchant_id', String(req.body.icepay_merchant_id).trim());
+  if (req.body.icepay_merchant_secret) settings.set('icepay_merchant_secret', String(req.body.icepay_merchant_secret).trim());
+  settings.set('icepay_live', !!req.body.icepay_live);
+  settings.set('icepay_recurring', !!req.body.icepay_recurring);
+  log(req, 'betaalkoppeling gewijzigd', 'settings', null, { icepay_live: !!req.body.icepay_live, icepay_recurring: !!req.body.icepay_recurring });
+  if (!req.body.test) { flash(req, 'Opgeslagen.'); return res.redirect('/admin/instellingen/betalen'); }
+  try {
+    const methods = await require('../lib/payments').icepayTest();
+    flash(req, `ICEPAY werkt. Betaalmethodes: ${methods.join(', ') || 'geen gevonden'}.`);
+  } catch (e) { flash(req, 'ICEPAY lukt niet: ' + e.message, 'error'); }
+  res.redirect('/admin/instellingen/betalen');
 });
 r.post('/instellingen', need('instellingen', 'aanpassen'), (req, res) => {
   const changes = {};

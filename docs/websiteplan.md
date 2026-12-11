@@ -85,7 +85,8 @@ Alle e-mails gaan via **Mailchimp**. Twee soorten, die verschillend behandeld mo
 
 ## Betaalmethodes
 
-- iDEAL, creditcard, Apple Pay, Google Pay en **PayPal**, allemaal via Stripe.
+- **Update 11 dec 2026:** Stripe kan niet (zie projectgeschiedenis). Betaalprovider is nu **ICEPAY** (checkout.icepay.com, REST API). De klant kiest op de ICEPAY-betaalpagina; welke methodes daar staan, stel je in het ICEPAY Portal in (iDEAL in elk geval). Sleutels via `.env` of Admin › Instellingen › Betalen. Abonnementen pas als ICEPAY automatisch afschrijven (SEPA-incasso via de API) heeft aangezet; tot die tijd alleen losse bestellingen.
+- (Oorspronkelijk plan:) iDEAL, creditcard, Apple Pay, Google Pay en **PayPal**, allemaal via Stripe.
 - **Geen achteraf betalen.**
 - Abonnementen: iDEAL eerste betaling, daarna automatische SEPA-incasso; creditcard doorlopend. Controleren of PayPal via Stripe ook voor terugkerende betalingen werkt; zo niet, PayPal alleen voor losse bestellingen.
 

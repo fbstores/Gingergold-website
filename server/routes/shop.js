@@ -218,12 +218,12 @@ r.get('/betalen/:id', needPayments, async (req, res, next) => {
 // Nagebootste betaalpagina (alleen als Stripe nog niet gekoppeld is).
 r.get('/betalen/demo/:id', (req, res) => {
   const o = orders.get(req.params.id);
-  if (payments.mode !== 'demo' || !o || o.pay_token !== req.query.t) return res.redirect('/');
+  if (payments.mode !== 'demo' || !o || o.pay_token !== req.query.t || o.status !== 'open') return res.redirect('/');
   res.send(page(req, { title: 'Testbetaling', body: S.demoPay(req, { order: o }) }));
 });
 r.post('/betalen/demo/:id', (req, res) => {
   const o = orders.get(req.params.id);
-  if (payments.mode !== 'demo' || !o || o.pay_token !== req.body.t) return res.redirect('/');
+  if (payments.mode !== 'demo' || !o || o.pay_token !== req.body.t || o.status !== 'open') return res.redirect('/');
   if (req.body.result !== 'ok') return res.redirect(o.type === 'abonnement' ? '/account' : '/afrekenen?geannuleerd=1');
   require('../lib/subscriptions').afterPayment(o, { paymentIntent: 'demo_' + o.id, method: 'demo', reusable: 'demo_pm', label: 'Testbetaling' });
   res.redirect(`/bedankt?order=${o.id}&t=${o.pay_token}`);
@@ -233,9 +233,12 @@ r.get('/bedankt', async (req, res, next) => {
   try {
     let o = orders.get(req.query.order);
     if (!o || o.pay_token !== req.query.t) return res.redirect('/');
-    if (o.status === 'open' && req.query.session_id && payments.stripe) {
-      const d = await payments.sessionDetails(req.query.session_id);
-      if (d.paid) require('../lib/subscriptions').afterPayment(o, { paymentIntent: d.paymentIntent, method: d.method, reusable: d.reusable, label: d.label, stripeCustomer: d.customer });
+    const sid = req.query.session_id || o.stripe_session_id;
+    if (o.status === 'open' && payments.canLookup(sid)) {
+      const d = await payments.sessionDetails(sid).catch((e) => { console.error('Betaling nakijken mislukt', e.message); return {}; });
+      // ICEPAY stuurt de klant ook hierheen als de betaling is afgebroken of verlopen: dan terug naar afrekenen.
+      if (!d.paid && (d.status === 'cancelled' || d.status === 'expired') && req.session.lastOrder === o.id) return res.redirect(o.type === 'abonnement' ? '/account' : '/afrekenen?geannuleerd=1');
+      if (d.paid && (d.amount === undefined || d.amount === o.total_cents)) require('../lib/subscriptions').afterPayment(o, { paymentIntent: d.paymentIntent, method: d.method, reusable: d.reusable, label: d.label, stripeCustomer: d.customer });
       o = orders.get(o.id);
     }
     if (o.status === 'betaald' && req.session.lastOrder === o.id) { req.session.cart = {}; }
