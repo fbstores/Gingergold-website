@@ -246,8 +246,18 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 600; margin
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* Foto's (Frank 11 dec) */
-.hero-photo { display: block; width: 100%; height: auto; border-radius: 18px; border: 1px solid rgba(212,175,90,.35); box-shadow: 0 24px 50px rgba(0,0,0,.45); }
-.hero .grid2 { align-items: center; }
+/* Hero met foto over de hele breedte (Frank 11 dec) */
+.hero-full { background: #0b0d08; min-height: min(86vh, 760px); display: flex; align-items: center; padding: 72px 0; }
+.hero-full .hero-bg { position: absolute; top: 0; right: 0; width: 68%; height: 100%; object-fit: cover; object-position: 100% 50%; }
+.hero-full .hero-shade { position: absolute; inset: 0; background: linear-gradient(90deg, #0b0d08 40%, rgba(11,13,8,.8) 47%, rgba(11,13,8,0) 58%), linear-gradient(0deg, rgba(11,13,8,.5), rgba(11,13,8,0) 25%); }
+.hero-full .hero-inner { position: relative; z-index: 1; width: 100%; }
+.hero-full .hero-inner > div { max-width: 560px; }
+@media (max-width: 800px) {
+  .hero-full { display: block; min-height: 0; padding: 0 0 40px; }
+  .hero-full .hero-bg { position: relative; inset: auto; width: 100%; height: 78vw; object-position: 55% 60%; }
+  .hero-full .hero-shade { inset: 0 0 auto 0; height: 78vw; background: linear-gradient(0deg, #0b0d08 0%, rgba(11,13,8,0) 35%); }
+  .hero-full .hero-inner { margin-top: -28px; }
+}
 .product .pic .prod-photo { height: 100%; width: auto; max-width: 100%; object-fit: cover; border-radius: 12px; filter: none; }
 .pair .duo-photo { display: block; width: 100%; max-width: 420px; height: auto; border-radius: 16px; filter: none; }
 @media (max-width: 800px) { .hero-visual { padding-bottom: 0; } }

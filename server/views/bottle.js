@@ -14,6 +14,6 @@ function duo(cls = '') {
   return html`<img class="duo-photo ${cls}" src="/img/foto/duo-groen-700.webp?v=1" srcset="/img/foto/duo-groen-700.webp?v=1 700w, /img/foto/duo-groen-1200.webp?v=1 1200w" sizes="(max-width: 800px) 90vw, 420px" alt="Ginger Gold fles 300 ml en shot 30 ml" width="700" height="875" loading="lazy" decoding="async">`;
 }
 function heroPhoto() {
-  return html`<img class="hero-photo" src="/img/foto/hero-gember-citroen-1000.webp?v=1" srcset="/img/foto/hero-gember-citroen-640.webp?v=1 640w, /img/foto/hero-gember-citroen-1000.webp?v=1 1000w, /img/foto/hero-gember-citroen-1600.webp?v=1 1600w" sizes="(max-width: 800px) 100vw, 50vw" alt="Ginger Gold fles en shot tussen verse gember en citroen" width="1000" height="563" fetchpriority="high" decoding="async">`;
+  return html`<img class="hero-bg" src="/img/foto/hero-gember-citroen-1000.webp?v=1" srcset="/img/foto/hero-gember-citroen-640.webp?v=1 640w, /img/foto/hero-gember-citroen-1000.webp?v=1 1000w, /img/foto/hero-gember-citroen-1600.webp?v=1 1600w" sizes="100vw" alt="Ginger Gold fles en shot tussen verse gember en citroen" width="1000" height="563" fetchpriority="high" decoding="async">`;
 }
 module.exports = { bottle, photo, duo, heroPhoto };
