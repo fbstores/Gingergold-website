@@ -23,6 +23,8 @@ const safeNext = (n) => (typeof n === 'string' && /^\/[a-z0-9/-]*$/i.test(n) ? n
 function login(req, customerId) { const keep = { cart: req.session.cart, pendingSub: req.session.pendingSub, touches: req.session.touches, adminId: req.session.adminId }; req.regenerate(); req.session = { ...keep, csrf: crypto.randomBytes(16).toString('hex'), customerId }; }
 const needLogin = (req, res, next) => (req.customer ? next() : res.redirect('/account'));
 const needOrdering = (req, res, next) => (delivery.orderingOpen() ? next() : res.redirect(303, '/#wachtlijst'));
+// Abonnement afsluiten kan alleen als de betaalprovider later automatisch mag afschrijven (ICEPAY: nog niet).
+const needRecurring = (req, res, next) => (payments.recurring ? next() : res.redirect(303, '/abonnement'));
 
 // Eén gratis account-shot per adres.
 function grantAccountShot(c) {
@@ -168,7 +170,7 @@ function readItems(body) {
   return pricing.products().map((p) => ({ product_id: p.id, qty: Math.max(0, Math.min(500, Math.floor(Number(body[`qty_${p.id}`]) || 0))) })).filter((i) => i.qty > 0);
 }
 r.get('/abonnement', (req, res) => res.send(page(req, { title: 'Abonnement', active: '/abonnement', body: A.subscribePage(req, { values: req.session.pendingSub ? { items: Object.fromEntries(req.session.pendingSub.items.map((i) => [i.product_id, i.qty])), frequency: req.session.pendingSub.frequency } : {} }) })));
-r.post('/abonnement', needOrdering, (req, res) => {
+r.post('/abonnement', needOrdering, needRecurring, (req, res) => {
   const items = readItems(req.body);
   const frequency = SUB.FREQUENCIES.includes(Number(req.body.frequency)) ? Number(req.body.frequency) : 2;
   const q = pricing.quote(items, { subscription: true });
@@ -176,14 +178,14 @@ r.post('/abonnement', needOrdering, (req, res) => {
   req.session.pendingSub = { items, frequency };
   res.redirect(req.customer ? '/abonnement/bevestigen' : '/account?next=/abonnement/bevestigen');
 });
-r.get('/abonnement/bevestigen', needOrdering, (req, res) => {
+r.get('/abonnement/bevestigen', needOrdering, needRecurring, (req, res) => {
   if (!req.session.pendingSub) return res.redirect('/abonnement');
   if (!req.customer) return res.redirect('/account?next=/abonnement/bevestigen');
   const { items, frequency } = req.session.pendingSub;
   const q = pricing.quote(items, { subscription: true });
   res.send(page(req, { title: 'Abonnement bevestigen', body: A.subscribeConfirm(req, { q, next: delivery.firstOpenDay({ need: q.equiv }), frequency, customer: req.customer }) }));
 });
-r.post('/abonnement/bevestigen', needOrdering, async (req, res, next) => {
+r.post('/abonnement/bevestigen', needOrdering, needRecurring, async (req, res, next) => {
   try {
     if (!req.session.pendingSub || !req.customer) return res.redirect('/abonnement');
     const { cleanAddress, validAddress, upsertCustomer, lastTouch } = shopHelpers();

@@ -204,7 +204,7 @@ function demoPay(req, { order }) {
 <section class="page-head"><div class="wrap narrow">
   <p class="eyebrow">Testbetaling</p>
   <h1>Nagebootste betaling</h1>
-  <p class="muted">Stripe is nog niet gekoppeld. Hier zou de klant iDEAL, creditcard, Apple Pay, Google Pay of PayPal kiezen. Er wordt niets afgeschreven.</p>
+  <p class="muted">Dit is een nagebootste betaling (testmodus). Hier zou de klant bij ICEPAY met iDEAL betalen. Er wordt niets afgeschreven.</p>
 </div></section>
 <section class="section tight"><div class="wrap narrow">
   <div class="summary center">

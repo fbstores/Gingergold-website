@@ -66,6 +66,11 @@ const DEFAULTS = {
   inbox_ai_enabled: true,                  // Claude stelt bij elke klantmail een antwoord voor
   inbox_auto_enabled: false,               // eerste weken uit: Frank keurt alles zelf goed
   inbox_signature: 'Met vriendelijke groet,\nFrank van den Bor\nGingerGold',
+  // Betalen via ICEPAY (11 dec). Sleutels liever in .env (ICEPAY_MERCHANT_ID / ICEPAY_MERCHANT_SECRET); anders hier via de admin.
+  icepay_merchant_id: '',
+  icepay_merchant_secret: '',
+  icepay_live: false,                      // uit = ICEPAY-testomgeving; aan = echt geld
+  icepay_recurring: false,                 // pas aan als ICEPAY automatisch afschrijven (abonnementen) via de API heeft aangezet
 };
 
 const cache = new Map();
