@@ -250,13 +250,15 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .ib-merken a { padding: 7px 4px; font-size: .82rem; }
 .ib-tag.merk-fb { border-color: #f2b705; color: #f2b705; }
 
-/* Aparte FB Bouw-admin (admin.fbbouwenonderhoud.nl): antraciet met geel, de kleuren van de FB Bouw-website */
+/* Aparte FB Bouw-admin (admin.fbbouwenonderhoud.nl): blauw met groen, de kleuren van de FB Bouw-website (Frank 12 dec: vriendelijk, geen geel/zwart) */
 body.admin.admin-fb {
-  --green-deep: #16191c; --green: #1f2428; --green-2: #262c31; --green-3: #2e353b; --line: #3a4148; --ink-2: #1a1d20; --ink: #111315; --ink-line: #2e353b;
-  --gold: #f2b705; --gold-hi: #ffd24a; --gold-lo: #d99e00;
-  --gold-grad: linear-gradient(135deg, #ffd24a 0%, #f2b705 50%, #d99e00 100%);
-  --cream: #f5f4f0; --muted: #a9b0b6;
+  --green-deep: #0f2b3d; --green: #143a52; --green-2: #194662; --green-3: #1f5373; --line: #2d6688; --ink: #0c2333; --ink-2: #12304a; --ink-line: #24577a;
+  --gold: #5cc48d; --gold-hi: #8fdcb2; --gold-lo: #2f8f5b;
+  --gold-grad: linear-gradient(135deg, #8fdcb2 0%, #5cc48d 50%, #2f8f5b 100%);
+  --cream: #f2f8fc; --muted: #a9c3d4;
 }
-.admin-fb .gold { color: #f2b705; }
+.admin-fb .gold { color: #8fdcb2; }
 .a-side .brand img.fb-logo { width: 32px; height: 32px; }
 .a-login-logo img.fb-logo { width: 72px; height: 72px; }
+.admin-fb .seg-tabs a.on { background: var(--gold-grad); color: #0c2333; }
+.admin-fb .seg-tabs a.on-other { border-color: var(--gold); color: var(--gold-hi); }
