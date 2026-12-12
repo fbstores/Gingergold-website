@@ -86,4 +86,30 @@ function markPaid(orderId, { paymentIntent = null, method = null } = {}) {
   return paid;
 }
 
-module.exports = { create, get, items, markPaid, createInvoice, nextNumber, nextOrderNumber, shortenOrderNumbers };
+// Frank 12 dec: een gesloten leverdag moet overal gelden. Betaalde (nog niet verzonden) bestellingen op een
+// gesloten dag schuiven naar de eerstvolgende open verzenddag; de klant krijgt een mail (proefklanten niet).
+function moveFromClosedDays(now = new Date()) {
+  const delivery = require('./delivery');
+  const moved = [];
+  const rows = db.prepare("SELECT * FROM orders WHERE status = 'betaald' AND shipped_at IS NULL AND delivery_date >= ?").all(T.today(now));
+  for (const o of rows) {
+    if (delivery.isDeliveryDay(o.delivery_date)) continue;
+    const nd = delivery.firstOpenDay({ from: o.delivery_date, now }).date;
+    if (!nd || nd === o.delivery_date) continue;
+    const note = `Verschoven van ${T.num(o.delivery_date)} naar ${T.num(nd)} (leverdag gesloten)`;
+    db.prepare("UPDATE orders SET delivery_date = ?, notes = TRIM(COALESCE(notes, '') || CASE WHEN COALESCE(notes, '') = '' THEN '' ELSE ' · ' END || ?) WHERE id = ?").run(nd, note, o.id);
+    if (!o.test_mode) mail.send({ to: o.email, kind: 'levering_verschoven', customer_id: o.customer_id, order_id: o.id,
+      subject: 'Je Ginger Gold-bestelling schuift op', title: 'Je bestelling schuift op',
+      body: html`<p>Hoi ${o.first_name}, op ${T.nice(o.delivery_date)} versturen we helaas niet. Je bestelling ${o.number} versturen we daarom op <b>${T.nice(nd)}</b>, vers geperst.</p><p>Komt dat niet goed uit? Laat het ons weten, dan zoeken we samen een oplossing.</p>` });
+    moved.push({ id: o.id, from: o.delivery_date, to: nd });
+  }
+  // Voorbeeldabonnementen (proefdata) schuiven ook mee, zonder mail.
+  for (const sub of db.prepare("SELECT * FROM subscriptions WHERE status = 'actief' AND next_delivery >= ? AND stripe_payment_method = 'proefdata'").all(T.today(now))) {
+    if (delivery.isDeliveryDay(sub.next_delivery)) continue;
+    const nd = delivery.firstOpenDay({ from: sub.next_delivery, now }).date;
+    if (nd && nd !== sub.next_delivery) db.prepare('UPDATE subscriptions SET next_delivery = ? WHERE id = ?').run(nd, sub.id);
+  }
+  return moved;
+}
+
+module.exports = { moveFromClosedDays, create, get, items, markPaid, createInvoice, nextNumber, nextOrderNumber, shortenOrderNumbers };
