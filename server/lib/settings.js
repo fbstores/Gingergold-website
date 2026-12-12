@@ -66,6 +66,9 @@ const DEFAULTS = {
   inbox_ai_enabled: true,                  // Claude stelt bij elke klantmail een antwoord voor
   inbox_auto_enabled: false,               // eerste weken uit: Frank keurt alles zelf goed
   inbox_signature: 'Met vriendelijke groet,\nFrank van den Bor\nGinger Gold',
+  // FB Bouw en Onderhoud (Frank 12 dec): eigen mailadres en handtekening in dezelfde inbox.
+  fbbouw_email: '',                        // leeg = info@fbbouwenonderhoud.nl
+  fbbouw_signature: 'Met vriendelijke groet,\n\nFrank van den Bor\nFB Bouw en Onderhoud\n06 28 77 98 35\nfbbouwenonderhoud.nl',
   // Betalen via ICEPAY (11 dec). Sleutels liever in .env (ICEPAY_MERCHANT_ID / ICEPAY_MERCHANT_SECRET); anders hier via de admin.
   icepay_merchant_id: '',
   icepay_merchant_secret: '',

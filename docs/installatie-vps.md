@@ -55,3 +55,24 @@ cd /opt/gingergold && sudo -u gingergold git pull && sudo -u gingergold npm ci -
 - Webhook in Stripe instellen op `https://gingergold.nl/stripe/webhook` met de events `checkout.session.completed` en `payment_intent.payment_failed`.
 - Zonder sleutel werkt de site met een nagebootste betaalpagina (handig om te testen).
 - Let op (9 dec 2026): Stripe meldt een VMSS-vermelding. Mogelijk wordt het een andere betaalpartij (bijv. alleen iDEAL + SEPA-incasso). De koppeling zit in `server/lib/payments.js` en is daar te vervangen.
+
+## FB Bouw en Onderhoud in dezelfde inbox (12 dec 2026)
+
+Frank wil de mail van zijn bouwbedrijf in dezelfde admin-inbox. Er kan maar één programma mail ontvangen op poort 25, dus de webshop neemt ook mail aan voor `fbbouwenonderhoud.nl` (zie `server/lib/merken.js`). Elk gesprek krijgt een merk; in de inbox staat bovenin een keuze *Alles · Ginger Gold · FB Bouw*.
+
+- **DNS fbbouwenonderhoud.nl** (TransIP-account borretje83): `@` A → VPS, `MX 10 @` (dus ook naar de VPS).
+- **Versturen** gaat via dezelfde TransIP Mailservice. Daarvoor moet het domein in de Mailservice staan: TXT-record `x-transip-mail-auth` (waarde uit het VPS-controlepaneel › Mailservice) en SPF `v=spf1 include:_spf.transip.email ~all`.
+- **Contactformulier** van fbbouwenonderhoud.nl post naar `/fbbouw/contact`. Caddy-blok:
+
+```
+fbbouwenonderhoud.nl, www.fbbouwenonderhoud.nl {
+	encode gzip
+	handle /fbbouw/* {
+		reverse_proxy 127.0.0.1:3000
+	}
+	handle {
+		root * /opt/fbbouw
+		file_server
+	}
+}
+```
