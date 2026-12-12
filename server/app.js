@@ -84,7 +84,7 @@ app.get('/admin/manifest.webmanifest', (req, res) => {
   const ic = fb ? '/img/fbbouw-app' : '/img/admin-app';
   res.type('application/manifest+json').send(JSON.stringify({
     name: fb ? 'FB Bouw Admin' : 'Ginger Gold Admin', short_name: fb ? 'FB Admin' : 'GG Admin', start_url: '/admin/inbox', scope: '/admin/', display: 'standalone',
-    background_color: fb ? '#1f2a33' : '#0f2a20', theme_color: fb ? '#1f2a33' : '#0f2a20',
+    background_color: fb ? '#143a52' : '#0f2a20', theme_color: fb ? '#143a52' : '#0f2a20',
     icons: [{ src: ic + '-192.png', sizes: '192x192', type: 'image/png' }, { src: ic + '-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
   }));
 });
