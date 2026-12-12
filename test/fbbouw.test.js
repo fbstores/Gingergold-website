@@ -16,12 +16,13 @@ const worker = require('../server/lib/inbox-worker');
 const sent = [];
 inbox.setTransport({ sendMail: async (m) => { sent.push(m); return { messageId: m.messageId }; } });
 const pushed = [];
-push.setSender(async (target, payload) => { pushed.push(JSON.parse(payload)); });
+push.setSender(async (target, payload) => { pushed.push({ ...JSON.parse(payload), endpoint: target.endpoint }); });
 let next = null;
 const calls = [];
 ai.setClient({ beta: { messages: { create: async (req) => { calls.push(req); return { model: 'test', stop_reason: 'end_turn', usage: {}, content: [{ type: 'text', text: JSON.stringify(next) }] }; } } } });
 const admin = db.prepare("INSERT INTO admin_users (name, email, password_hash, is_owner) VALUES ('Frank', 'f@test.nl', 'x', 1)").run().lastInsertRowid;
 push.subscribe(admin, { endpoint: 'https://push.example/1', keys: { p256dh: 'a', auth: 'b' } });
+push.subscribe(admin, { endpoint: 'https://push.example/fb', keys: { p256dh: 'a', auth: 'b' } }, 'telefoon', 'fbbouw');
 
 test('mail aan info@fbbouwenonderhoud.nl wordt een FB Bouw-gesprek, los van Ginger Gold', () => {
   const fb = inbox.storeIncoming({ from: 'piet@x.nl', name: 'Piet', to: 'info@fbbouwenonderhoud.nl', subject: 'Offerte badkamer', text: 'Kunnen jullie mijn badkamer doen?' });
@@ -72,7 +73,10 @@ test('Claude krijgt bij FB Bouw de aannemer-instructies en FB Bouw-voorbeelden, 
   assert.doesNotMatch(req.system[0].text, /gembersap/);
   assert.match(req.messages[0].content, /dakkapellen/);
   assert.doesNotMatch(req.messages[0].content, /Houdbaar\?/);
-  assert.match(pushed.at(-1).title, /^FB Bouw: Nieuwe mail van Jan/);
+  // Melding alleen in de aparte FB Bouw-app, niet in de Ginger Gold-admin.
+  const p = pushed.filter((x) => x.tag === 'inbox-' + r.threadId);
+  assert.deepStrictEqual(p.map((x) => x.endpoint), ['https://push.example/fb']);
+  assert.match(p[0].title, /^Nieuwe mail van Jan/);
   const meta = JSON.parse(db.prepare('SELECT draft_meta FROM inbox_threads WHERE id = ?').get(r.threadId).draft_meta);
   assert.strictEqual(meta.korting_id, null, 'nooit een kortingscode bij FB Bouw');
 });

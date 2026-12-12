@@ -13,11 +13,10 @@ const voorbeeld = require('../lib/inbox-voorbeeld');
 const kortingen = require('../lib/kortingen');
 const wa = require('../lib/whatsapp');
 const merken = require('../lib/merken');
-// Merk-label in de lijst en bij een gesprek (alleen FB Bouw krijgt een label; Ginger Gold is de standaard).
-const merkTag = (t) => (t.merk === 'fbbouw' ? html`<span class="ib-tag merk-fb">FB Bouw</span>` : '');
-// Gekozen merk-filter uit de adresbalk ('' = alles).
-const merkFilter = (req) => (merken.geldig(req.query.merk) ? req.query.merk : '');
-const mq = (merk) => (merk ? `&merk=${merk}` : '');
+// Elke admin heeft één merk (Frank 12 dec): gingergold.nl/admin is Ginger Gold,
+// admin.fbbouwenonderhoud.nl/admin is de aparte FB Bouw-admin. Gesprekken van het andere merk zijn hier niet te zien.
+const merkVan = (req) => (req.adminMerk === 'fbbouw' ? 'fbbouw' : 'gingergold');
+const zelfdeMerk = (req, rij) => !!rij && (rij.merk || 'gingergold') === merkVan(req);
 // Lege tekst met aanhef en handtekening, per merk.
 const leeg = (merk, naam = '') => (merk === 'fbbouw' ? `Beste${naam ? ' ' + naam : ''},` : `Hoi${naam ? ' ' + naam : ''},`) + '\n\n\n\n' + merken.get(merk).handtekening();
 const who = (t) => t.name || (wa.isWa(t) ? wa.nicePhone(t.email) : t.email);
@@ -30,8 +29,17 @@ const r = express.Router();
 const meta = (t) => { try { return t.draft_meta ? JSON.parse(t.draft_meta) : null; } catch (e) { return null; } };
 const edit = need('inbox', 'aanpassen');
 // Alleen cijfers zijn een gesprek-id; '/inbox/nieuw' en dergelijke gaan door naar hun eigen route.
-r.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : next('route')));
-r.param('mid', (req, res, next, id) => (/^\d+$/.test(id) ? next() : next('route')));
+// Een gesprek van het andere merk bestaat in deze admin niet.
+r.param('id', (req, res, next, id) => {
+  if (!/^\d+$/.test(id)) return next('route');
+  const t = db.prepare('SELECT merk FROM inbox_threads WHERE id = ?').get(id);
+  return !t || zelfdeMerk(req, t) ? next() : res.redirect('/admin/inbox');
+});
+r.param('mid', (req, res, next, id) => {
+  if (!/^\d+$/.test(id)) return next('route');
+  const t = db.prepare('SELECT t.merk FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE m.id = ?').get(id);
+  return !t || zelfdeMerk(req, t) ? next() : res.status(404).send('Bijlage niet gevonden');
+});
 
 // Citaten van eerdere mails ("Op ... schreef ...", regels met >) inklappen.
 function splitQuoted(text) {
@@ -73,7 +81,7 @@ function kortTijd(iso) {
 const TABS = [['te-doen', 'Te doen'], ['beantwoord', 'Beantwoord'], ['verzonden', 'Verzonden']];
 r.get('/inbox', need('inbox'), (req, res) => {
   const tab = TABS.some(([k]) => k === req.query.tab) ? req.query.tab : 'te-doen';
-  const merk = merkFilter(req);
+  const merk = merkVan(req);
   const q = String(req.query.q || '').trim();
   const where = q ? '1=1' : { 'te-doen': "kind = 'klant' AND status = 'open'", beantwoord: "kind = 'klant' AND status IN ('beantwoord','gearchiveerd')",
     verzonden: "EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit')" }[tab];
@@ -86,21 +94,19 @@ r.get('/inbox', need('inbox'), (req, res) => {
     (SELECT body_text FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) sent_text,
     (SELECT created_at FROM inbox_messages m WHERE m.thread_id = t.id AND m.direction = 'uit' ORDER BY m.id DESC LIMIT 1) sent_at
     FROM inbox_threads t WHERE ${where}`;
-  if (merk) { sql += ' AND t.merk = ?'; args.push(merk); }
+  sql += ' AND t.merk = ?'; args.push(merk);
   if (q) { sql += ' AND (t.email LIKE ? OR t.name LIKE ? OR t.subject LIKE ? OR EXISTS (SELECT 1 FROM inbox_messages m WHERE m.thread_id = t.id AND m.body_text LIKE ?))'; args.push(...Array(4).fill(`%${q}%`)); }
   // Zoals Gmail: ongelezen bovenaan, daaronder de gelezen mails (allebei nieuwste eerst).
   // Verzonden: nieuwste verstuurde bovenaan, zonder ongelezen/gelezen-kopjes.
   sql += sent ? ' ORDER BY sent_at DESC LIMIT 200' : ' ORDER BY t.unread DESC, t.last_at DESC LIMIT 200';
   const rows = db.prepare(sql).all(...args);
-  const n = inbox.counts(merk || null);
-  const nm = Object.fromEntries(merken.KEYS.map((k) => [k, inbox.counts(k).open || 0]));
+  const n = inbox.counts(merk);
   res.send(adminPage(req, { title: 'Inbox', body: html`
   ${setupNotice(req)}
-  <div class="seg-tabs ib-merken">${[['', 'Alles'], ...merken.KEYS.map((k) => [k, merken.get(k).kort])].map(([k, l]) => html`<a class="${merk === k ? 'on' : ''}" href="/admin/inbox?tab=${tab}${mq(k)}">${l}${k && nm[k] ? ` (${nm[k]})` : ''}</a>`)}</div>
-  <form class="zoekbox ib-zoek" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}">${merk ? html`<input type="hidden" name="merk" value="${merk}">` : ''}<input type="search" name="q" value="${q}" placeholder="Zoeken in mail (naam, e-mail of tekst)"></form>
+  <form class="zoekbox ib-zoek" method="get" action="/admin/inbox"><input type="hidden" name="tab" value="${tab}"><input type="search" name="q" value="${q}" placeholder="Zoeken in mail (naam, e-mail of tekst)"></form>
   <div class="ib-top">
-    <div class="seg-tabs">${TABS.map(([k, l]) => html`<a class="${tab === k && !q ? 'on' : ''}" href="/admin/inbox?tab=${k}${mq(merk)}">${l}${k === 'te-doen' && n.open ? ` (${n.open})` : k === 'beantwoord' && n.beantwoord ? ` (${n.beantwoord})` : ''}</a>`)}</div>
-    <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw${merk ? '?merk=' + merk : ''}">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden${merk ? '?merk=' + merk : ''}">Standaardantwoorden</a> <a class="btn small ghost" href="/admin/inbox/meldingen" title="Meldingen op je telefoon">🔔 Meldingen</a></div>
+    <div class="seg-tabs">${TABS.map(([k, l]) => html`<a class="${tab === k && !q ? 'on' : ''}" href="/admin/inbox?tab=${k}">${l}${k === 'te-doen' && n.open ? ` (${n.open})` : k === 'beantwoord' && n.beantwoord ? ` (${n.beantwoord})` : ''}</a>`)}</div>
+    <div class="ib-actions">${can(req.admin, 'inbox', 'aanpassen') ? html`<a class="btn small ghost" href="/admin/inbox/nieuw">Nieuwe mail</a>` : ''} <a class="btn small ghost" href="/admin/inbox/antwoorden">Standaardantwoorden</a> <a class="btn small ghost" href="/admin/inbox/meldingen" title="Meldingen op je telefoon">🔔 Meldingen</a>${merk === 'fbbouw' && req.admin.is_owner ? html` <a class="btn small ghost" href="/admin/inbox/koppeling">Instellingen</a>` : ''}</div>
   </div>
   <div class="ib-list">
     ${rows.length ? rows.map((t, i) => {
@@ -117,7 +123,7 @@ r.get('/inbox', need('inbox'), (req, res) => {
       return html`${kop}<a class="ib-row ${t.unread ? 'unread' : 'read'}" href="/admin/inbox/${t.id}">
         <span class="ib-from">${t.unread ? html`<i class="ib-dot" aria-label="ongelezen"></i>` : ''}<span class="ib-naam">${sent ? "Aan: " : ""}${who(t)}</span>${t.n_msgs > 1 ? html`<span class="ib-n" title="${t.n_msgs} berichten in dit gesprek">${t.n_msgs}</span>` : ''}${!sent && t.last_dir === 'uit' ? html`<span class="ib-re" title="Beantwoord">↩ beantwoord</span>` : ''}</span>
         <span class="ib-tekst"><span class="ib-sub">${t.subject}</span><span class="ib-snip"> – ${snip}</span></span>
-        <span class="ib-tags">${merkTag(t)}${t.source === 'contactformulier' ? html`<span class="ib-tag">formulier</span>` : t.source === 'whatsapp' ? html`<span class="ib-tag wa">WhatsApp</span>` : ''}${tag}</span>
+        <span class="ib-tags">${t.source === 'contactformulier' ? html`<span class="ib-tag">formulier</span>` : t.source === 'whatsapp' ? html`<span class="ib-tag wa">WhatsApp</span>` : ''}${tag}</span>
         <span class="ib-tijd" title="${T.numDateTime(sent ? t.sent_at : t.last_at)}">${kortTijd(sent ? t.sent_at : t.last_at)}</span></a>`;
     }) : html`<p class="muted">${tab === 'te-doen' ? 'Niets te doen. Alle mails zijn beantwoord.' : sent ? 'Nog niets verzonden.' : 'Geen mails.'}</p>`}
   </div>` }));
@@ -161,7 +167,7 @@ r.get('/inbox/:id', need('inbox'), (req, res) => {
   res.send(adminPage(req, { title: t.subject, body: html`
   ${bezig ? raw('<meta http-equiv="refresh" content="4">') : ''}
   <p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
-  <div class="panel ib-who">${merkTag(t)} <b>${who(t)}</b> <span class="small muted">${wa.isWa(t) ? html`WhatsApp ${wa.nicePhone(t.email)}` : t.email}</span>
+  <div class="panel ib-who"><b>${who(t)}</b> <span class="small muted">${wa.isWa(t) ? html`WhatsApp ${wa.nicePhone(t.email)}` : t.email}</span>
     ${c ? html` · <a class="small" href="/admin/klanten/${c.id}">klantkaart</a>` : gg ? html` <span class="small muted">· geen klant</span>` : html` <span class="small muted">· aan ${merken.get(t.merk).adres()}</span>`}
     ${orders.map((o) => html`<div class="small"><a href="/admin/bestellingen/${o.id}">${o.number}</a> · ${o.status} · levering ${T.num(o.delivery_date)}</div>`)}
   </div>
@@ -295,17 +301,17 @@ r.get('/inbox/bijlage/:mid/:file', need('inbox'), (req, res) => {
 });
 
 // ---- Zelf een nieuwe mail sturen ----
-r.get('/inbox/nieuw', edit, (req, res) => { const merk = merkFilter(req) || 'gingergold'; res.send(adminPage(req, { title: 'Nieuwe mail', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
+r.get('/inbox/nieuw', edit, (req, res) => { const merk = merkVan(req); res.send(adminPage(req, { title: 'Nieuwe mail', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
   <form class="panel form" method="post">${csrf(req)}
-  <label class="f">Van<select name="merk" onchange="location.href='/admin/inbox/nieuw?merk='+this.value">${merken.KEYS.map((k) => html`<option value="${k}" ${k === merk ? raw('selected') : ''}>${merken.get(k).naam} (${merken.get(k).adres()})</option>`)}</select></label>
+  <p class="small muted">Van: ${merken.get(merk).naam} (${merken.get(merk).adres()})</p>
   <label class="f">Aan (e-mailadres)<input type="email" name="to" value="${req.query.aan || ''}" required></label>
   <label class="f">Onderwerp<input name="subject" required></label>
   <label class="f">Bericht<textarea name="text" rows="12" required>${leeg(merk)}</textarea></label>
   <button class="btn">Versturen</button></form>` })); });
 r.post('/inbox/nieuw', edit, async (req, res) => {
   const to = String(req.body.to || '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { flash(req, 'Dat e-mailadres klopt niet.', 'error'); return res.redirect('/admin/inbox/nieuw' + (merken.geldig(req.body.merk) ? '?merk=' + req.body.merk : '')); }
-  const merk = merken.geldig(req.body.merk) ? req.body.merk : 'gingergold';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { flash(req, 'Dat e-mailadres klopt niet.', 'error'); return res.redirect('/admin/inbox/nieuw'); }
+  const merk = merkVan(req);
   const c = merk === 'gingergold' ? db.prepare('SELECT id, first_name, last_name FROM customers WHERE email = ?').get(to) : null;
   const ins = db.prepare("INSERT INTO inbox_threads (email, name, subject, source, status, unread, customer_id, merk) VALUES (?, ?, ?, 'mail', 'beantwoord', 0, ?, ?)")
     .run(to, c ? [c.first_name, c.last_name].filter(Boolean).join(' ') || null : null, String(req.body.subject || '').slice(0, 300), c ? c.id : null, merk);
@@ -320,20 +326,19 @@ r.post('/inbox/nieuw', edit, async (req, res) => {
 });
 
 // ---- Standaardantwoorden (wat Claude geleerd heeft) ----
-r.post('/inbox/feit/:id/weg', edit, (req, res) => {
-  const f = db.prepare('SELECT merk FROM inbox_feiten WHERE id = ?').get(Number(req.params.id));
-  db.prepare('UPDATE inbox_feiten SET active = 0 WHERE id = ?').run(Number(req.params.id));
-  res.redirect(`/admin/inbox/antwoorden?merk=${f ? f.merk : 'gingergold'}#feiten`);
+r.post('/inbox/feit/:fid/weg', edit, (req, res) => {
+  const f = db.prepare('SELECT merk FROM inbox_feiten WHERE id = ?').get(Number(req.params.fid));
+  if (zelfdeMerk(req, f)) db.prepare('UPDATE inbox_feiten SET active = 0 WHERE id = ?').run(Number(req.params.fid));
+  res.redirect('/admin/inbox/antwoorden#feiten');
 });
 
 r.get('/inbox/antwoorden', need('inbox'), (req, res) => {
-  const merk = merkFilter(req) || 'gingergold';
+  const merk = merkVan(req);
   const ks = db.prepare('SELECT * FROM inbox_knowledge WHERE active = 1 AND merk = ? ORDER BY topic, id').all(merk);
   const fs = inbox.feiten(merk);
   const mayEdit = can(req.admin, 'inbox', 'aanpassen');
-  const autoOn = settings.get('inbox_auto_enabled');
+  const autoOn = settings.get(merken.get(merk).autoSetting);
   res.send(adminPage(req, { title: 'Standaardantwoorden', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
-  <div class="seg-tabs ib-merken">${merken.KEYS.map((k) => html`<a class="${merk === k ? 'on' : ''}" href="/admin/inbox/antwoorden?merk=${k}">${merken.get(k).kort}</a>`)}</div>
   <div class="panel" id="feiten"><h2>Wat Claude van je weet</h2>
     <p class="small muted">Wat je bij een mail tegen Claude zegt (bijv. "nee, cadeauverpakking doen we niet") komt hier. Claude gebruikt het bij elk antwoord.</p>
     ${fs.length ? html`<ul class="ib-feiten">${fs.map((f) => html`<li><span>${f.text}</span> <span class="small muted">${T.numDateTime(f.created_at)}</span>${mayEdit ? html` <form method="post" action="/admin/inbox/feit/${f.id}/weg" style="display:inline">${csrf(req)}<button class="btn small ghost" data-confirm="Zeker? Tik nog eens">Weg</button></form>` : ''}</li>`)}</ul>` : html`<p class="muted small">Nog niets.</p>`}
@@ -355,31 +360,40 @@ r.get('/inbox/antwoorden', need('inbox'), (req, res) => {
   ${mayEdit ? html`<form class="panel form" method="post" action="/admin/inbox/antwoorden/nieuw">${csrf(req)}<h2>Zelf een standaardantwoord toevoegen</h2>
     <label class="f">Onderwerp<input name="topic" placeholder="bijv. houdbaarheid"></label>
     <label class="f">Vraag<textarea name="question" rows="2" required placeholder="Hoe lang is een fles houdbaar?"></textarea></label>
-    <input type="hidden" name="merk" value="${merk}">
     <label class="f">Antwoord<textarea name="answer" rows="8" required>${leeg(merk)}</textarea></label>
     <label class="check"><input type="checkbox" name="auto_ok" value="1"> <span>Mag automatisch verstuurd worden</span></label>
     <button class="btn small">Toevoegen</button></form>` : ''}` }));
 });
 r.post('/inbox/antwoorden/auto', edit, (req, res) => {
-  settings.set('inbox_auto_enabled', !!req.body.on); log(req, 'automatisch beantwoorden ' + (req.body.on ? 'aan' : 'uit'));
+  settings.set(merken.get(merkVan(req)).autoSetting, !!req.body.on); log(req, 'automatisch beantwoorden ' + (req.body.on ? 'aan' : 'uit') + ' (' + merken.get(merkVan(req)).kort + ')');
   flash(req, req.body.on ? 'Automatisch beantwoorden staat aan.' : 'Automatisch beantwoorden staat uit.'); res.redirect('/admin/inbox/antwoorden');
 });
 r.post('/inbox/antwoorden/nieuw', edit, (req, res) => {
-  if (String(req.body.question || '').trim() && String(req.body.answer || '').trim()) inbox.remember({ question: req.body.question.trim(), answer: req.body.answer.replace(/\r/g, '').trim(), topic: req.body.topic, by: req.admin.name, autoOk: !!req.body.auto_ok, merk: req.body.merk });
-  res.redirect('/admin/inbox/antwoorden?merk=' + (merken.geldig(req.body.merk) ? req.body.merk : 'gingergold'));
+  if (String(req.body.question || '').trim() && String(req.body.answer || '').trim()) inbox.remember({ question: req.body.question.trim(), answer: req.body.answer.replace(/\r/g, '').trim(), topic: req.body.topic, by: req.admin.name, autoOk: !!req.body.auto_ok, merk: merkVan(req) });
+  res.redirect('/admin/inbox/antwoorden');
 });
-r.post('/inbox/antwoorden/:id', edit, (req, res) => {
-  if (req.body.delete) db.prepare('UPDATE inbox_knowledge SET active = 0 WHERE id = ?').run(req.params.id);
+r.post('/inbox/antwoorden/:kid', edit, (req, res) => {
+  const kid = Number(req.params.kid);
+  if (!zelfdeMerk(req, db.prepare('SELECT merk FROM inbox_knowledge WHERE id = ?').get(kid))) return res.redirect('/admin/inbox/antwoorden');
+  if (req.body.delete) db.prepare('UPDATE inbox_knowledge SET active = 0 WHERE id = ?').run(kid);
   else db.prepare('UPDATE inbox_knowledge SET topic = ?, question = ?, answer = ?, auto_ok = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
-    .run(String(req.body.topic || '').trim() || null, String(req.body.question || '').trim(), String(req.body.answer || '').replace(/\r/g, '').trim(), req.body.auto_ok ? 1 : 0, req.params.id);
-  log(req, req.body.delete ? 'standaardantwoord weggegooid' : 'standaardantwoord aangepast', 'inbox_knowledge', Number(req.params.id));
+    .run(String(req.body.topic || '').trim() || null, String(req.body.question || '').trim(), String(req.body.answer || '').replace(/\r/g, '').trim(), req.body.auto_ok ? 1 : 0, kid);
+  log(req, req.body.delete ? 'standaardantwoord weggegooid' : 'standaardantwoord aangepast', 'inbox_knowledge', kid);
   flash(req, req.body.delete ? 'Weggegooid.' : 'Opgeslagen.');
-  const km = db.prepare('SELECT merk FROM inbox_knowledge WHERE id = ?').get(req.params.id);
-  res.redirect('/admin/inbox/antwoorden?merk=' + (km ? km.merk : 'gingergold') + (req.body.delete ? '' : '#k' + req.params.id));
+  res.redirect('/admin/inbox/antwoorden' + (req.body.delete ? '' : '#k' + kid));
 });
 
 // ---- Koppeling (alleen hoofdbeheerder): versturen (Mailservice), Claude-sleutel ----
+// In de FB Bouw-admin: alleen het afzenderadres en de ondertekening van FB Bouw.
+const fbKoppeling = (req, res) => res.send(adminPage(req, { title: 'Instellingen FB Bouw', body: html`<p class="small"><a href="/admin/inbox">‹ Inbox</a></p>
+  <form class="panel form" method="post" autocomplete="off">${csrf(req)}
+    <p class="small">Mail aan <b>@fbbouwenonderhoud.nl</b> en het contactformulier op de website komen in deze inbox. Antwoorden gaan uit vanaf dit adres, met deze ondertekening.</p>
+    <label class="f">Afzender<input type="email" name="fbbouw_email" value="${merken.get('fbbouw').adres()}"></label>
+    <label class="f">Onder elk antwoord<textarea name="fbbouw_signature" rows="5">${settings.get('fbbouw_signature')}</textarea></label>
+    <div class="ib-btns"><button class="btn">Opslaan</button></div>
+  </form>` }));
 r.get('/inbox/koppeling', ownerOnly, (req, res) => {
+  if (merkVan(req) === 'fbbouw') return fbKoppeling(req, res);
   const c = inbox.config();
   const st = smtpIn.status();
   const last = db.prepare("SELECT created_at, from_email FROM inbox_messages WHERE direction = 'in' ORDER BY id DESC LIMIT 1").get();
@@ -410,10 +424,7 @@ r.get('/inbox/koppeling', ownerOnly, (req, res) => {
     <label class="f">App-geheim (App Secret)${fromEnv('WA_APP_SECRET')}<input type="password" name="wa_app_secret" placeholder="${kept(wa.config().appSecret)}" autocomplete="new-password"></label>
     <h2>4. Ondertekening</h2>
     <label class="f">Onder elk antwoord (Ginger Gold)<textarea name="inbox_signature" rows="3">${settings.get('inbox_signature')}</textarea></label>
-    <h2>5. FB Bouw en Onderhoud</h2>
-    <p class="small">Mail aan <b>@fbbouwenonderhoud.nl</b> komt ook in deze inbox, met het label FB Bouw. Antwoorden gaan uit vanaf dit adres, met deze ondertekening.</p>
-    <label class="f">Afzender FB Bouw<input type="email" name="fbbouw_email" value="${merken.get('fbbouw').adres()}"></label>
-    <label class="f">Onder elk antwoord (FB Bouw)<textarea name="fbbouw_signature" rows="5">${settings.get('fbbouw_signature')}</textarea></label>
+    <p class="small muted">De mail van FB Bouw en Onderhoud staat in een eigen admin: <a href="https://${merken.get('fbbouw').adminHost()}/admin/inbox" target="_blank" rel="noopener">${merken.get('fbbouw').adminHost()}</a>.</p>
     <details class="small"><summary>Toch een TransIP-mailbox gebruiken? (niet nodig)</summary>
       <label class="f">Wachtwoord van de mailbox${fromEnv('INBOX_PASSWORD')}<input type="password" name="inbox_password" placeholder="${kept(c.password)}" autocomplete="new-password"></label></details>
     <div class="ib-btns"><button class="btn">Opslaan</button> <button class="btn ghost" name="test" value="1">Opslaan en testen</button></div>
@@ -421,6 +432,12 @@ r.get('/inbox/koppeling', ownerOnly, (req, res) => {
   <p class="small muted">Wachtwoorden en sleutels worden alleen op de server bewaard en nooit meer getoond.</p>` }));
 });
 r.post('/inbox/koppeling', ownerOnly, async (req, res) => {
+  if (merkVan(req) === 'fbbouw') {
+    if (req.body.fbbouw_email) settings.set('fbbouw_email', String(req.body.fbbouw_email).trim().toLowerCase());
+    if (req.body.fbbouw_signature) settings.set('fbbouw_signature', String(req.body.fbbouw_signature).replace(/\r/g, '').trim());
+    log(req, 'instellingen FB Bouw gewijzigd'); flash(req, 'Opgeslagen.');
+    return res.redirect('/admin/inbox/koppeling');
+  }
   if (req.body.inbox_email) settings.set('inbox_email', String(req.body.inbox_email).trim().toLowerCase());
   if (req.body.mailservice_user !== undefined) settings.set('mailservice_user', String(req.body.mailservice_user).trim());
   if (req.body.mailservice_password) settings.set('mailservice_password', String(req.body.mailservice_password));
@@ -431,8 +448,6 @@ r.post('/inbox/koppeling', ownerOnly, async (req, res) => {
   if (req.body.wa_app_secret) settings.set('wa_app_secret', String(req.body.wa_app_secret).trim());
   settings.set('inbox_ai_enabled', !!req.body.inbox_ai_enabled);
   if (req.body.inbox_signature) settings.set('inbox_signature', String(req.body.inbox_signature).replace(/\r/g, '').trim());
-  if (req.body.fbbouw_email) settings.set('fbbouw_email', String(req.body.fbbouw_email).trim().toLowerCase());
-  if (req.body.fbbouw_signature) settings.set('fbbouw_signature', String(req.body.fbbouw_signature).replace(/\r/g, '').trim());
   log(req, 'inbox-koppeling gewijzigd');
   if (!req.body.test) { flash(req, 'Opgeslagen.'); return res.redirect('/admin/inbox/koppeling'); }
   const out = [];
@@ -451,12 +466,12 @@ r.post('/inbox/koppeling', ownerOnly, async (req, res) => {
 
 // ---- Meldingen op de telefoon ----
 r.post('/inbox/push', need('inbox'), (req, res) => {
-  try { push.subscribe(req.admin.id, req.body.subscription, req.get('user-agent')); res.json({ ok: true }); }
+  try { push.subscribe(req.admin.id, req.body.subscription, req.get('user-agent'), merkVan(req)); res.json({ ok: true }); }
   catch (e) { res.status(400).json({ ok: false, error: e.message }); }
 });
 r.post('/inbox/push/uit', need('inbox'), (req, res) => { push.unsubscribe(req.body.endpoint); res.json({ ok: true }); });
 r.post('/inbox/push/test', need('inbox'), async (req, res) => {
-  const n = await push.notify({ title: 'Ginger Gold', body: 'Meldingen werken! Zo zie je het als er een mail binnenkomt.', url: '/admin/inbox', tag: 'test' });
+  const n = await push.notify({ title: merken.get(merkVan(req)).naam, body: 'Meldingen werken! Zo zie je het als er een mail binnenkomt.', url: '/admin/inbox', tag: 'test', merk: merkVan(req) });
   res.json({ ok: n > 0, sent: n });
 });
 

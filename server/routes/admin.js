@@ -7,7 +7,7 @@ const settings = require('../lib/settings');
 const delivery = require('../lib/delivery');
 const pricing = require('../lib/pricing');
 const session = require('../lib/session');
-const { SECTIONS, PRESETS, can, log } = require('../lib/admin-auth');
+const { SECTIONS, PRESETS, can, log, voorMerk, magInMerk } = require('../lib/admin-auth');
 const { html, raw, euro } = require('../lib/html');
 const { adminPage } = require('../views/admin-layout');
 const { chartPanel } = require('../views/admin-chart');
@@ -28,6 +28,13 @@ const { csrf, flash, need, ownerOnly, klantnr, period, periodNav } = require('./
 r.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
   if (req.session.adminId) req.admin = db.prepare('SELECT * FROM admin_users WHERE id = ? AND active = 1').get(req.session.adminId) || null;
+  // Een inlog geldt alleen voor de admin waar je inlogde (Ginger Gold of FB Bouw).
+  if (req.admin && (req.session.adminMerk || 'gingergold') !== (req.adminMerk || 'gingergold')) req.admin = null;
+  // Aparte FB Bouw-admin: alleen inloggen, wachtwoord en de inbox; rechten via het recht "fbbouw".
+  if (req.adminMerk === 'fbbouw') {
+    req.admin = magInMerk(req.admin, 'fbbouw') ? voorMerk(req.admin, 'fbbouw') : null;
+    if (!/^\/(inloggen|uitloggen|wachtwoord|inbox)(\/|$)/.test(req.path)) return res.redirect('/admin/inbox');
+  }
   next();
 });
 
@@ -86,9 +93,9 @@ r.get('/inloggen', (req, res) => res.send(adminPage(req, { title: 'Inloggen', bo
 r.post('/inloggen', (req, res) => {
   const key = 'admin:' + req.ip;
   const u = db.prepare('SELECT * FROM admin_users WHERE email = ? AND active = 1').get(String(req.body.email || '').trim().toLowerCase());
-  if (session.tooMany(key) || !u || !session.checkPassword(req.body.password, u.password_hash)) { session.failed(key); return res.redirect('/admin/inloggen?fout=1'); }
+  if (session.tooMany(key) || !u || !session.checkPassword(req.body.password, u.password_hash) || !magInMerk(u, req.adminMerk)) { session.failed(key); return res.redirect('/admin/inloggen?fout=1'); }
   req.regenerate();
-  req.session = { csrf: crypto.randomBytes(16).toString('hex'), adminId: u.id, customerId: req.session.customerId, cart: req.session.cart };
+  req.session = { csrf: crypto.randomBytes(16).toString('hex'), adminId: u.id, adminMerk: req.adminMerk || 'gingergold', customerId: req.session.customerId, cart: req.session.cart };
   db.prepare('UPDATE admin_users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').run(u.id);
   req.admin = u; log(req, 'ingelogd');
   res.redirect('/admin');
@@ -130,7 +137,7 @@ r.get('/', need('dashboard'), (req, res) => {
   const nd = [withOrders && withOrders.d, next && next.date].filter(Boolean).sort()[0];
   const open = {
     'Mislukte betalingen': [db.prepare("SELECT COUNT(*) n FROM orders WHERE status = 'mislukt'").get().n, '/admin/bestellingen?status=mislukt'],
-    'Mails te beantwoorden': [require('../lib/inbox').counts().open || 0, '/admin/inbox'],
+    'Mails te beantwoorden': [require('../lib/inbox').counts('gingergold').open || 0, '/admin/inbox'],
     'Onbeantwoorde contactberichten': [db.prepare('SELECT COUNT(*) n FROM contact_messages WHERE handled = 0').get().n, '/admin/lijsten#contact'],
     'Mislukte e-mails': [db.prepare("SELECT COUNT(*) n FROM emails WHERE status = 'mislukt'").get().n, '/admin/emails'],
   };

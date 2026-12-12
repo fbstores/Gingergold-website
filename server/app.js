@@ -27,6 +27,15 @@ app.use((req, res, next) => {
 
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '7d' }));
 
+// Aparte FB Bouw-admin (Frank 12 dec): op admin.fbbouwenonderhoud.nl bestaat alleen de admin (inbox van FB Bouw).
+// De webshop van Ginger Gold is daar niet te zien.
+const merken = require('./lib/merken');
+app.use((req, res, next) => {
+  req.adminMerk = merken.vanAdminHost(req.hostname);
+  if (req.adminMerk === 'gingergold' || /^\/(admin|fbbouw)(\/|$)/.test(req.path)) return next();
+  res.redirect('/admin/inbox');
+});
+
 // Proefpagina (gymtest): het formulier post naar "/" met form-name=proeftest (net als bij Netlify).
 const proefFile = path.join(__dirname, '..', 'site', 'proef', 'index.html');
 app.get(['/proef', '/proef/'], (req, res) => res.sendFile(proefFile));
@@ -70,11 +79,15 @@ app.use(require('./routes/challenge'));
 app.use(require('./routes/shop'));
 app.use(require('./routes/account'));
 // Admin als app op het beginscherm van de telefoon (manifest + service worker voor meldingen).
-app.get('/admin/manifest.webmanifest', (req, res) => res.type('application/manifest+json').send(JSON.stringify({
-  name: 'Ginger Gold Admin', short_name: 'GG Admin', start_url: '/admin/inbox', scope: '/admin/', display: 'standalone',
-  background_color: '#0f2a20', theme_color: '#0f2a20',
-  icons: [{ src: '/img/admin-app-192.png', sizes: '192x192', type: 'image/png' }, { src: '/img/admin-app-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
-})));
+app.get('/admin/manifest.webmanifest', (req, res) => {
+  const fb = req.adminMerk === 'fbbouw';
+  const ic = fb ? '/img/fbbouw-app' : '/img/admin-app';
+  res.type('application/manifest+json').send(JSON.stringify({
+    name: fb ? 'FB Bouw Admin' : 'Ginger Gold Admin', short_name: fb ? 'FB Admin' : 'GG Admin', start_url: '/admin/inbox', scope: '/admin/', display: 'standalone',
+    background_color: fb ? '#1f2a33' : '#0f2a20', theme_color: fb ? '#1f2a33' : '#0f2a20',
+    icons: [{ src: ic + '-192.png', sizes: '192x192', type: 'image/png' }, { src: ic + '-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }],
+  }));
+});
 app.get('/admin/sw.js', (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('application/javascript').sendFile(path.join(__dirname, '..', 'public', 'js', 'admin-sw.js')); });
 app.use('/admin', require('./routes/admin'));
 

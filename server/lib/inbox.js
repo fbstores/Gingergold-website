@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 `);
 
 // Merk per gesprek, standaardantwoord en feit (Ginger Gold of FB Bouw; zie merken.js). Bestaande rijen zijn Ginger Gold.
-for (const tabel of ['inbox_threads', 'inbox_knowledge', 'inbox_feiten']) {
+for (const tabel of ['inbox_threads', 'inbox_knowledge', 'inbox_feiten', 'push_subscriptions']) {
   if (!db.prepare(`PRAGMA table_info(${tabel})`).all().some((c) => c.name === 'merk')) db.exec(`ALTER TABLE ${tabel} ADD COLUMN merk TEXT NOT NULL DEFAULT 'gingergold'`);
 }
 
@@ -249,7 +249,7 @@ function similarity(a, b) {
 const SENSITIVE = /klacht|terugbetal|geld terug|refund|kapot|gebroken|lek|beschadigd|ziek|allergi|zwanger|medicij|advocaat|aansprakelijk|chargeback|politie|opzeg|annuleer/i;
 function autoDecision(thread, meta, lastIncoming) {
   const no = (why) => ({ ok: false, why });
-  if (!settings.get('inbox_auto_enabled')) return no('Automatisch beantwoorden staat uit');
+  if (!settings.get(require('./merken').get(thread.merk || 'gingergold').autoSetting)) return no('Automatisch beantwoorden staat uit');
   if (!meta || !meta.reply) return no('Geen voorstel');
   if (thread.kind !== 'klant') return no('Geen klantmail');
   if (thread.auto_replies >= 1) return no('Er ging in dit gesprek al een automatisch antwoord uit');
