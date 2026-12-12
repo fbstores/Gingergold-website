@@ -38,6 +38,9 @@ app.post('/', (req, res, next) => {
   res.status(200).send('ok');
 });
 
+// Contactformulier van fbbouwenonderhoud.nl (losse site, zelfde inbox). Vóór de sessie: geen cookie of CSRF nodig.
+app.use('/fbbouw', require('./routes/fbbouw'));
+
 app.use(session.middleware);
 app.use(require('./lib/testmode').middleware);
 

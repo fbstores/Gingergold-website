@@ -245,3 +245,7 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .k-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.1)); }
 .k-main { min-width: 0; font-size: .92rem; }
 .ib-tag.wa { border-color: #25d366; color: #7ee2a2; }
+/* FB Bouw en Onderhoud in dezelfde inbox (12 dec): merkfilter en label */
+.ib-merken { margin-bottom: 8px; }
+.ib-merken a { padding: 7px 4px; font-size: .82rem; }
+.ib-tag.merk-fb { border-color: #f2b705; color: #f2b705; }

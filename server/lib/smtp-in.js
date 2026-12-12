@@ -5,7 +5,8 @@
 const fs = require('fs');
 const inbox = require('./inbox');
 
-const DOMAINS = String(process.env.INBOX_DOMAINS || 'gingergold.nl').toLowerCase().split(/[\s,]+/).filter(Boolean);
+// Ook de domeinen van de andere merken in de inbox (FB Bouw en Onderhoud, Frank 12 dec).
+const DOMAINS = [...new Set([...String(process.env.INBOX_DOMAINS || 'gingergold.nl').toLowerCase().split(/[\s,]+/).filter(Boolean), ...require('./merken').domeinen()])];
 const MAX_SIZE = 30 * 1024 * 1024;
 const perIp = new Map(); // simpele rem: max 30 mails per IP per 10 minuten
 let server = null, lastReceived = null, lastError = null;

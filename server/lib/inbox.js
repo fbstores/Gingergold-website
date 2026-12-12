@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('./db');
 const settings = require('./settings');
+const merken = require('./merken');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS inbox_threads (
@@ -46,6 +47,11 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 );
 `);
 
+// Merk per gesprek, standaardantwoord en feit (Ginger Gold of FB Bouw; zie merken.js). Bestaande rijen zijn Ginger Gold.
+for (const tabel of ['inbox_threads', 'inbox_knowledge', 'inbox_feiten']) {
+  if (!db.prepare(`PRAGMA table_info(${tabel})`).all().some((c) => c.name === 'merk')) db.exec(`ALTER TABLE ${tabel} ADD COLUMN merk TEXT NOT NULL DEFAULT 'gingergold'`);
+}
+
 const ATTACH_DIR = process.env.INBOX_ATTACH_DIR || path.join(path.dirname(db.name), 'inbox-bijlagen');
 const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 
@@ -84,6 +90,7 @@ function storeIncoming(mail) {
   const from = String(mail.from || '').trim().toLowerCase();
   if (!from) return null;
   if (mail.messageId && db.prepare("SELECT 1 FROM inbox_messages WHERE message_id = ? AND direction = 'in'").get(mail.messageId)) return null;
+  const merk = merken.geldig(mail.merk) ? mail.merk : merken.vanAdres(mail.to);
   const refs = [mail.inReplyTo, ...(mail.references || [])].filter(Boolean);
   let thread = null;
   if (refs.length) {
@@ -93,30 +100,30 @@ function storeIncoming(mail) {
   if (!thread) {
     // Zelfde afzender + zelfde onderwerp in de afgelopen 30 dagen: hoort bij hetzelfde gesprek.
     const ns = normSubject(mail.subject);
-    thread = db.prepare("SELECT * FROM inbox_threads WHERE email = ? AND last_at > datetime('now','-30 days') ORDER BY last_at DESC").all(from)
+    thread = db.prepare("SELECT * FROM inbox_threads WHERE email = ? AND merk = ? AND last_at > datetime('now','-30 days') ORDER BY last_at DESC").all(from, merk)
       .find((t) => normSubject(t.subject) === ns && ns) || null;
   }
   const kind = mail.kind || classify({ from, headers: mail.headers });
-  const customer = db.prepare('SELECT id FROM customers WHERE email = ?').get(from);
+  const customer = merk === 'gingergold' ? db.prepare('SELECT id FROM customers WHERE email = ?').get(from) : null;
   const at = mail.date || now();
   const isNew = !thread;
   if (!thread) {
-    const r = db.prepare(`INSERT INTO inbox_threads (email, name, subject, source, kind, status, customer_id, last_in_at, last_at) VALUES (?,?,?,?,?,?,?,?,?)`)
-      .run(from, mail.name || null, String(mail.subject || '(geen onderwerp)').slice(0, 300), mail.source || 'mail', kind, kind === 'klant' ? 'open' : 'gearchiveerd', customer ? customer.id : null, at, at);
+    const r = db.prepare(`INSERT INTO inbox_threads (email, name, subject, source, kind, status, customer_id, last_in_at, last_at, merk) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run(from, mail.name || null, String(mail.subject || '(geen onderwerp)').slice(0, 300), mail.source || 'mail', kind, kind === 'klant' ? 'open' : 'gearchiveerd', customer ? customer.id : null, at, at, merk);
     thread = { id: Number(r.lastInsertRowid) };
   } else {
     db.prepare(`UPDATE inbox_threads SET status = CASE WHEN kind = 'klant' THEN 'open' ELSE status END, unread = 1, last_in_at = ?, last_at = ?,
       draft = NULL, draft_meta = NULL, draft_status = 'geen', name = COALESCE(name, ?) WHERE id = ?`).run(at, at, mail.name || null, thread.id);
   }
   const r = db.prepare(`INSERT INTO inbox_messages (thread_id, direction, from_email, from_name, to_email, subject, body_text, message_id, in_reply_to, refs, attachments, created_at)
-    VALUES (?, 'in', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(thread.id, from, mail.name || null, mail.to || config().address, mail.subject || '',
+    VALUES (?, 'in', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(thread.id, from, mail.name || null, mail.to || merken.get(merk).adres(), mail.subject || '',
     String(mail.text || '').slice(0, 100000), mail.messageId || null, mail.inReplyTo || null, (mail.references || []).join(' ') || null, null, at);
   const messageId = Number(r.lastInsertRowid);
   if (mail.attachments && mail.attachments.length) {
     const saved = saveAttachments(messageId, mail.attachments);
     db.prepare('UPDATE inbox_messages SET attachments = ? WHERE id = ?').run(JSON.stringify(saved), messageId);
   }
-  return { threadId: thread.id, messageId, isNew, kind: isNew ? kind : db.prepare('SELECT kind FROM inbox_threads WHERE id = ?').get(thread.id).kind };
+  return { threadId: thread.id, messageId, isNew, merk, kind: isNew ? kind : db.prepare('SELECT kind FROM inbox_threads WHERE id = ?').get(thread.id).kind };
 }
 
 function saveAttachments(messageId, list) {
@@ -134,8 +141,8 @@ function saveAttachments(messageId, list) {
 const attachmentPath = (messageId, file) => path.join(ATTACH_DIR, String(Number(messageId)), path.basename(file));
 
 // Contactformulier op de website komt ook in de inbox terecht.
-function fromContactForm({ name, email, message }) {
-  return storeIncoming({ from: email, name, subject: 'Bericht via het contactformulier', text: message, source: 'contactformulier', kind: 'klant' });
+function fromContactForm({ name, email, message, merk = 'gingergold' }) {
+  return storeIncoming({ from: email, name, subject: 'Bericht via het contactformulier', text: message, source: 'contactformulier', kind: 'klant', merk });
 }
 
 // ---- Versturen (via de TransIP-mailbox, SMTP) ----
@@ -164,17 +171,18 @@ async function reply(threadId, text, { adminUserId = null, auto = false, knowled
   if (!body) throw new Error('Leeg antwoord');
   const last = db.prepare("SELECT * FROM inbox_messages WHERE thread_id = ? AND direction = 'in' ORDER BY id DESC LIMIT 1").get(threadId);
   const allRefs = db.prepare('SELECT message_id FROM inbox_messages WHERE thread_id = ? AND message_id IS NOT NULL ORDER BY id').all(threadId).map((m) => m.message_id);
-  const c = config();
-  const subject = /^re:/i.test(t.subject) ? t.subject : 'Re: ' + t.subject.replace(/^Bericht via het contactformulier$/, 'Je bericht aan Ginger Gold');
-  const domain = c.address.split('@')[1] || 'gingergold.nl';
+  const mk = merken.get(t.merk);
+  const afzender = mk.adres();
+  const subject = /^re:/i.test(t.subject) ? t.subject : 'Re: ' + t.subject.replace(/^Bericht via het contactformulier$/, mk.contactOnderwerp);
+  const domain = afzender.split('@')[1] || mk.domein;
   const messageId = `<${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}@${domain}>`;
   const ins = db.prepare(`INSERT INTO inbox_messages (thread_id, direction, from_email, from_name, to_email, subject, body_text, message_id, in_reply_to, refs, status, auto, admin_user_id, knowledge_id)
-    VALUES (?, 'uit', ?, 'Ginger Gold', ?, ?, ?, ?, ?, ?, 'bezig', ?, ?, ?)`).run(threadId, c.address, t.email, subject, body, messageId, last ? last.message_id : null, allRefs.join(' ') || null, auto ? 1 : 0, adminUserId, knowledgeId);
+    VALUES (?, 'uit', ?, ?, ?, ?, ?, ?, ?, ?, 'bezig', ?, ?, ?)`).run(threadId, afzender, mk.naam, t.email, subject, body, messageId, last ? last.message_id : null, allRefs.join(' ') || null, auto ? 1 : 0, adminUserId, knowledgeId);
   const id = Number(ins.lastInsertRowid);
   // Voorbeeldmails (om de inbox te bekijken) gaan nooit echt de deur uit.
   const voorbeeld = t.source === 'voorbeeld' || /@example\.(com|org|net)$/i.test(t.email);
   const wa = require('./whatsapp');
-  const viaWa = !voorbeeld && wa.isWa(t);
+  const viaWa = !voorbeeld && t.merk !== 'fbbouw' && wa.isWa(t);
   const tr = voorbeeld ? { sendMail: async () => ({}) } : viaWa ? null : transport();
   try {
     if (viaWa) {
@@ -185,7 +193,7 @@ async function reply(threadId, text, { adminUserId = null, auto = false, knowled
     } else {
     if (!tr) throw new Error('Versturen is nog niet gekoppeld (Mailservice-gegevens ontbreken).');
     await tr.sendMail({
-      from: { name: 'Ginger Gold', address: c.address }, to: t.email, subject, text: body + (t.source === 'mail' ? quote(last) : ''),
+      from: { name: mk.naam, address: afzender }, to: t.email, subject, text: body + (t.source === 'mail' ? quote(last) : ''),
       messageId, inReplyTo: last && last.message_id ? last.message_id : undefined, references: allRefs.length ? allRefs : undefined,
       headers: auto ? { 'Auto-Submitted': 'auto-replied' } : undefined,
     });
@@ -202,18 +210,23 @@ async function reply(threadId, text, { adminUserId = null, auto = false, knowled
 }
 
 // ---- Leren: goedgekeurde antwoorden ----
-function remember({ question, answer, topic, threadId = null, by = null, autoOk = false }) {
-  const r = db.prepare('INSERT INTO inbox_knowledge (question, answer, topic, auto_ok, source_thread_id, created_by) VALUES (?,?,?,?,?,?)')
-    .run(String(question).slice(0, 2000), String(answer).slice(0, 8000), topic ? String(topic).slice(0, 80) : null, autoOk ? 1 : 0, threadId, by);
+// merk: van het gesprek als dat er is, anders wat is meegegeven (standaard Ginger Gold).
+const merkVan = (threadId, merk) => {
+  const t = threadId ? db.prepare('SELECT merk FROM inbox_threads WHERE id = ?').get(threadId) : null;
+  return t ? t.merk : merken.geldig(merk) ? merk : 'gingergold';
+};
+function remember({ question, answer, topic, threadId = null, by = null, autoOk = false, merk = null }) {
+  const r = db.prepare('INSERT INTO inbox_knowledge (question, answer, topic, auto_ok, source_thread_id, created_by, merk) VALUES (?,?,?,?,?,?,?)')
+    .run(String(question).slice(0, 2000), String(answer).slice(0, 8000), topic ? String(topic).slice(0, 80) : null, autoOk ? 1 : 0, threadId, by, merkVan(threadId, merk));
   return Number(r.lastInsertRowid);
 }
-function addFeit(text, { threadId = null, by = null } = {}) {
+function addFeit(text, { threadId = null, by = null, merk = null } = {}) {
   const t = String(text || '').trim().slice(0, 1000);
   if (!t) return null;
-  return Number(db.prepare('INSERT INTO inbox_feiten (text, source_thread_id, created_by) VALUES (?,?,?)').run(t, threadId, by).lastInsertRowid);
+  return Number(db.prepare('INSERT INTO inbox_feiten (text, source_thread_id, created_by, merk) VALUES (?,?,?,?)').run(t, threadId, by, merkVan(threadId, merk)).lastInsertRowid);
 }
-const feiten = () => db.prepare('SELECT * FROM inbox_feiten WHERE active = 1 ORDER BY id').all();
-const knowledge = () => db.prepare('SELECT * FROM inbox_knowledge WHERE active = 1 ORDER BY id').all();
+const feiten = (merk = 'gingergold') => db.prepare('SELECT * FROM inbox_feiten WHERE active = 1 AND merk = ? ORDER BY id').all(merk);
+const knowledge = (merk = 'gingergold') => db.prepare('SELECT * FROM inbox_knowledge WHERE active = 1 AND merk = ? ORDER BY id').all(merk);
 
 // Kern van een antwoord (zonder aanhef en groet), om te controleren dat een automatisch antwoord
 // echt het goedgekeurde antwoord is en niet iets nieuws.
@@ -244,18 +257,19 @@ function autoDecision(thread, meta, lastIncoming) {
   if (meta.needs_frank) return no('Claude wil dat jij meekijkt');
   if (SENSITIVE.test(lastIncoming || '')) return no('Gevoelig onderwerp');
   const k = db.prepare('SELECT * FROM inbox_knowledge WHERE id = ? AND active = 1').get(meta.knowledge_id);
+  if (k && k.merk !== (thread.merk || 'gingergold')) return no('Standaardantwoord hoort bij een ander bedrijf');
   if (!k || !k.auto_ok) return no('Dit standaardantwoord mag (nog) niet automatisch');
   const sim = similarity(meta.reply, k.answer);
   if (sim < 0.6) return no('Voorstel wijkt te veel af van het standaardantwoord');
   return { ok: true, knowledge: k, sim };
 }
 
-function counts() {
+function counts(merk = null) {
   return db.prepare(`SELECT
     SUM(CASE WHEN status = 'open' AND kind = 'klant' THEN 1 ELSE 0 END) open,
     SUM(CASE WHEN status = 'open' AND kind = 'klant' AND unread = 1 THEN 1 ELSE 0 END) unread,
     SUM(CASE WHEN status = 'beantwoord' AND kind = 'klant' THEN 1 ELSE 0 END) beantwoord
-    FROM inbox_threads`).get();
+    FROM inbox_threads${merk ? ' WHERE merk = ?' : ''}`).get(...(merk ? [merk] : []));
 }
 
 // Privacyverklaring: gesprekken 2 jaar na het laatste bericht verwijderen, met bijlagen.
