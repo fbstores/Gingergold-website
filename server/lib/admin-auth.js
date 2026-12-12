@@ -19,6 +19,7 @@ const SECTIONS = [
   ['challenge', 'Challenge: filmpjes en winnaars', ['zien', 'aanpassen']],
   ['bureaus', 'Marketingbureaus', ['zien', 'aanpassen']],
   ['lijsten', 'Wachtlijst, proefreacties en contactberichten', ['zien']],
+  ['fbbouw', 'FB Bouw-admin (admin.fbbouwenonderhoud.nl): FB Bouw-mail lezen en beantwoorden', ['zien', 'aanpassen']],
   ['instellingen', 'Instellingen (prijzen, leverkalender, capaciteit, koppelingen)', ['aanpassen']],
 ];
 const PRESETS = {
@@ -44,4 +45,12 @@ function log(req, action, entity = null, entityId = null, details = null) {
     .run(u ? u.id : null, u ? u.name : 'systeem', action, entity, entityId, details == null ? null : (typeof details === 'string' ? details : JSON.stringify(details)));
 }
 
-module.exports = { SECTIONS, PRESETS, can, log, perms };
+// In de aparte FB Bouw-admin geldt het recht "fbbouw" als inbox-recht; de rest bestaat daar niet.
+function voorMerk(user, merk) {
+  if (!user || merk !== 'fbbouw' || user.is_owner) return user;
+  const p = perms(user).fbbouw;
+  return { ...user, permissions: JSON.stringify(p ? { inbox: p } : {}) };
+}
+const magInMerk = (user, merk) => !!user && (merk !== 'fbbouw' || user.is_owner || !!perms(user).fbbouw);
+
+module.exports = { SECTIONS, PRESETS, can, log, perms, voorMerk, magInMerk };

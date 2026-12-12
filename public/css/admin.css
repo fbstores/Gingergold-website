@@ -249,3 +249,14 @@ body.admin { background: var(--green-deep); font-size: 15px; }
 .ib-merken { margin-bottom: 8px; }
 .ib-merken a { padding: 7px 4px; font-size: .82rem; }
 .ib-tag.merk-fb { border-color: #f2b705; color: #f2b705; }
+
+/* Aparte FB Bouw-admin (admin.fbbouwenonderhoud.nl): antraciet met geel, de kleuren van de FB Bouw-website */
+body.admin.admin-fb {
+  --green-deep: #16191c; --green: #1f2428; --green-2: #262c31; --green-3: #2e353b; --line: #3a4148; --ink-2: #1a1d20; --ink: #111315; --ink-line: #2e353b;
+  --gold: #f2b705; --gold-hi: #ffd24a; --gold-lo: #d99e00;
+  --gold-grad: linear-gradient(135deg, #ffd24a 0%, #f2b705 50%, #d99e00 100%);
+  --cream: #f5f4f0; --muted: #a9b0b6;
+}
+.admin-fb .gold { color: #f2b705; }
+.a-side .brand img.fb-logo { width: 32px; height: 32px; }
+.a-login-logo img.fb-logo { width: 72px; height: 72px; }

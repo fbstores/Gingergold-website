@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img" aria-label="FB Bouw en Onderhoud">
+  <path d="M6 30 L36 6 L66 30" fill="none" stroke="#f2b705" stroke-width="7" stroke-linecap="square" stroke-linejoin="miter"/>
+  <rect x="10" y="32" width="52" height="36" rx="3" fill="#f2b705"/>
+  <text x="36" y="60" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="26" fill="#1f2428">FB</text>
+</svg>

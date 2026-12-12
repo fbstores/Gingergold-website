@@ -56,9 +56,20 @@ cd /opt/gingergold && sudo -u gingergold git pull && sudo -u gingergold npm ci -
 - Zonder sleutel werkt de site met een nagebootste betaalpagina (handig om te testen).
 - Let op (9 dec 2026): Stripe meldt een VMSS-vermelding. Mogelijk wordt het een andere betaalpartij (bijv. alleen iDEAL + SEPA-incasso). De koppeling zit in `server/lib/payments.js` en is daar te vervangen.
 
-## FB Bouw en Onderhoud in dezelfde inbox (12 dec 2026)
+## FB Bouw en Onderhoud: eigen admin (12 dec 2026)
 
-Frank wil de mail van zijn bouwbedrijf in dezelfde admin-inbox. Er kan maar één programma mail ontvangen op poort 25, dus de webshop neemt ook mail aan voor `fbbouwenonderhoud.nl` (zie `server/lib/merken.js`). Elk gesprek krijgt een merk; in de inbox staat bovenin een keuze *Alles · Ginger Gold · FB Bouw*.
+Er kan maar één programma mail ontvangen op poort 25, dus de webshop neemt ook mail aan voor `fbbouwenonderhoud.nl` (zie `server/lib/merken.js`). Elk gesprek krijgt een merk. Frank wil FB Bouw **los van Ginger Gold**: op `admin.fbbouwenonderhoud.nl` draait dezelfde app als aparte admin met alleen de FB Bouw-inbox (eigen logo, eigen inlog-sessie, eigen meldingen-app). De Ginger Gold-admin toont geen FB Bouw-mail.
+
+- Inloggen in de FB Bouw-admin: de hoofdbeheerder, of een gebruiker met het recht *FB Bouw-admin*. Een inlog geldt alleen voor de admin waar je inlogde.
+- Andere naam dan `admin.fbbouwenonderhoud.nl`? Zet `FBBOUW_ADMIN_HOST` in `.env`.
+- **DNS**: `admin` A → VPS (TransIP-account borretje83). Caddy-blok:
+
+```
+admin.fbbouwenonderhoud.nl {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}
+```
 
 - **DNS fbbouwenonderhoud.nl** (TransIP-account borretje83): `@` A → VPS, `MX 10 @` (dus ook naar de VPS).
 - **Versturen** gaat via dezelfde TransIP Mailservice. Daarvoor moet het domein in de Mailservice staan: TXT-record `x-transip-mail-auth` (waarde uit het VPS-controlepaneel › Mailservice) en SPF `v=spf1 include:_spf.transip.email ~all`.
